@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Job Tracker Real-Time</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Prompt', sans-serif; box-sizing: border-box; }
+    body { background-color: var(--bg-page); color: var(--text-main); transition: background-color 0.25s, color 0.25s; }
+    :root, [data-theme="light"] { --bg-page: #f1f5f9; --card: #ffffff; --text-main: #0f172a; --muted: #64748b; --border: #cbd5e1; }
+    [data-theme="dark"] { --bg-page: #0f172a; --card: #1e293b; --text-main: #f8fafc; --muted: #94a3b8; --border: #334155; }
+    [data-theme="green"] { --bg-page: #dcfce7; --card: #ffffff; --text-main: #052e16; --muted: #166534; --border: #86efac; }
+    [data-theme="blue"] { --bg-page: #e0f2fe; --card: #ffffff; --text-main: #0c4a6e; --muted: #0369a1; --border: #7dd3fc; }
+    [data-theme="orange"] { --bg-page: #ffedd5; --card: #ffffff; --text-main: #431407; --muted: #9a3412; --border: #fdba74; }
+
+    .theme-card { background-color: var(--card); color: var(--text-main); border-color: var(--border); }
+    .theme-muted { color: var(--muted); }
+
+    @keyframes smoothBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.72; transform: scale(0.99); }
+    }
+    .blink-active { animation: smoothBlink 1.3s infinite ease-in-out; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-16" data-theme="light">
+
+<script>
+  // =========================================================================
+  // ตั้งค่า SUPABASE (sb_publishable_46JnAbnCe5czm0sq6ipKBQ_kmvlMxyT)
+  // =========================================================================
+  const DEFAULT_SUPABASE_URL = "https://cptxntlllvexgywlteqi.supabase.co";
+  const DEFAULT_SUPABASE_KEY = "วาง_API_KEY_ของคุณที่นี่";
+</script>
+
+<!-- Toast Notification Container (แสดงไม่เกิน 5 วินาที) -->
+<div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3"></div>
+
+<!-- Persistent Alert Banner (แจ้งเตือนด่วน / ล่าช้าเกิน 30 นาที / Counter ตามงาน) -->
+<div id="persistentAlertModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+  <div class="bg-red-600 text-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-4 border-yellow-300 animate-bounce">
+    <div class="flex items-center gap-3 mb-3">
+      <span class="text-3xl">🚨</span>
+      <h2 id="alertModalTitle" class="text-xl font-bold">แจ้งเตือนด่วน!</h2>
+    </div>
+    <p id="alertModalBody" class="text-base bg-red-700/80 p-3 rounded-xl mb-5 leading-relaxed"></p>
+    <button onclick="acknowledgeAlert()" class="w-full py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-bold rounded-xl text-lg shadow-lg">
+      รับทราบ (ปิดเสียงแจ้งเตือน)
+    </button>
+  </div>
+</div>
+
+<!-- API Key Quick Setup Modal -->
+<div id="keySetupModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="theme-card rounded-2xl max-w-md w-full p-6 border shadow-xl">
+    <h3 class="text-lg font-bold mb-2">ตั้งค่าการเชื่อมต่อ Supabase</h3>
+    <p class="text-xs theme-muted mb-4">วาง Publishable key (sb_publishable_...) หรือ Legacy anon key (eyJ...) เพื่อเชื่อมต่อฐานข้อมูลกลาง</p>
+    <label class="block text-xs font-semibold mb-1">Project URL</label>
+    <input id="inputSbUrl" type="text" class="w-full p-2.5 rounded-lg border text-sm mb-3 text-slate-900" />
+    <label class="block text-xs font-semibold mb-1">API Key (Publishable / Anon Public)</label>
+    <input id="inputSbKey" type="text" placeholder="sb_publishable_... หรือ eyJ..." class="w-full p-2.5 rounded-lg border text-sm mb-4 text-slate-900" />
+    <div class="flex gap-2 justify-end">
+      <button onclick="closeModal('keySetupModal')" class="px-4 py-2 rounded-lg border text-sm">ยกเลิก</button>
+      <button onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold text-sm">บันทึกและเชื่อมต่อ</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+  <div class="theme-card w-full max-w-md rounded-2xl shadow-xl border p-6">
+    <div class="flex items-center gap-3 mb-5">
+      <div class="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xl shadow">JT</div>
+      <div>
+        <h1 class="text-xl font-bold">Job Tracker Real-Time</h1>
+        <p id="loginConnStatus" class="text-xs font-medium text-amber-600">กำลังตรวจสอบการเชื่อมต่อ...</p>
+      </div>
+    </div>
+
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-semibold mb-1">ชื่อเล่นผู้ใช้งาน <span class="text-red-500">*</span></label>
+        <input id="loginName" type="text" placeholder="เช่น พี่ปอน, ก๊อฟ, อ๊อฟ, Big" class="w-full p-3 rounded-xl border text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none" />
+      </div>
+
+      <div>
+        <label class="block text-sm font-semibold mb-1">เลือกกลุ่มงาน / สิทธิ์การใช้งาน <span class="text-red-500">*</span></label>
+        <select id="loginRole" class="w-full p-3 rounded-xl border text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+          <option value="กลุ่ม Counter">กลุ่ม Counter (ส่งใบงาน / กดตามงาน)</option>
+          <option value="Electrical">Electrical (รับใบงาน / ปิดงาน)</option>
+          <option value="ผู้เยี่ยมชม">ผู้เยี่ยมชม (ดูสถานะอย่างเดียว)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-semibold mb-1">รูปโปรไฟล์ (ไม่บังคับ)</label>
+        <div class="flex items-center gap-3">
+          <img id="avatarPreview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232563eb'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E" class="w-14 h-14 rounded-full object-cover border-2 border-blue-500" />
+          <label class="cursor-pointer px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm font-medium">
+            เลือกรูป / ถ่ายภาพ
+            <input id="loginAvatarInput" type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)" />
+          </label>
+        </div>
+      </div>
+
+      <button onclick="handleLogin()" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg text-base transition">
+        เข้าสู่ระบบ
+      </button>
+
+      <button onclick="openKeyModal()" class="w-full py-2 text-xs theme-muted underline">
+        ตั้งค่า Supabase API Key
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP SCREEN -->
+<div id="appScreen" class="hidden max-w-6xl mx-auto p-3 sm:p-5">
+  <!-- Top Header -->
+  <div class="theme-card rounded-2xl border p-4 shadow-sm mb-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow">JT</div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold">Job Tracker Real-Time</h1>
+            <span id="liveBadge" onclick="openKeyModal()" class="cursor-pointer px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+              ● กำลังเชื่อมต่อ...
+            </span>
+          </div>
+          <p id="currentUserDisplay" class="text-xs sm:text-sm theme-muted mt-0.5"></p>
+        </div>
+      </div>
+
+      <!-- Online Users List -->
+      <div class="w-full sm:w-auto">
+        <div class="text-xs font-semibold theme-muted mb-1">ผู้ใช้งานที่ออนไลน์ (<span id="onlineCount">0</span>):</div>
+        <div id="onlineUsersList" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </div>
+
+    <!-- Action Toolbar -->
+    <div class="flex flex-wrap gap-2 mt-4 pt-3 border-t" style="border-color: var(--border);">
+      <button onclick="openSummaryModal()" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-medium shadow-sm">
+        📋 สรุปใบงาน
+      </button>
+      <button onclick="openChatModal()" class="relative px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium shadow-sm">
+        💬 แชทกลุ่ม
+        <span id="chatUnreadBadge" class="hidden -top-1.5 -right-1.5 absolute bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+      </button>
+      <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-medium border">
+        🎨 เสียง / ธีม / ไฟกระพริบ
+      </button>
+      <button onclick="toggleFullscreen()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-medium border">
+        ⛶ เต็มหน้าจอ
+      </button>
+      <button id="btnResetJobs" onclick="openResetModal()" class="px-3 py-1.5 rounded-xl bg-slate-600 hover:bg-slate-700 text-white text-xs sm:text-sm font-medium">
+        🗑️ รีเซ็ตใบงาน
+      </button>
+      <button onclick="handleLogout()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-medium ml-auto">
+        ออกจากระบบ
+      </button>
+    </div>
+  </div>
+
+  <!-- Create Job Form (Visible for กลุ่ม Counter) -->
+  <div id="createJobSection" class="theme-card rounded-2xl border p-4 shadow-sm mb-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <h2 class="font-bold text-base flex items-center gap-1.5">📝 ส่งใบงานใหม่</h2>
+      <div class="flex rounded-xl overflow-hidden border text-xs font-semibold">
+        <button id="modeTextBtn" onclick="setJobMode('text')" class="px-3 py-1.5 bg-blue-600 text-white">พิมพ์รายละเอียดเอง</button>
+        <button id="modePhotoBtn" onclick="setJobMode('photo')" class="px-3 py-1.5 bg-slate-100 text-slate-700">ส่งใบงานแบบรูปภาพ</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+      <div>
+        <label class="block text-xs font-semibold mb-1">เลขที่บูธ (ถ้ามี)</label>
+        <input id="jobBooth" type="text" placeholder="เช่น A12, B05" class="w-full p-2.5 rounded-xl border text-sm text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">ประเภทงาน</label>
+        <select id="jobCategory" onchange="toggleScheduleInput()" class="w-full p-2.5 rounded-xl border text-sm text-slate-900 bg-white">
+          <option value="งานทั่วไป">งานทั่วไป</option>
+          <option value="งานเร่งด่วน">งานเร่งด่วน</option>
+          <option value="งานเพิ่มเติม">งานเพิ่มเติม</option>
+          <option value="งานแก้ไข">งานแก้ไข</option>
+          <option value="งานนัดหมาย">งานนัดหมาย</option>
+        </select>
+      </div>
+      <div id="scheduleTimeBox" class="hidden">
+        <label class="block text-xs font-semibold mb-1">เวลานัดหมาย (เช่น 15:35)</label>
+        <input id="jobScheduleTime" type="time" class="w-full p-2.5 rounded-xl border text-sm text-slate-900" />
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label class="block text-xs font-semibold mb-1">รายละเอียดใบงาน <span class="text-red-500">*</span></label>
+      <textarea id="jobDetails" rows="2" onpaste="handlePasteImage(event, 'new')" oninput="autoDetectTextFeatures(this.value)" placeholder="พิมพ์รายละเอียดงาน (รองรับเวลาภาษาพูด เช่น บ่ายสามสิบห้า) หรือวางรูปภาพ (Ctrl+V) ได้ทันที..." class="w-full p-2.5 rounded-xl border text-sm text-slate-900"></textarea>
+      <p id="parsedHint" class="text-xs text-blue-600 font-medium mt-1 hidden"></p>
+    </div>
+
+    <!-- Photo Attachment Area -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2 flex-wrap">
+        <label class="cursor-pointer px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border">
+          📷 แนบรูป / ถ่ายภาพ (สูงสุด 30 รูป)
+          <input type="file" accept="image/*" multiple class="hidden" onchange="handleJobFiles(event, 'new')" />
+        </label>
+        <span id="newImageCount" class="text-xs theme-muted">ยังไม่ได้แนบรูป</span>
+      </div>
+
+      <button id="submitJobBtn" onclick="submitNewJob()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow">
+        ส่งใบงานแบบพิมพ์
+      </button>
+    </div>
+    <div id="newImagePreview" class="flex flex-wrap gap-2 mt-2"></div>
+  </div>
+
+  <!-- Category Filter Cards -->
+  <div id="categoryCards" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4"></div>
+
+  <!-- Search & Job List Header -->
+  <div class="theme-card rounded-2xl border p-4 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <h2 id="listTitle" class="font-bold text-base">รายการใบงาน: งานทั้งหมด</h2>
+      <input id="searchInput" type="text" oninput="renderJobs()" placeholder="🔍 ค้นหาเลขใบงาน, บูธ, รายละเอียด, ชื่อคน..." class="w-full sm:w-72 p-2 rounded-xl border text-sm text-slate-900" />
+    </div>
+    <div id="jobsList" class="space-y-3"></div>
+  </div>
+</div>
+
+<!-- GROUP CHAT MODAL -->
+<div id="chatModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-3">
+  <div class="theme-card rounded-2xl border w-full max-w-lg h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+    <div class="p-3.5 bg-slate-900 text-white flex items-center justify-between">
+      <div>
+        <h3 class="font-bold text-sm">💬 แชททีมแบบเรียลไทม์</h3>
+        <p class="text-[11px] text-slate-300">สื่อสารด่วนระหว่าง Counter & Electrical</p>
+      </div>
+      <button onclick="closeModal('chatModal')" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs">✕ ปิด</button>
+    </div>
+    <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/50"></div>
+    <div class="p-3 border-t flex gap-2" style="border-color: var(--border);">
+      <input id="chatInput" type="text" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="พิมพ์ข้อความสื่อสาร..." class="flex-1 p-2.5 rounded-xl border text-sm text-slate-900" />
+      <button onclick="sendChatMessage()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm">ส่ง</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLOSE JOB MODAL (For Electrical) -->
+<div id="closeJobModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-4">
+  <div class="theme-card rounded-2xl border max-w-md w-full p-5 shadow-2xl">
+    <h3 class="font-bold text-lg mb-2">✅ ปิดใบงาน</h3>
+    <p id="closeJobLabel" class="text-xs theme-muted mb-3"></p>
+    <label class="block text-xs font-semibold mb-1">หมายเหตุการปิดงาน</label>
+    <textarea id="closeJobNote" rows="2" onpaste="handlePasteImage(event, 'close')" placeholder="ระบุรายละเอียดการแก้ไข หรือวางรูปภาพ (Ctrl+V)..." class="w-full p-2.5 rounded-xl border text-sm text-slate-900 mb-3"></textarea>
+    <div class="mb-3">
+      <label class="cursor-pointer inline-block px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border">
+        📷 แนบรูปภาพปิดงาน
+        <input type="file" accept="image/*" multiple class="hidden" onchange="handleJobFiles(event, 'close')" />
+      </label>
+      <div id="closeImagePreview" class="flex flex-wrap gap-2 mt-2"></div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button onclick="closeModal('closeJobModal')" class="px-4 py-2 rounded-xl border text-sm">ยกเลิก</button>
+      <button onclick="confirmCloseJob()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">ยืนยันปิดงาน</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY MODAL -->
+<div id="summaryModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-4">
+  <div class="theme-card rounded-2xl border max-w-2xl w-full max-h-[85vh] flex flex-col p-5 shadow-2xl">
+    <div class="flex justify-between items-center mb-3">
+      <h3 class="font-bold text-lg">📋 สรุปใบงานทั้งหมด</h3>
+      <button onclick="closeModal('summaryModal')" class="px-3 py-1 rounded-lg border text-xs">✕ ปิด</button>
+    </div>
+    <div id="summaryContent" class="flex-1 overflow-y-auto text-sm space-y-3"></div>
+    <div class="pt-3 mt-3 border-t flex flex-wrap gap-2 justify-end" style="border-color: var(--border);">
+      <button onclick="copySummaryForLine()" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs">คัดลอกสรุปส่ง LINE</button>
+      <button onclick="exportJobsCSV()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">ดาวน์โหลดไฟล์ Excel (CSV)</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-4">
+  <div class="theme-card rounded-2xl border max-w-sm w-full p-5 shadow-2xl">
+    <h3 class="font-bold text-lg mb-3">🎨 ตั้งค่าธีม เสียง และไฟกระพริบ</h3>
+    <div class="space-y-3 text-sm">
+      <div>
+        <label class="block font-semibold mb-1">เลือกธีมสีหน้าจอ</label>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button onclick="setTheme('light')" class="p-2 rounded-lg border bg-slate-100 text-slate-900 text-xs font-bold">สว่าง</button>
+          <button onclick="setTheme('dark')" class="p-2 rounded-lg border bg-slate-900 text-white text-xs font-bold">มืด</button>
+          <button onclick="setTheme('green')" class="p-2 rounded-lg border bg-green-200 text-green-950 text-xs font-bold">เขียว</button>
+          <button onclick="setTheme('blue')" class="p-2 rounded-lg border bg-sky-200 text-sky-950 text-xs font-bold">ฟ้า</button>
+          <button onclick="setTheme('orange')" class="p-2 rounded-lg border bg-orange-200 text-orange-950 text-xs font-bold">ส้ม</button>
+        </div>
+      </div>
+      <label class="flex items-center justify-between p-2.5 rounded-xl border">
+        <span>🔔 เสียงแจ้งเตือนใบงาน / แชท</span>
+        <input id="optSound" type="checkbox" checked onchange="savePreferences()" class="w-4 h-4" />
+      </label>
+      <label class="flex items-center justify-between p-2.5 rounded-xl border">
+        <span>🗣️ อ่านออกเสียงแจ้งเตือนภาษาไทย</span>
+        <input id="optVoice" type="checkbox" onchange="savePreferences()" class="w-4 h-4" />
+      </label>
+      <label class="flex items-center justify-between p-2.5 rounded-xl border">
+        <span>✨ เอฟเฟกต์ไฟกระพริบงานด่วน/ล่าช้า</span>
+        <input id="optBlink" type="checkbox" checked onchange="savePreferences(); renderCategoryCards(); renderJobs();" class="w-4 h-4" />
+      </label>
+    </div>
+    <button onclick="closeModal('settingsModal')" class="w-full mt-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm">เสร็จสิ้น</button>
+  </div>
+</div>
+
+<!-- RESET MODAL -->
+<div id="resetModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-4">
+  <div class="theme-card rounded-2xl border max-w-sm w-full p-5 shadow-2xl">
+    <h3 class="font-bold text-lg text-rose-600 mb-2">🗑️ รีเซ็ตใบงานทั้งหมด</h3>
+    <p class="text-xs theme-muted mb-4">คุณต้องการส่งออกข้อมูลสำรองก่อนล้างใบงานทั้งหมดหรือไม่?</p>
+    <div class="space-y-2">
+      <button onclick="exportJobsCSV(); executeResetJobs();" class="w-full py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">ส่งออกไฟล์ CSV แล้วรีเซ็ต</button>
+      <button onclick="executeResetJobs()" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">รีเซ็ตทันที (ไม่บันทึกไฟล์)</button>
+      <button onclick="closeModal('resetModal')" class="w-full py-2 rounded-xl border text-xs">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ==================== STATE & SUPABASE INIT ====================
+  let sb = null;
+  let isConnected = false;
+  let currentUser = null;
+  let jobs = [];
+  let onlineUsers = [];
+  let chatMessages = [];
+  let selectedFilter = 'งานทั้งหมด';
+  let currentJobMode = 'text';
+  let newJobImages = [];
+  let closeJobImages = [];
+  let closingJobId = null;
+  let unreadChatCount = 0;
+  let heartbeatTimer = null;
+  let alertLoopTimer = null;
+  let seenAlertIds = new Set();
+
+  function getSbConfig() {
+    const savedUrl = localStorage.getItem('jt_sb_url') || DEFAULT_SUPABASE_URL;
+    const savedKey = localStorage.getItem('jt_sb_key') || DEFAULT_SUPABASE_KEY;
+    return { url: savedUrl.trim(), key: savedKey.trim() };
+  }
+
+  function initSupabase() {
+    const { url, key } = getSbConfig();
+    const statusEl = document.getElementById('loginConnStatus');
+    const badgeEl = document.getElementById('liveBadge');
+
+    if (!url || !key || key === "วาง_API_KEY_ของคุณที่นี่") {
+      isConnected = false;
+      statusEl.textContent = "⚠️ กรุณากดตั้งค่า Supabase API Key ด้านล่างก่อนใช้งาน";
+      statusEl.className = "text-xs font-semibold text-rose-600";
+      badgeEl.textContent = "● ยังไม่ใส่ API Key (คลิกตั้งค่า)";
+      badgeEl.className = "cursor-pointer px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800";
+      return false;
+    }
+
+    try {
+      sb = window.supabase.createClient(url, key);
+      testAndSubscribe();
+      return true;
+    } catch (err) {
+      console.error(err);
+      isConnected = false;
+      return false;
+    }
+  }
+
+  async function testAndSubscribe() {
+    const statusEl = document.getElementById('loginConnStatus');
+    const badgeEl = document.getElementById('liveBadge');
+    const { error } = await sb.from('jobs').select('id').limit(1);
+
+    if (error) {
+      isConnected = false;
+      statusEl.textContent = `❌ เชื่อมต่อไม่ผ่าน (${error.message}) - คลิกตั้งค่า Key`;
+      statusEl.className = "text-xs font-semibold text-rose-600";
+      badgeEl.textContent = "● เชื่อมต่อไม่ผ่าน (คลิกตั้งค่า)";
+      badgeEl.className = "cursor-pointer px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800";
+      return;
+    }
+
+    isConnected = true;
+    statusEl.textContent = "● เชื่อมต่อ Supabase Live พร้อมใช้งานแล้ว";
+    statusEl.className = "text-xs font-semibold text-emerald-600";
+    badgeEl.textContent = "● Supabase Live";
+    badgeEl.className = "cursor-pointer px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800";
+
+    await loadAllData();
+    setupRealtimeChannel();
+  }
+
+  function setupRealtimeChannel() {
+    sb.channel('job-tracker-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs' }, async (payload) => {
+        await fetchJobs();
+        if (payload.eventType === 'INSERT' && payload.new?.data) {
+          const j = payload.new.data;
+          if (j.createdBy !== currentUser?.name) {
+            showToast(`มีใบงานใหม่: ${j.jobLabel} (${j.category})`, j.details);
+            triggerSoundAndVoice(`มีใบงานใหม่ ${j.jobLabel} บูธ ${j.booth || 'ไม่ระบุ'} ${j.details}`);
+          }
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'online_users' }, async () => {
+        await fetchOnlineUsers();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, async (payload) => {
+        await fetchChatMessages();
+        const m = payload.new?.data;
+        if (m && m.sender !== currentUser?.name) {
+          const chatOpen = !document.getElementById('chatModal').classList.contains('hidden');
+          if (!chatOpen) {
+            unreadChatCount++;
+            updateChatBadge();
+            showToast(`💬 ${m.sender} (${m.role})`, m.text);
+          }
+          playBeep(660, 0.15);
+        }
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'system_alerts' }, (payload) => {
+        const a = payload.new?.data;
+        if (a && !seenAlertIds.has(payload.new.id) && a.sender !== currentUser?.name) {
+          seenAlertIds.add(payload.new.id);
+          if (currentUser?.role === 'Electrical' || currentUser?.role === 'ผู้เยี่ยมชม') {
+            openPersistentAlert(`🚨 ลูกค้าตามงานด่วน! (${a.jobLabel})`, `ผู้แจ้ง: ${a.sender}\nบูธ: ${a.booth || '-'}\nรายละเอียด: ${a.message}`);
+          }
+        }
+      })
+      .subscribe();
+  }
+
+  // ==================== DATA FETCHING ====================
+  async function loadAllData() {
+    await Promise.all([fetchJobs(), fetchOnlineUsers(), fetchChatMessages()]);
+  }
+
+  async function fetchJobs() {
+    if (!isConnected) return;
+    const { data, error } = await sb.from('jobs').select('id, data, created_at').order('created_at', { ascending: false });
+    if (!error && data) {
+      jobs = data.map(row => ({ id: row.id, ...row.data }));
+      renderCategoryCards();
+      renderJobs();
+    }
+  }
+
+  async function fetchOnlineUsers() {
+    if (!isConnected) return;
+    const { data, error } = await sb.from('online_users').select('id, data');
+    if (!error && data) {
+      const now = Date.now();
+      onlineUsers = data
+        .map(row => ({ id: row.id, ...row.data }))
+        .filter(u => u.name && (now - (u.lastSeen || 0) < 50000));
+      renderOnlineUsers();
+    }
+  }
+
+  async function fetchChatMessages() {
+    if (!isConnected) return;
+    const { data, error } = await sb.from('chat_messages').select('id, data, created_at').order('created_at', { ascending: true }).limit(100);
+    if (!error && data) {
+      chatMessages = data.map(row => ({ id: row.id, ...row.data }));
+      renderChatMessages();
+    }
+  }
+
+  // ==================== AUTH & PRESENCE ====================
+  function handleAvatarUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    compressImage(file, 150, 0.75, (base64) => {
+      document.getElementById('avatarPreview').src = base64;
+    });
+  }
+
+  async function handleLogin() {
+    const name = document.getElementById('loginName').value.trim();
+    const role = document.getElementById('loginRole').value;
+    const avatar = document.getElementById('avatarPreview').src;
+    if (!name) return alert('กรุณากรอกชื่อเล่นก่อนเข้าสู่ระบบ');
+
+    const sessionId = sessionStorage.getItem('jt_session_id') || ('usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+    sessionStorage.setItem('jt_session_id', sessionId);
+
+    currentUser = { id: sessionId, name, role, avatar };
+    localStorage.setItem('jt_saved_profile', JSON.stringify({ name, role, avatar }));
+    sessionStorage.setItem('jt_active_user', JSON.stringify(currentUser));
+
+    enterApp();
+  }
+
+  async function enterApp() {
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('appScreen').classList.remove('hidden');
+    document.getElementById('currentUserDisplay').textContent = `ผู้ใช้งาน: ${currentUser.name} | ${currentUser.role}`;
+
+    // Role permissions
+    const canCreate = currentUser.role === 'กลุ่ม Counter';
+    document.getElementById('createJobSection').style.display = canCreate ? 'block' : 'none';
+    document.getElementById('btnResetJobs').style.display = canCreate ? 'inline-block' : 'none';
+
+    await sendPresenceHeartbeat();
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(async () => {
+      await sendPresenceHeartbeat();
+      await fetchOnlineUsers();
+      checkOverdueAndScheduledJobs();
+    }, 15000);
+
+    await loadAllData();
+  }
+
+  async function sendPresenceHeartbeat() {
+    if (!isConnected || !currentUser) return;
+    await sb.from('online_users').upsert({
+      id: currentUser.id,
+      data: {
+        name: currentUser.name,
+        role: currentUser.role,
+        avatar: currentUser.avatar,
+        lastSeen: Date.now()
+      }
+    });
+  }
+
+  async function handleLogout() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    if (isConnected && currentUser) {
+      await sb.from('online_users').delete().eq('id', currentUser.id);
+    }
+    sessionStorage.removeItem('jt_active_user');
+    currentUser = null;
+    document.getElementById('appScreen').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+  }
+
+  window.addEventListener('beforeunload', () => {
+    if (isConnected && currentUser) {
+      sb.from('online_users').delete().eq('id', currentUser.id);
+    }
+  });
+
+  function renderOnlineUsers() {
+    document.getElementById('onlineCount').textContent = onlineUsers.length;
+    const container = document.getElementById('onlineUsersList');
+    container.innerHTML = onlineUsers.map(u => `
+      <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-slate-800 text-xs shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <img src="${u.avatar}" class="w-5 h-5 rounded-full object-cover" />
+        <span class="font-semibold">${escapeHtml(u.name)}</span>
+        <span class="text-slate-500">(${escapeHtml(u.role)})</span>
+      </div>
+    `).join('');
+  }
+
+  // ==================== JOB CREATION & PARSING ====================
+  function setJobMode(mode) {
+    currentJobMode = mode;
+    const textBtn = document.getElementById('modeTextBtn');
+    const photoBtn = document.getElementById('modePhotoBtn');
+    const submitBtn = document.getElementById('submitJobBtn');
+
+    if (mode === 'text') {
+      textBtn.className = "px-3 py-1.5 bg-blue-600 text-white";
+      photoBtn.className = "px-3 py-1.5 bg-slate-100 text-slate-700";
+      submitBtn.textContent = "ส่งใบงานแบบพิมพ์";
+    } else {
+      photoBtn.className = "px-3 py-1.5 bg-blue-600 text-white";
+      textBtn.className = "px-3 py-1.5 bg-slate-100 text-slate-700";
+      submitBtn.textContent = "ส่งใบงานแบบรูปภาพ";
+    }
+  }
+
+  function toggleScheduleInput() {
+    const cat = document.getElementById('jobCategory').value;
+    document.getElementById('scheduleTimeBox').classList.toggle('hidden', cat !== 'งานนัดหมาย');
+  }
+
+  function autoDetectTextFeatures(text) {
+    const hintEl = document.getElementById('parsedHint');
+    let hints = [];
+
+    // Detect urgent keywords
+    if (/(ด่วน|เร่งด่วน|ไฟดับ|ไม่มีไฟ|ช็อต|ทริป)/.test(text)) {
+      document.getElementById('jobCategory').value = 'งานเร่งด่วน';
+      toggleScheduleInput();
+      hints.push("ตรวจพบคำด่วน -> จัดเป็น 'งานเร่งด่วน' อัตโนมัติ");
+    }
+
+    // Parse Thai natural language time
+    const parsedTime = parseThaiTime(text);
+    if (parsedTime) {
+      document.getElementById('jobCategory').value = 'งานนัดหมาย';
+      toggleScheduleInput();
+      document.getElementById('jobScheduleTime').value = parsedTime;
+      hints.push(`ตรวจพบเวลานัดหมาย -> ตั้งเวลา ${parsedTime} น. อัตโนมัติ`);
+    }
+
+    if (hints.length > 0) {
+      hintEl.textContent = "✨ " + hints.join(" | ");
+      hintEl.classList.remove('hidden');
+    } else {
+      hintEl.classList.add('hidden');
+    }
+  }
+
+  function parseThaiTime(text) {
+    const colonMatch = text.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+    if (colonMatch) return `${colonMatch[1].padStart(2, '0')}:${colonMatch[2]}`;
+
+    const thaiNums = { 'หนึ่ง': 1, 'สอง': 2, 'สาม': 3, 'สี่': 4, 'ห้า': 5, 'หก': 6, 'เจ็ด': 7, 'แปด': 8, 'เก้า': 9, 'สิบ': 10, 'สิบเอ็ด': 11, 'สิบสอง': 12 };
+    const afternoonMatch = text.match(/บ่าย\s*(หนึ่ง|สอง|สาม|สี่|ห้า|หก|\d)(?:\s*(?:โมง)?\s*(ครึ่ง|สิบห้า|สามสิบ|สามสิบห้า|สี่สิบห้า|\d{1,2}))?/);
+    if (afternoonMatch) {
+      let hr = thaiNums[afternoonMatch[1]] || parseInt(afternoonMatch[1], 10);
+      if (hr < 12) hr += 12;
+      let min = "00";
+      const mStr = afternoonMatch[2];
+      if (mStr === 'ครึ่ง' || mStr === 'สามสิบ') min = "30";
+      else if (mStr === 'สิบห้า') min = "15";
+      else if (mStr === 'สามสิบห้า') min = "35";
+      else if (mStr === 'สี่สิบห้า') min = "45";
+      else if (mStr && !isNaN(parseInt(mStr))) min = mStr.padStart(2, '0');
+      return `${String(hr).padStart(2, '0')}:${min}`;
+    }
+    return null;
+  }
+
+  function handleJobFiles(e, target) {
+    const files = Array.from(e.target.files || []);
+    files.slice(0, 30).forEach(file => {
+      compressImage(file, 1024, 0.72, (base64) => {
+        if (target === 'new' && newJobImages.length < 30) {
+          newJobImages.push(base64);
+          renderImagePreviews('new');
+        } else if (target === 'close' && closeJobImages.length < 30) {
+          closeJobImages.push(base64);
+          renderImagePreviews('close');
+        }
+      });
+    });
+  }
+
+  function handlePasteImage(e, target) {
+    const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+    for (const item of items) {
+      if (item.type.indexOf('image') === 0) {
+        const file = item.getAsFile();
+        compressImage(file, 1024, 0.72, (base64) => {
+          if (target === 'new' && newJobImages.length < 30) {
+            newJobImages.push(base64);
+            renderImagePreviews('new');
+          } else if (target === 'close' && closeJobImages.length < 30) {
+            closeJobImages.push(base64);
+            renderImagePreviews('close');
+          }
+        });
+      }
+    }
+  }
+
+  function renderImagePreviews(target) {
+    const arr = target === 'new' ? newJobImages : closeJobImages;
+    const container = document.getElementById(target === 'new' ? 'newImagePreview' : 'closeImagePreview');
+    if (target === 'new') {
+      document.getElementById('newImageCount').textContent = arr.length > 0 ? `แนบแล้ว ${arr.length} รูป` : 'ยังไม่ได้แนบรูป';
+    }
+    container.innerHTML = arr.map((src, idx) => `
+      <div class="relative w-16 h-16 rounded-lg overflow-hidden border">
+        <img src="${src}" class="w-full h-full object-cover" />
+        <button onclick="removeAttachedImage('${target}', ${idx})" class="absolute top-0 right-0 bg-red-600 text-white text-[10px] px-1">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function removeAttachedImage(target, idx) {
+    if (target === 'new') { newJobImages.splice(idx, 1); renderImagePreviews('new'); }
+    else { closeJobImages.splice(idx, 1); renderImagePreviews('close'); }
+  }
+
+  async function submitNewJob() {
+    if (!isConnected) return alert('กรุณาตั้งค่าเชื่อมต่อ Supabase ก่อนส่งใบงาน');
+    const booth = document.getElementById('jobBooth').value.trim();
+    const category = document.getElementById('jobCategory').value;
+    const details = document.getElementById('jobDetails').value.trim();
+    const scheduledTime = document.getElementById('jobScheduleTime').value;
+
+    if (!details && newJobImages.length === 0) return alert('กรุณากรอกรายละเอียดงานหรือแนบรูปภาพ');
+
+    const mode = newJobImages.length > 0 ? 'photo' : currentJobMode;
+    const sameModeCount = jobs.filter(j => j.jobMode === mode).length + 1;
+    const jobLabel = mode === 'photo' ? `ใบงานที่ ${sameModeCount}` : `ใบงานพิมพ์ครั้งที่ ${sameModeCount}`;
+
+    const jobId = 'job_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const jobData = {
+      jobLabel,
+      jobMode: mode,
+      booth,
+      category,
+      details: details || '(ส่งใบงานด้วยรูปภาพ)',
+      scheduledTime: category === 'งานนัดหมาย' ? scheduledTime : '',
+      status: 'รอรับใบงาน',
+      createdBy: currentUser.name,
+      createdByRole: currentUser.role,
+      createdAt: Date.now(),
+      images: newJobImages,
+      closeImages: [],
+      followUpCount: 0
+    };
+
+    const { error } = await sb.from('jobs').insert({ id: jobId, data: jobData });
+    if (error) return alert('ส่งใบงานไม่สำเร็จ: ' + error.message);
+
+    // Clear form
+    document.getElementById('jobBooth').value = '';
+    document.getElementById('jobDetails').value = '';
+    document.getElementById('jobScheduleTime').value = '';
+    document.getElementById('parsedHint').classList.add('hidden');
+    newJobImages = [];
+    renderImagePreviews('new');
+    showToast('ส่งใบงานสำเร็จ', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
+    await fetchJobs();
+  }
+
+  // ==================== JOB ACTIONS (ACCEPT, FOLLOW-UP, COMPLETE) ====================
+  async function acceptJob(jobId) {
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) return;
+    const updated = { ...job, status: 'กำลังทำ', acceptedBy: currentUser.name, acceptedAt: Date.now() };
+    delete updated.id;
+    await sb.from('jobs').update({ data: updated }).eq('id', jobId);
+    await fetchJobs();
+  }
+
+  async function sendFollowUpAlert(jobId) {
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) return;
+    const count = (job.followUpCount || 0) + 1;
+    const updated = { ...job, followUpCount: count, lastFollowUpAt: Date.now() };
+    delete updated.id;
+
+    await sb.from('jobs').update({ data: updated }).eq('id', jobId);
+    await sb.from('system_alerts').insert({
+      id: 'alt_' + Date.now(),
+      data: {
+        jobId,
+        jobLabel: job.jobLabel,
+        booth: job.booth,
+        message: `${job.details} (ติดตามครั้งที่ ${count})`,
+        sender: currentUser.name,
+        timestamp: Date.now()
+      }
+    });
+    showToast('ส่งสัญญาณตามงานแล้ว', `แจ้งเตือนไปยังทีม Electrical เรียบร้อย`);
+    await fetchJobs();
+  }
+
+  function openCloseJobModal(jobId) {
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) return;
+    closingJobId = jobId;
+    closeJobImages = [];
+    renderImagePreviews('close');
+    document.getElementById('closeJobNote').value = '';
+    document.getElementById('closeJobLabel').textContent = `${job.jobLabel} ${job.booth ? '| บูธ ' + job.booth : ''} : ${job.details}`;
+    document.getElementById('closeJobModal').classList.remove('hidden');
+  }
+
+  async function confirmCloseJob() {
+    const job = jobs.find(j => j.id === closingJobId);
+    if (!job) return;
+    const closeNote = document.getElementById('closeJobNote').value.trim();
+    const updated = {
+      ...job,
+      status: 'งานเสร็จแล้ว',
+      completedBy: currentUser.name,
+      completedAt: Date.now(),
+      closeNote,
+      closeImages: closeJobImages
+    };
+    delete updated.id;
+    await sb.from('jobs').update({ data: updated }).eq('id', closingJobId);
+    closeModal('closeJobModal');
+    showToast('ปิดงานเรียบร้อย', `${job.jobLabel} บันทึกสถานะเสร็จสิ้นแล้ว`);
+    await fetchJobs();
+  }
+
+  function shareJobToLine(jobId) {
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) return;
+    const text = [
+      `📋 ${job.jobLabel} (${job.status})`,
+      job.booth ? `📍 บูธ: ${job.booth}` : '',
+      `🏷️ ประเภท: ${job.category}`,
+      `📝 รายละเอียด: ${job.details}`,
+      job.completedBy ? `✅ ผู้ปิดงาน: ${job.completedBy} (${job.closeNote || '-'})` : `👤 ผู้แจ้ง: ${job.createdBy}`
+    ].filter(Boolean).join('\n');
+
+    navigator.clipboard.writeText(text);
+    window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank');
+  }
+
+  // ==================== RENDER CATEGORY CARDS & JOBS ====================
+  function isJobOverdue(job) {
+    if (job.status === 'งานเสร็จแล้ว') return false;
+    return (Date.now() - (job.createdAt || 0)) > 30 * 60 * 1000;
+  }
+
+  function renderCategoryCards() {
+    const blinkEnabled = document.getElementById('optBlink')?.checked ?? true;
+    const categories = [
+      { name: 'งานทั้งหมด', count: jobs.length, bg: 'bg-slate-600' },
+      { name: 'รอรับใบงาน', count: jobs.filter(j => j.status === 'รอรับใบงาน').length, bg: 'bg-orange-600' },
+      { name: 'กำลังทำ', count: jobs.filter(j => j.status === 'กำลังทำ').length, bg: 'bg-amber-600' },
+      { name: 'งานเร่งด่วน', count: jobs.filter(j => j.category === 'งานเร่งด่วน' && j.status !== 'งานเสร็จแล้ว').length, bg: 'bg-red-600', blink: true },
+      { name: 'งานเพิ่มเติม', count: jobs.filter(j => j.category === 'งานเพิ่มเติม' && j.status !== 'งานเสร็จแล้ว').length, bg: 'bg-cyan-700' },
+      { name: 'งานแก้ไข', count: jobs.filter(j => j.category === 'งานแก้ไข' && j.status !== 'งานเสร็จแล้ว').length, bg: 'bg-blue-600' },
+      { name: 'งานนัดหมาย', count: jobs.filter(j => j.category === 'งานนัดหมาย' && j.status !== 'งานเสร็จแล้ว').length, bg: 'bg-yellow-600' },
+      { name: 'ล่าช้าเกิน 30 นาที', count: jobs.filter(j => isJobOverdue(j)).length, bg: 'bg-purple-600', blink: true },
+      { name: 'งานเสร็จแล้ว', count: jobs.filter(j => j.status === 'งานเสร็จแล้ว').length, bg: 'bg-emerald-600' }
+    ];
+
+    document.getElementById('categoryCards').innerHTML = categories.map(c => {
+      const isSelected = selectedFilter === c.name;
+      const shouldBlink = blinkEnabled && c.blink && c.count > 0;
+      return `
+        <button onclick="selectCategory('${c.name}')" class="${c.bg} text-white p-3 rounded-xl text-left shadow-sm transition ${isSelected ? 'ring-4 ring-slate-900/40 scale-[1.01]' : 'opacity-95 hover:opacity-100'} ${shouldBlink ? 'blink-active' : ''}">
+          <div class="text-xs font-medium opacity-95">${c.name}</div>
+          <div class="text-2xl font-bold mt-0.5">${c.count}</div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function selectCategory(name) {
+    selectedFilter = name;
+    document.getElementById('listTitle').textContent = `รายการใบงาน: ${name}`;
+    renderCategoryCards();
+    renderJobs();
+  }
+
+  function renderJobs() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const blinkEnabled = document.getElementById('optBlink')?.checked ?? true;
+
+    let filtered = jobs.filter(j => {
+      if (selectedFilter === 'รอรับใบงาน') return j.status === 'รอรับใบงาน';
+      if (selectedFilter === 'กำลังทำ') return j.status === 'กำลังทำ';
+      if (selectedFilter === 'งานเสร็จแล้ว') return j.status === 'งานเสร็จแล้ว';
+      if (selectedFilter === 'ล่าช้าเกิน 30 นาที') return isJobOverdue(j);
+      if (['งานเร่งด่วน', 'งานเพิ่มเติม', 'งานแก้ไข', 'งานนัดหมาย'].includes(selectedFilter)) {
+        return j.category === selectedFilter && j.status !== 'งานเสร็จแล้ว';
+      }
+      return true;
+    });
+
+    if (q) {
+      filtered = filtered.filter(j =>
+        (j.jobLabel || '').toLowerCase().includes(q) ||
+        (j.booth || '').toLowerCase().includes(q) ||
+        (j.details || '').toLowerCase().includes(q) ||
+        (j.createdBy || '').toLowerCase().includes(q)
+      );
+    }
+
+    const container = document.getElementById('jobsList');
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="p-6 text-center theme-muted border rounded-xl">ไม่พบรายการใบงาน</div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map(j => {
+      const overdue = isJobOverdue(j);
+      const isUrgent = j.category === 'งานเร่งด่วน' && j.status !== 'งานเสร็จแล้ว';
+      const borderClass = overdue ? 'border-purple-500 border-2' : isUrgent ? 'border-red-500 border-2' : '';
+      const blinkClass = (blinkEnabled && (overdue || isUrgent)) ? 'blink-active' : '';
+      const timeStr = new Date(j.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+
+      const imgsHtml = (j.images || []).map(src => `<a href="${src}" target="_blank"><img src="${src}" class="w-16 h-16 object-cover rounded-lg border" /></a>`).join('');
+      const closeImgsHtml = (j.closeImages || []).map(src => `<a href="${src}" target="_blank"><img src="${src}" class="w-16 h-16 object-cover rounded-lg border-2 border-emerald-500" /></a>`).join('');
+
+      let actionsHtml = '';
+      if (currentUser.role === 'กลุ่ม Counter' && j.status !== 'งานเสร็จแล้ว') {
+        actionsHtml += `<button onclick="sendFollowUpAlert('${j.id}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">🔔 ตามงาน (${j.followUpCount || 0})</button>`;
+      }
+      if (currentUser.role === 'Electrical' && j.status !== 'งานเสร็จแล้ว') {
+        if (j.status === 'รอรับใบงาน') {
+          actionsHtml += `<button onclick="acceptJob('${j.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">🛠️ รับใบงาน</button>`;
+        }
+        actionsHtml += `<button onclick="openCloseJobModal('${j.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">✅ ปิดงาน</button>`;
+      }
+      actionsHtml += `<button onclick="shareJobToLine('${j.id}')" class="px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-bold">แชร์ LINE</button>`;
+
+      return `
+        <div class="p-4 rounded-xl border shadow-sm ${borderClass} ${blinkClass}" style="border-color: var(--border);">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-sm text-blue-600">${escapeHtml(j.jobLabel)}</span>
+              ${j.booth ? `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-800 text-xs font-bold">บูธ ${escapeHtml(j.booth)}</span>` : ''}
+              <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-xs font-semibold">${escapeHtml(j.category)}</span>
+              <span class="px-2 py-0.5 rounded ${j.status === 'งานเสร็จแล้ว' ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'} text-xs font-semibold">${escapeHtml(j.status)}</span>
+              ${overdue ? `<span class="px-2 py-0.5 rounded bg-purple-600 text-white text-xs font-bold">ล่าช้าเกิน 30 นาที</span>` : ''}
+              ${j.scheduledTime ? `<span class="px-2 py-0.5 rounded bg-yellow-200 text-yellow-900 text-xs font-bold">⏰ นัด ${escapeHtml(j.scheduledTime)} น.</span>` : ''}
+            </div>
+            <span class="text-xs theme-muted">แจ้งโดย ${escapeHtml(j.createdBy)} เวลา ${timeStr}</span>
+          </div>
+
+          <p class="text-sm mb-2 whitespace-pre-line">${escapeHtml(j.details)}</p>
+          ${imgsHtml ? `<div class="flex flex-wrap gap-2 mb-2">${imgsHtml}</div>` : ''}
+
+          ${j.acceptedBy && j.status === 'กำลังทำ' ? `<p class="text-xs text-amber-600 font-semibold mb-2">🛠️ ผู้รับงาน: ${escapeHtml(j.acceptedBy)}</p>` : ''}
+          ${j.status === 'งานเสร็จแล้ว' ? `
+            <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs mb-2">
+              <div class="font-bold">✅ ปิดงานโดย: ${escapeHtml(j.completedBy)}</div>
+              <div>หมายเหตุ: ${escapeHtml(j.closeNote || '-')}</div>
+              ${closeImgsHtml ? `<div class="flex flex-wrap gap-2 mt-1.5">${closeImgsHtml}</div>` : ''}
+            </div>
+          ` : ''}
+
+          <div class="flex flex-wrap gap-2 justify-end pt-2 border-t" style="border-color: var(--border);">
+            ${actionsHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ==================== GROUP CHAT ====================
+  function openChatModal() {
+    unreadChatCount = 0;
+    updateChatBadge();
+    document.getElementById('chatModal').classList.remove('hidden');
+    renderChatMessages();
+  }
+
+  function updateChatBadge() {
+    const badge = document.getElementById('chatUnreadBadge');
+    badge.textContent = unreadChatCount;
+    badge.classList.toggle('hidden', unreadChatCount === 0);
+  }
+
+  async function sendChatMessage() {
+    if (!isConnected) return alert('ยังไม่เชื่อมต่อ Supabase');
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+
+    await sb.from('chat_messages').insert({
+      id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      data: {
+        sender: currentUser.name,
+        role: currentUser.role,
+        avatar: currentUser.avatar,
+        text,
+        timestamp: Date.now()
+      }
+    });
+    await fetchChatMessages();
+  }
+
+  function renderChatMessages() {
+    const box = document.getElementById('chatMessagesBox');
+    box.innerHTML = chatMessages.map(m => {
+      const isMe = m.sender === currentUser?.name;
+      const t = new Date(m.timestamp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      return `
+        <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+          <span class="text-[11px] theme-muted mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
+          <div class="flex items-end gap-2 max-w-[80%] ${isMe ? 'flex-row-reverse' : ''}">
+            <img src="${m.avatar || ''}" class="w-7 h-7 rounded-full object-cover border" />
+            <div class="px-3 py-2 rounded-2xl text-sm shadow-sm ${isMe ? 'bg-blue-600 text-white' : 'bg-white text-slate-900 border'}">
+              ${escapeHtml(m.text)}
+            </div>
+            <span class="text-[10px] theme-muted">${t}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // ==================== SUMMARY & RESET ====================
+  function openSummaryModal() {
+    const rows = jobs.map(j => `
+      <tr class="border-b">
+        <td class="p-2 font-semibold">${escapeHtml(j.jobLabel)}</td>
+        <td class="p-2">${escapeHtml(j.booth || '-')}</td>
+        <td class="p-2">${escapeHtml(j.category)}</td>
+        <td class="p-2">${escapeHtml(j.details)}</td>
+        <td class="p-2 font-semibold">${escapeHtml(j.status)}</td>
+      </tr>
+    `).join('');
+
+    document.getElementById('summaryContent').innerHTML = `
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="p-2 rounded-xl bg-slate-100 text-slate-900"><div class="text-xs">ทั้งหมด</div><div class="font-bold text-lg">${jobs.length}</div></div>
+        <div class="p-2 rounded-xl bg-orange-100 text-orange-900"><div class="text-xs">ค้างดำเนินการ</div><div class="font-bold text-lg">${jobs.filter(j => j.status !== 'งานเสร็จแล้ว').length}</div></div>
+        <div class="p-2 rounded-xl bg-emerald-100 text-emerald-900"><div class="text-xs">เสร็จแล้ว</div><div class="font-bold text-lg">${jobs.filter(j => j.status === 'งานเสร็จแล้ว').length}</div></div>
+      </div>
+      <table class="w-full text-left text-xs border-collapse mt-2">
+        <thead><tr class="bg-slate-200 text-slate-900"><th class="p-2">ใบงาน</th><th class="p-2">บูธ</th><th class="p-2">ประเภท</th><th class="p-2">รายละเอียด</th><th class="p-2">สถานะ</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5" class="p-4 text-center">ไม่มีข้อมูล</td></tr>'}</tbody>
+      </table>
+    `;
+    document.getElementById('summaryModal').classList.remove('hidden');
+  }
+
+  function copySummaryForLine() {
+    const lines = [
+      `📊 สรุปใบงาน Job Tracker (${new Date().toLocaleDateString('th-TH')})`,
+      `ทั้งหมด: ${jobs.length} | เสร็จแล้ว: ${jobs.filter(j => j.status === 'งานเสร็จแล้ว').length} | ค้าง: ${jobs.filter(j => j.status !== 'งานเสร็จแล้ว').length}`,
+      '--------------------',
+      ...jobs.map(j => `• ${j.jobLabel} [บูธ ${j.booth || '-'}] ${j.details} -> (${j.status})`)
+    ];
+    navigator.clipboard.writeText(lines.join('\n'));
+    showToast('คัดลอกสำเร็จ', 'คัดลอกสรุปใบงานลงคลิปบอร์ดสำหรับวางใน LINE แล้ว');
+  }
+
+  function exportJobsCSV() {
+    const header = ['ใบงาน', 'บูธ', 'ประเภท', 'รายละเอียด', 'สถานะ', 'ผู้แจ้ง', 'ผู้ปิดงาน', 'หมายเหตุปิดงาน'];
+    const csvRows = [header.join(','), ...jobs.map(j => [
+      j.jobLabel, j.booth || '', j.category, (j.details || '').replace(/,/g, ' '), j.status, j.createdBy, j.completedBy || '', (j.closeNote || '').replace(/,/g, ' ')
+    ].map(v => `"${v}"`).join(','))];
+    const blob = new Blob(["\uFEFF" + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `job-tracker-${Date.now()}.csv`;
+    a.click();
+  }
+
+  function openResetModal() { document.getElementById('resetModal').classList.remove('hidden'); }
+
+  async function executeResetJobs() {
+    if (!isConnected) return;
+    await sb.from('jobs').delete().neq('id', '0');
+    closeModal('resetModal');
+    showToast('รีเซ็ตเรียบร้อย', 'ล้างรายการใบงานทั้งหมดแล้ว');
+    await fetchJobs();
+  }
+
+  // ==================== ALERTS, SOUND, THEME & UTILS ====================
+  function checkOverdueAndScheduledJobs() {
+    if (!currentUser || currentUser.role !== 'Electrical') return;
+    const overdueJob = jobs.find(j => isJobOverdue(j) && !seenAlertIds.has('overdue_' + j.id));
+    if (overdueJob) {
+      seenAlertIds.add('overdue_' + overdueJob.id);
+      openPersistentAlert(`⏰ งานล่าช้าเกิน 30 นาที! (${overdueJob.jobLabel})`, `บูธ: ${overdueJob.booth || '-'}\nรายละเอียด: ${overdueJob.details}`);
+    }
+  }
+
+  function openPersistentAlert(title, body) {
+    document.getElementById('alertModalTitle').textContent = title;
+    document.getElementById('alertModalBody').textContent = body;
+    document.getElementById('persistentAlertModal').classList.remove('hidden');
+    triggerSoundAndVoice(title + " " + body);
+    if (alertLoopTimer) clearInterval(alertLoopTimer);
+    alertLoopTimer = setInterval(() => playBeep(880, 0.3), 3000);
+  }
+
+  function acknowledgeAlert() {
+    document.getElementById('persistentAlertModal').classList.add('hidden');
+    if (alertLoopTimer) clearInterval(alertLoopTimer);
+  }
+
+  function showToast(title, msg) {
+    const container = document.getElementById('toastContainer');
+    const div = document.createElement('div');
+    div.className = "pointer-events-auto bg-slate-900 text-white p-3.5 rounded-xl shadow-xl border border-slate-700 transition-opacity duration-500";
+    div.innerHTML = `<div class="font-bold text-xs text-blue-400">${escapeHtml(title)}</div><div class="text-xs mt-0.5">${escapeHtml(msg)}</div>`;
+    container.appendChild(div);
+    setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 500); }, 4500);
+  }
+
+  function playBeep(freq = 750, duration = 0.2) {
+    if (!(document.getElementById('optSound')?.checked ?? true)) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      osc.frequency.value = freq;
+      osc.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, duration * 1000);
+    } catch (e) {}
+  }
+
+  function triggerSoundAndVoice(text) {
+    playBeep(780, 0.25);
+    if (document.getElementById('optVoice')?.checked && 'speechSynthesis' in window) {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'th-TH';
+      window.speechSynthesis.speak(utter);
+    }
+  }
+
+  function compressImage(file, maxWidth, quality, callback) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, maxWidth / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        callback(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function openKeyModal() {
+    const { url, key } = getSbConfig();
+    document.getElementById('inputSbUrl').value = url;
+    document.getElementById('inputSbKey').value = key === "วาง_API_KEY_ของคุณที่นี่" ? "" : key;
+    document.getElementById('keySetupModal').classList.remove('hidden');
+  }
+
+  function saveSupabaseConfig() {
+    const url = document.getElementById('inputSbUrl').value.trim();
+    const key = document.getElementById('inputSbKey').value.trim();
+    if (!url || !key) return alert('กรุณากรอก URL และ Key ให้ครบถ้วน');
+    localStorage.setItem('jt_sb_url', url);
+    localStorage.setItem('jt_sb_key', key);
+    closeModal('keySetupModal');
+    initSupabase();
+    if (currentUser) enterApp();
+  }
+
+  function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
+  function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+  function setTheme(theme) { document.body.setAttribute('data-theme', theme); localStorage.setItem('jt_theme', theme); }
+  function savePreferences() {
+    localStorage.setItem('jt_prefs', JSON.stringify({
+      sound: document.getElementById('optSound').checked,
+      voice: document.getElementById('optVoice').checked,
+      blink: document.getElementById('optBlink').checked
+    }));
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  // ==================== BOOTSTRAP ====================
+  window.addEventListener('DOMContentLoaded', () => {
+    const savedTheme = localStorage.getItem('jt_theme');
+    if (savedTheme) setTheme(savedTheme);
+
+    const savedProfile = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
+    if (savedProfile) {
+      document.getElementById('loginName').value = savedProfile.name || '';
+      document.getElementById('loginRole').value = savedProfile.role || 'กลุ่ม Counter';
+      if (savedProfile.avatar) document.getElementById('avatarPreview').src = savedProfile.avatar;
+    }
+
+    initSupabase();
+
+    const activeUser = JSON.parse(sessionStorage.getItem('jt_active_user') || 'null');
+    if (activeUser) {
+      currentUser = activeUser;
+      enterApp();
+    }
+  });
+</script>
+</body>
+</html>
