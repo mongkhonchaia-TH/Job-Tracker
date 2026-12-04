@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     * { font-family: 'Prompt', sans-serif; box-sizing: border-box; }
+    html, body { overscroll-behavior-y: contain; }
     body { background-color: var(--bg-page); color: var(--text-main); transition: background-color 0.25s, color 0.25s; }
 
     /* Themes */
@@ -23,21 +24,25 @@
     .theme-card { background-color: var(--card); color: var(--text-main); border-color: var(--border); }
     .theme-muted { color: var(--muted); }
 
-    /* Blink Effects */
+    /* Blink Effects (Dynamic Category Neon Glow for ALL Categories) */
     @keyframes smoothBlink {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.72; transform: scale(0.992); }
+      50% { opacity: 0.74; transform: scale(0.994); }
     }
     @keyframes neonGlowBlink {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-      50% { box-shadow: 0 0 18px 4px rgba(239, 68, 68, 0.85); }
+      0%, 100% {
+        box-shadow: 0 0 0 1.5px rgba(var(--neon-rgb, 249, 115, 22), 0.45), 0 0 6px 0 rgba(var(--neon-rgb, 249, 115, 22), 0.4);
+      }
+      50% {
+        box-shadow: 0 0 0 3px rgba(var(--neon-rgb, 249, 115, 22), 0.95), 0 0 22px 6px rgba(var(--neon-rgb, 249, 115, 22), 0.85), inset 0 0 12px rgba(var(--neon-rgb, 249, 115, 22), 0.22);
+      }
     }
     @keyframes fastAlertBlink {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.45; }
+      50% { opacity: 0.48; }
     }
     .blink-smooth { animation: smoothBlink 1.4s infinite ease-in-out; }
-    .blink-neon { animation: neonGlowBlink 1.1s infinite ease-in-out; }
+    .blink-neon { animation: neonGlowBlink 1.15s infinite ease-in-out; }
     .blink-fast { animation: fastAlertBlink 0.65s infinite linear; }
 
     /* LINE-style chat room background */
@@ -56,6 +61,7 @@
   // =========================================================================
   const DEFAULT_SUPABASE_URL = "https://cptxntlllvexgywlteqi.supabase.co";
   const DEFAULT_SUPABASE_KEY = "sb_publishable_46JnAbnCe5czm0sq6ipKBQ_kmvlMxyT";
+  const RESET_SECURITY_PIN = "9999";
 </script>
 
 <!-- Toast Notification Container (แสดงไม่เกิน 5 วินาทีแล้วจางหาย) -->
@@ -124,7 +130,7 @@
   </div>
 </div>
 
-<!-- LOGIN SCREEN (Always shown first; remembers device user profile) -->
+<!-- LOGIN SCREEN -->
 <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
   <div class="theme-card w-full max-w-md rounded-2xl shadow-xl border p-6">
     <div class="flex items-center gap-3 mb-4">
@@ -135,7 +141,6 @@
       </div>
     </div>
 
-    <!-- Saved Device Profile Welcome Banner -->
     <div id="savedProfileBanner" class="hidden mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-slate-900">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
@@ -146,7 +151,7 @@
             <div class="text-[11px] text-slate-600">กดปุ่ม "เข้าสู่ระบบ" ด้านล่างเพื่อเข้าใช้งานได้เลย</div>
           </div>
         </div>
-        <button onclick="clearSavedDeviceProfile()" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-semibold shrink-0" title="ลบโปรไฟล์ที่จำไว้ในเครื่องนี้">
+        <button onclick="clearSavedDeviceProfile()" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-semibold shrink-0">
           ล้างค่าจำ
         </button>
       </div>
@@ -211,7 +216,6 @@
         </div>
       </div>
 
-      <!-- Online Users List -->
       <div class="w-full sm:w-auto">
         <div class="text-xs font-semibold theme-muted mb-1">ผู้ใช้งานที่ออนไลน์ (<span id="onlineCount">0</span>):</div>
         <div id="onlineUsersList" class="flex flex-wrap gap-1.5"></div>
@@ -234,7 +238,7 @@
         ⛶ เต็มหน้าจอ
       </button>
       <button id="btnResetJobs" onclick="openResetModal()" class="px-3 py-1.5 rounded-xl bg-slate-600 hover:bg-slate-700 text-white text-xs sm:text-sm font-medium">
-        🗑️ รีเซ็ตใบงาน
+        🔒 รีเซ็ตใบงาน
       </button>
       <button onclick="handleLogout()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-medium ml-auto">
         ออกจากระบบ
@@ -245,7 +249,7 @@
   <!-- Create Job Form (Visible for กลุ่ม Counter) -->
   <div id="createJobSection" class="theme-card rounded-2xl border p-4 shadow-sm mb-4">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-      <h2 class="font-bold text-base flex items-center gap-1.5">📝 ส่งใบงานใหม่</h2>
+      <h2 class="font-bold text-base flex items-center gap-1.5">📝 ส่งใบงานใหม่ (ไม่จำกัดจำนวน)</h2>
       <div class="flex rounded-xl overflow-hidden border text-xs font-semibold">
         <button id="modeTextBtn" onclick="setJobMode('text')" class="px-3 py-1.5 bg-blue-600 text-white">พิมพ์รายละเอียดเอง</button>
         <button id="modePhotoBtn" onclick="setJobMode('photo')" class="px-3 py-1.5 bg-slate-100 text-slate-700">ส่งใบงานแบบรูปภาพ</button>
@@ -255,11 +259,11 @@
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
       <div>
         <label class="block text-xs font-semibold mb-1">เลขที่บูธ (ถ้ามี)</label>
-        <input id="jobBooth" type="text" placeholder="เช่น A12, B05" class="w-full p-2.5 rounded-xl border text-sm text-slate-900" />
+        <input id="jobBooth" type="text" oninput="saveDraftForm()" placeholder="เช่น A12, B05" class="w-full p-2.5 rounded-xl border text-sm text-slate-900" />
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">ประเภทงาน</label>
-        <select id="jobCategory" onchange="toggleScheduleInput()" class="w-full p-2.5 rounded-xl border text-sm text-slate-900 bg-white">
+        <select id="jobCategory" onchange="toggleScheduleInput(); saveDraftForm();" class="w-full p-2.5 rounded-xl border text-sm text-slate-900 bg-white">
           <option value="งานทั่วไป">งานทั่วไป</option>
           <option value="งานเร่งด่วน">งานเร่งด่วน</option>
           <option value="งานเพิ่มเติม">งานเพิ่มเติม</option>
@@ -269,17 +273,17 @@
       </div>
       <div id="scheduleTimeBox" class="hidden">
         <label class="block text-xs font-semibold mb-1">เวลานัดหมาย (เช่น 15:35)</label>
-        <input id="jobScheduleTime" type="time" class="w-full p-2.5 rounded-xl border text-sm text-slate-900" />
+        <input id="jobScheduleTime" type="time" onchange="saveDraftForm()" class="w-full p-2.5 rounded-xl border text-sm text-slate-900" />
       </div>
     </div>
 
     <div class="mb-3">
       <label class="block text-xs font-semibold mb-1">รายละเอียดใบงาน <span class="text-red-500">*</span></label>
-      <textarea id="jobDetails" rows="2" onpaste="handlePasteImage(event, 'new')" oninput="autoDetectTextFeatures(this.value)" placeholder="พิมพ์รายละเอียดงาน (รองรับเวลาภาษาพูด เช่น บ่ายสามสิบห้า)..." class="w-full p-2.5 rounded-xl border text-sm text-slate-900"></textarea>
+      <textarea id="jobDetails" rows="2" onpaste="handlePasteImage(event, 'new')" oninput="autoDetectTextFeatures(this.value); saveDraftForm();" placeholder="พิมพ์รายละเอียดงาน (รองรับเวลาภาษาพูด เช่น บ่ายสามสิบห้า)..." class="w-full p-2.5 rounded-xl border text-sm text-slate-900"></textarea>
       <p id="parsedHint" class="text-xs text-blue-600 font-medium mt-1 hidden"></p>
     </div>
 
-    <!-- Photo Attachment Area (Shown ONLY in Photo Mode) -->
+    <!-- Photo Attachment Area -->
     <div id="newPhotoAttachmentBox" ondragover="event.preventDefault()" ondrop="handleDropFiles(event, 'new')" class="hidden p-3 rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/50 mb-3">
       <div class="flex flex-wrap items-center gap-2">
         <label class="cursor-pointer px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
@@ -385,7 +389,7 @@
   </div>
 </div>
 
-<!-- FLOATING LINE-STYLE GROUP CHAT WIDGET (Bottom-Right Corner) -->
+<!-- FLOATING LINE-STYLE GROUP CHAT WIDGET -->
 <div id="lineChatWidget" class="hidden fixed bottom-3 right-3 z-40 w-[92vw] max-w-[360px] shadow-2xl rounded-2xl overflow-hidden border border-slate-300 flex flex-col">
   <div onclick="toggleLineChat()" class="cursor-pointer bg-[#1e293b] text-white px-3.5 py-2.5 flex items-center justify-between select-none">
     <div class="flex items-center gap-2">
@@ -484,7 +488,7 @@
   </div>
 </div>
 
-<!-- SETTINGS MODAL (Theme, Sound & Blink Effects) -->
+<!-- SETTINGS MODAL -->
 <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-4">
   <div class="theme-card rounded-2xl border max-w-md w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
     <h3 class="font-bold text-lg mb-3">🎨 ตั้งค่าธีม เสียง และเอฟเฟกต์ไฟกระพริบ</h3>
@@ -529,29 +533,31 @@
 
       <div class="p-3 rounded-xl border space-y-2" style="border-color: var(--border);">
         <label class="flex items-center justify-between font-semibold">
-          <span>4. เอฟเฟกต์ไฟกระพริบเฉพาะใบงานด่วน/ล่าช้า</span>
+          <span>4. เอฟเฟกต์ไฟกระพริบตามสีหมวด (ทุกหมวด)</span>
           <input id="optBlink" type="checkbox" checked onchange="savePreferences(); renderJobs();" class="w-4 h-4" />
         </label>
         <select id="optBlinkStyle" onchange="savePreferences(); renderJobs();" class="w-full p-2 rounded-lg border text-xs text-slate-900 bg-white">
+          <option value="blink-neon">กระพริบขอบไฟนีออนเรืองแสงตามสีหมวด (Neon Glow)</option>
           <option value="blink-smooth">กระพริบนุ่มนวล (Smooth Pulse)</option>
-          <option value="blink-neon">กระพริบขอบไฟนีออนเรืองแสง (Neon Glow)</option>
           <option value="blink-fast">กระพริบเร็วเตือนฉุกเฉิน (Fast Alert)</option>
         </select>
+        <p class="text-[11px] theme-muted">เร่งด่วน=แดง | นัดหมาย=เหลือง | ล่าช้า=ม่วง | เพิ่มเติม=ฟ้าเขียว | แก้ไข=น้ำเงิน | ทั่วไป=ส้ม</p>
       </div>
     </div>
     <button onclick="closeModal('settingsModal')" class="w-full mt-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm">บันทึกและปิดหน้าต่าง</button>
   </div>
 </div>
 
-<!-- RESET MODAL -->
+<!-- PROTECTED RESET MODAL (PIN REQUIRED) -->
 <div id="resetModal" class="hidden fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-4">
   <div class="theme-card rounded-2xl border max-w-sm w-full p-5 shadow-2xl">
-    <h3 class="font-bold text-lg text-rose-600 mb-2">🗑️ รีเซ็ตใบงานทั้งหมด</h3>
-    <p class="text-xs theme-muted mb-4">เลือกส่งออกข้อมูลสำรอง (PDF หรือ CSV) ก่อนล้างใบงานทั้งหมดได้:</p>
+    <h3 class="font-bold text-lg text-rose-600 mb-1">🔒 รีเซ็ตใบงานทั้งหมด (เริ่มนับ 1 ใหม่)</h3>
+    <p class="text-xs theme-muted mb-3">ป้องกันการกดพลาด: กรุณากรอกรหัสยืนยัน <b>9999</b> ก่อนล้างใบงานทั้งหมด</p>
+    <input id="resetPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="กรอกรหัสยืนยัน 9999" class="w-full p-2.5 rounded-xl border text-center text-base font-bold tracking-widest text-slate-900 mb-3" />
     <div class="space-y-2">
-      <button onclick="exportJobsPDF(); executeResetJobs();" class="w-full py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs">พิมพ์ / บันทึก PDF แล้วรีเซ็ต</button>
-      <button onclick="exportJobsCSV(); executeResetJobs();" class="w-full py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">ส่งออกไฟล์ Excel (CSV) แล้วรีเซ็ต</button>
-      <button onclick="executeResetJobs()" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">รีเซ็ตทันที (ไม่บันทึกไฟล์)</button>
+      <button onclick="executeResetJobs('pdf')" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs">พิมพ์ / บันทึก PDF แล้วรีเซ็ต</button>
+      <button onclick="executeResetJobs('csv')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">ส่งออกไฟล์ Excel (CSV) แล้วรีเซ็ต</button>
+      <button onclick="executeResetJobs('none')" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs">รีเซ็ตทันที (ไม่บันทึกไฟล์)</button>
       <button onclick="closeModal('resetModal')" class="w-full py-2 rounded-xl border text-xs">ยกเลิก</button>
     </div>
   </div>
@@ -561,6 +567,7 @@
   // ==================== STATE & SUPABASE INIT ====================
   const DEFAULT_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232563eb'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E";
   let sb = null;
+  let realtimeChannel = null;
   let isConnected = false;
   let currentUser = null;
   let jobs = [];
@@ -578,7 +585,9 @@
   let pendingChatImage = '';
   let isChatExpanded = true;
   let unreadChatCount = 0;
+  let isSubmittingJob = false;
   let heartbeatTimer = null;
+  let backupSyncTimer = null;
   let alertLoopTimer = null;
   let seenAlertIds = new Set();
 
@@ -603,7 +612,9 @@
     }
 
     try {
-      sb = window.supabase.createClient(url, key);
+      sb = window.supabase.createClient(url, key, {
+        realtime: { params: { eventsPerSecond: 10 } }
+      });
       testAndSubscribe();
       return true;
     } catch (err) {
@@ -638,13 +649,17 @@
   }
 
   function setupRealtimeChannel() {
-    sb.channel('job-tracker-realtime')
+    if (!sb) return;
+    if (realtimeChannel) {
+      try { sb.removeChannel(realtimeChannel); } catch (e) {}
+    }
+
+    realtimeChannel = sb.channel('job-tracker-realtime-' + Date.now())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs' }, async (payload) => {
-        // Capture previous note counts before refreshing jobs list
         const prevNoteCounts = {};
         jobs.forEach(item => { prevNoteCounts[item.id] = (item.notes || []).length; });
 
-        await fetchJobs();
+        await fetchJobs(true);
 
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const j = payload.new.data;
@@ -701,33 +716,43 @@
           }
         }
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setTimeout(() => { if (isConnected) setupRealtimeChannel(); }, 4000);
+        }
+      });
   }
 
-  // ==================== DATA FETCHING ====================
+  // ==================== DATA FETCHING (WITH ANTI-WIPE GUARD) ====================
   async function loadAllData() {
-    await Promise.all([fetchJobs(), fetchOnlineUsers(), fetchChatMessages()]);
+    await Promise.all([fetchJobs(false), fetchOnlineUsers(), fetchChatMessages()]);
   }
 
-  async function fetchJobs() {
-    if (!isConnected) return;
-    const { data, error } = await sb.from('jobs').select('id, data, created_at').order('created_at', { ascending: false });
-    if (!error && data) {
-      jobs = data.map(row => ({ id: row.id, ...row.data }));
-      renderCategoryCards();
-      renderJobs();
+  async function fetchJobs(allowEmptyFromDelete = false) {
+    if (!isConnected || !sb) return;
+    const { data, error } = await sb.from('jobs').select('id, data, created_at').order('created_at', { ascending: false }).limit(1000);
+    if (error || !Array.isArray(data)) return;
+
+    // Anti-wipe guard: never wipe non-empty local list on transient empty glitch unless confirmed
+    if (data.length === 0 && jobs.length > 0 && !allowEmptyFromDelete) {
+      const verify = await sb.from('jobs').select('id').limit(1);
+      if (verify.error || (verify.data && verify.data.length > 0)) return;
     }
+
+    jobs = data.map(row => ({ id: row.id, ...row.data }));
+    renderCategoryCards();
+    renderJobs();
   }
 
   async function fetchOnlineUsers() {
-    if (!isConnected) return;
+    if (!isConnected || !sb) return;
     const { data, error } = await sb.from('online_users').select('id, data');
-    if (!error && data) {
+    if (!error && Array.isArray(data)) {
       const now = Date.now();
       const mapByName = new Map();
       data.forEach(row => {
         const u = { id: row.id, ...row.data };
-        if (u.name && (now - (u.lastSeen || 0) < 45000)) {
+        if (u.name && (now - (u.lastSeen || 0) < 55000)) {
           const key = u.name.trim().toLowerCase();
           const existing = mapByName.get(key);
           if (!existing || (u.lastSeen || 0) > (existing.lastSeen || 0)) {
@@ -741,15 +766,15 @@
   }
 
   async function fetchChatMessages() {
-    if (!isConnected) return;
-    const { data, error } = await sb.from('chat_messages').select('id, data, created_at').order('created_at', { ascending: true }).limit(150);
-    if (!error && data) {
+    if (!isConnected || !sb) return;
+    const { data, error } = await sb.from('chat_messages').select('id, data, created_at').order('created_at', { ascending: true }).limit(200);
+    if (!error && Array.isArray(data)) {
       chatMessages = data.map(row => ({ id: row.id, ...row.data }));
       renderChatMessages();
     }
   }
 
-  // ==================== DEVICE-SAVED PROFILE & MANDATORY LOGIN ====================
+  // ==================== SESSION PERSISTENCE & LOGIN ====================
   function loadSavedDeviceProfile() {
     const savedProfile = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
     const banner = document.getElementById('savedProfileBanner');
@@ -758,7 +783,6 @@
       document.getElementById('loginRole').value = savedProfile.role || 'กลุ่ม Counter';
       const avatarSrc = savedProfile.avatar || DEFAULT_AVATAR_SVG;
       document.getElementById('avatarPreview').src = avatarSrc;
-
       document.getElementById('bannerAvatar').src = avatarSrc;
       document.getElementById('bannerNameRole').textContent = `${savedProfile.name} (${savedProfile.role || 'กลุ่ม Counter'})`;
       banner.classList.remove('hidden');
@@ -779,7 +803,7 @@
   function handleAvatarUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
-    compressImage(file, 200, 0.82, (base64) => {
+    compressImage(file, 180, 0.8, (base64) => {
       document.getElementById('avatarPreview').src = base64;
       const saved = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
       if (saved) {
@@ -804,8 +828,11 @@
 
     try {
       localStorage.setItem('jt_saved_profile', JSON.stringify({ name, role, avatar, savedAt: Date.now() }));
+      localStorage.setItem('jt_active_session', JSON.stringify(currentUser));
     } catch (err) {
-      localStorage.setItem('jt_saved_profile', JSON.stringify({ name, role, avatar: DEFAULT_AVATAR_SVG, savedAt: Date.now() }));
+      const fallbackUser = { id: userId, name, role, avatar: DEFAULT_AVATAR_SVG };
+      localStorage.setItem('jt_saved_profile', JSON.stringify(fallbackUser));
+      localStorage.setItem('jt_active_session', JSON.stringify(fallbackUser));
     }
 
     if (isConnected) {
@@ -825,13 +852,23 @@
     document.getElementById('createJobSection').style.display = canCreate ? 'block' : 'none';
     document.getElementById('btnResetJobs').style.display = canCreate ? 'inline-block' : 'none';
 
+    restoreDraftForm();
     await sendPresenceHeartbeat();
+
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     heartbeatTimer = setInterval(async () => {
       await sendPresenceHeartbeat();
       await fetchOnlineUsers();
       checkOverdueAndScheduledJobs();
     }, 12000);
+
+    if (backupSyncTimer) clearInterval(backupSyncTimer);
+    backupSyncTimer = setInterval(async () => {
+      if (isConnected && currentUser) {
+        await fetchJobs(false);
+        await fetchChatMessages();
+      }
+    }, 15000);
 
     await loadAllData();
   }
@@ -856,20 +893,19 @@
       fetch(`${url}/rest/v1/online_users?id=eq.${encodeURIComponent(currentUser.id)}`, {
         method: 'DELETE',
         keepalive: true,
-        headers: {
-          'apikey': key,
-          'Authorization': `Bearer ${key}`
-        }
+        headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
       });
     } catch (e) {}
   }
 
   async function handleLogout() {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
+    if (backupSyncTimer) clearInterval(backupSyncTimer);
     immediateDeletePresence();
     if (isConnected && currentUser) {
       await sb.from('online_users').delete().eq('id', currentUser.id);
     }
+    localStorage.removeItem('jt_active_session');
     currentUser = null;
     document.getElementById('appScreen').classList.add('hidden');
     document.getElementById('lineChatWidget').classList.add('hidden');
@@ -877,8 +913,22 @@
     document.getElementById('loginScreen').classList.remove('hidden');
   }
 
-  window.addEventListener('pagehide', immediateDeletePresence);
-  window.addEventListener('beforeunload', immediateDeletePresence);
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && currentUser && isConnected) {
+      await sendPresenceHeartbeat();
+      await loadAllData();
+      setupRealtimeChannel();
+    }
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    immediateDeletePresence();
+    const draftText = document.getElementById('jobDetails')?.value.trim();
+    if (currentUser && draftText) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 
   function renderOnlineUsers() {
     document.getElementById('onlineCount').textContent = onlineUsers.length;
@@ -893,7 +943,37 @@
     `).join('');
   }
 
-  // ==================== JOB CREATION (STRICT TEXT VS PHOTO MODE) ====================
+  // ==================== DRAFT FORM AUTO-SAVE ====================
+  function saveDraftForm() {
+    try {
+      localStorage.setItem('jt_draft_form', JSON.stringify({
+        booth: document.getElementById('jobBooth').value,
+        category: document.getElementById('jobCategory').value,
+        scheduledTime: document.getElementById('jobScheduleTime').value,
+        details: document.getElementById('jobDetails').value
+      }));
+    } catch (e) {}
+  }
+
+  function restoreDraftForm() {
+    try {
+      const d = JSON.parse(localStorage.getItem('jt_draft_form') || 'null');
+      if (!d) return;
+      if (d.booth) document.getElementById('jobBooth').value = d.booth;
+      if (d.category) {
+        document.getElementById('jobCategory').value = d.category;
+        toggleScheduleInput();
+      }
+      if (d.scheduledTime) document.getElementById('jobScheduleTime').value = d.scheduledTime;
+      if (d.details) document.getElementById('jobDetails').value = d.details;
+    } catch (e) {}
+  }
+
+  function clearDraftForm() {
+    localStorage.removeItem('jt_draft_form');
+  }
+
+  // ==================== UNLIMITED JOB CREATION & SEQUENTIAL NUMBERING ====================
   function setJobMode(mode) {
     currentJobMode = mode;
     const textBtn = document.getElementById('modeTextBtn');
@@ -974,7 +1054,7 @@
   function handleJobFiles(e, target) {
     const files = Array.from(e.target.files || []);
     files.forEach(file => {
-      compressImage(file, 1600, 0.85, (base64) => {
+      compressImage(file, 1280, 0.8, (base64) => {
         if (target === 'new') { newJobImages.push(base64); renderImagePreviews('new'); }
         else if (target === 'close') { closeJobImages.push(base64); renderImagePreviews('close'); }
         else if (target === 'edit') { editJobImages.push(base64); renderImagePreviews('edit'); }
@@ -988,7 +1068,7 @@
     if (target === 'new' && currentJobMode !== 'photo') return;
     const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
     files.forEach(file => {
-      compressImage(file, 1600, 0.85, (base64) => {
+      compressImage(file, 1280, 0.8, (base64) => {
         if (target === 'new') { newJobImages.push(base64); renderImagePreviews('new'); }
         else if (target === 'close') { closeJobImages.push(base64); renderImagePreviews('close'); }
         else if (target === 'edit') { editJobImages.push(base64); renderImagePreviews('edit'); }
@@ -1006,7 +1086,7 @@
     for (const item of items) {
       if (item.type.indexOf('image') === 0) {
         const file = item.getAsFile();
-        compressImage(file, 1600, 0.85, (base64) => {
+        compressImage(file, 1280, 0.8, (base64) => {
           if (target === 'new') { newJobImages.push(base64); renderImagePreviews('new'); }
           else if (target === 'close') { closeJobImages.push(base64); renderImagePreviews('close'); }
           else if (target === 'edit') { editJobImages.push(base64); renderImagePreviews('edit'); }
@@ -1036,8 +1116,28 @@
     else if (target === 'edit') { editJobImages.splice(idx, 1); renderImagePreviews('edit'); }
   }
 
+  function getNextJobNumber(mode) {
+    const matching = jobs.filter(j => j.jobMode === mode);
+    if (matching.length === 0) return 1; // เริ่มนับ 1 ใหม่ทันทีหลังรีเซ็ต
+    let maxNum = 0;
+    matching.forEach(j => {
+      if (typeof j.seqNumber === 'number' && j.seqNumber > maxNum) {
+        maxNum = j.seqNumber;
+      } else {
+        const m = String(j.jobLabel || '').match(/(\d+)\s*$/);
+        if (m) {
+          const parsed = parseInt(m[1], 10);
+          if (parsed > maxNum) maxNum = parsed;
+        }
+      }
+    });
+    return maxNum + 1;
+  }
+
   async function submitNewJob() {
+    if (isSubmittingJob) return;
     if (!isConnected) return alert('กรุณาตั้งค่าเชื่อมต่อ Supabase ก่อนส่งใบงาน');
+
     const booth = document.getElementById('jobBooth').value.trim();
     const category = document.getElementById('jobCategory').value;
     const details = document.getElementById('jobDetails').value.trim();
@@ -1050,42 +1150,85 @@
       return alert('กรุณาถ่ายรูปหรือเลือกรูปภาพอย่างน้อย 1 รูป');
     }
 
-    const mode = currentJobMode;
-    const sameModeCount = jobs.filter(j => j.jobMode === mode).length + 1;
-    const jobLabel = mode === 'photo' ? `ใบงานที่ ${sameModeCount}` : `ใบงานพิมพ์ครั้งที่ ${sameModeCount}`;
+    isSubmittingJob = true;
+    const btn = document.getElementById('submitJobBtn');
+    const prevBtnText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'กำลังส่งใบงาน...';
 
-    const jobId = 'job_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const jobData = {
-      jobLabel,
-      jobMode: mode,
-      booth,
-      category,
-      details: details || '(ส่งใบงานด้วยรูปภาพ)',
-      scheduledTime: category === 'งานนัดหมาย' ? scheduledTime : '',
-      status: 'รอรับใบงาน',
-      createdBy: currentUser.name,
-      createdByRole: currentUser.role,
-      createdAt: Date.now(),
-      images: mode === 'photo' ? [...newJobImages] : [],
-      closeImages: [],
-      notes: [],
-      followUpCount: 0
-    };
+    try {
+      // Sync latest count first so sequence number is always accurate
+      await fetchJobs(false);
 
-    jobs.unshift({ id: jobId, ...jobData });
-    renderCategoryCards();
-    renderJobs();
+      const mode = currentJobMode;
+      const seqNumber = getNextJobNumber(mode);
+      const jobLabel = mode === 'photo' ? `ใบงานที่ ${seqNumber}` : `ใบงานพิมพ์ครั้งที่ ${seqNumber}`;
+      const uniqueSuffix = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID().slice(0, 8)
+        : Math.random().toString(36).slice(2, 10);
+      const jobId = `job_${Date.now()}_${uniqueSuffix}`;
 
-    document.getElementById('jobBooth').value = '';
-    document.getElementById('jobDetails').value = '';
-    document.getElementById('jobScheduleTime').value = '';
-    document.getElementById('parsedHint').classList.add('hidden');
-    newJobImages = [];
-    renderImagePreviews('new');
-    showToast('ส่งใบงานสำเร็จ', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
+      const jobData = {
+        seqNumber,
+        jobLabel,
+        jobMode: mode,
+        booth,
+        category,
+        details: details || '(ส่งใบงานด้วยรูปภาพ)',
+        scheduledTime: category === 'งานนัดหมาย' ? scheduledTime : '',
+        status: 'รอรับใบงาน',
+        createdBy: currentUser.name,
+        createdByRole: currentUser.role,
+        createdAt: Date.now(),
+        images: mode === 'photo' ? [...newJobImages] : [],
+        closeImages: [],
+        notes: [],
+        followUpCount: 0
+      };
 
-    const { error } = await sb.from('jobs').insert({ id: jobId, data: jobData });
-    if (error) alert('บันทึกขึ้นฐานข้อมูลไม่สำเร็จ: ' + error.message);
+      const { error } = await sb.from('jobs').insert({ id: jobId, data: jobData });
+      if (error) {
+        alert('บันทึกขึ้นฐานข้อมูลไม่สำเร็จ: ' + error.message);
+        return;
+      }
+
+      jobs.unshift({ id: jobId, ...jobData });
+      renderCategoryCards();
+      renderJobs();
+
+      document.getElementById('jobBooth').value = '';
+      document.getElementById('jobDetails').value = '';
+      document.getElementById('jobScheduleTime').value = '';
+      document.getElementById('parsedHint').classList.add('hidden');
+      clearDraftForm();
+      newJobImages = [];
+      renderImagePreviews('new');
+      showToast('ส่งใบงานสำเร็จ', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
+    } finally {
+      isSubmittingJob = false;
+      btn.disabled = false;
+      btn.textContent = prevBtnText;
+    }
+  }
+
+  // ==================== ATOMIC DATABASE UPDATE HELPER ====================
+  async function atomicUpdateJob(jobId, mutatorFn) {
+    if (!isConnected || !sb) return null;
+    const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).single();
+    const baseData = (!readErr && row?.data) ? { ...row.data } : { ...(jobs.find(j => j.id === jobId) || {}) };
+    delete baseData.id;
+
+    const updatedData = mutatorFn(baseData);
+    const { error: writeErr } = await sb.from('jobs').update({ data: updatedData }).eq('id', jobId);
+    if (!writeErr) {
+      const idx = jobs.findIndex(j => j.id === jobId);
+      if (idx !== -1) jobs[idx] = { id: jobId, ...updatedData };
+      renderCategoryCards();
+      renderJobs();
+    } else {
+      alert('อัปเดตข้อมูลไม่สำเร็จ: ' + writeErr.message);
+    }
+    return updatedData;
   }
 
   // ==================== EDIT & CANCEL JOB (FOR กลุ่ม Counter) ====================
@@ -1114,7 +1257,6 @@
       photoBox.classList.add('hidden');
       editJobImages = [];
     }
-
     document.getElementById('editJobModal').classList.remove('hidden');
   }
 
@@ -1127,46 +1269,34 @@
     const newScheduledTime = newCategory === 'งานนัดหมาย' ? document.getElementById('editJobScheduleTime').value : '';
     const newDetails = document.getElementById('editJobDetails').value.trim();
 
-    if (job.jobMode === 'text' && !newDetails) {
-      return alert('กรุณากรอกรายละเอียดใบงาน');
-    }
-    if (job.jobMode === 'photo' && editJobImages.length === 0 && !newDetails) {
-      return alert('กรุณาแนบรูปภาพอย่างน้อย 1 รูปหรือกรอกรายละเอียด');
-    }
+    if (job.jobMode === 'text' && !newDetails) return alert('กรุณากรอกรายละเอียดใบงาน');
+    if (job.jobMode === 'photo' && editJobImages.length === 0 && !newDetails) return alert('กรุณาแนบรูปภาพอย่างน้อย 1 รูปหรือกรอกรายละเอียด');
 
-    const oldBooth = job.booth || '-';
-    const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-
-    job.booth = newBooth;
-    job.category = newCategory;
-    job.scheduledTime = newScheduledTime;
-    job.details = newDetails || '(ส่งใบงานด้วยรูปภาพ)';
-    if (job.jobMode === 'photo') {
-      job.images = [...editJobImages];
-    }
-    job.editedBy = currentUser.name;
-    job.editedAt = Date.now();
-    job.editedTimeStr = nowTime;
-
-    if (!Array.isArray(job.notes)) job.notes = [];
-    const changeSummary = `✏️ แก้ไขข้อมูลใบงาน: บูธ [${oldBooth} → ${newBooth || '-'}] | รายละเอียด: ${job.details}`;
-    job.notes.push({
-      sender: currentUser.name,
-      role: currentUser.role,
-      avatar: currentUser.avatar,
-      text: changeSummary,
-      time: nowTime
-    });
-
+    const targetId = editingJobId;
     closeModal('editJobModal');
-    renderCategoryCards();
-    renderJobs();
-    showToast('บันทึกการแก้ไขแล้ว', `อัปเดตข้อมูล ${job.jobLabel} เรียบร้อย`);
 
-    const payload = { ...job };
-    delete payload.id;
-    const { error } = await sb.from('jobs').update({ data: payload }).eq('id', editingJobId);
-    if (error) alert('บันทึกการแก้ไขขึ้นฐานข้อมูลไม่สำเร็จ: ' + error.message);
+    await atomicUpdateJob(targetId, (data) => {
+      const oldBooth = data.booth || '-';
+      const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      data.booth = newBooth;
+      data.category = newCategory;
+      data.scheduledTime = newScheduledTime;
+      data.details = newDetails || '(ส่งใบงานด้วยรูปภาพ)';
+      if (data.jobMode === 'photo') data.images = [...editJobImages];
+      data.editedBy = currentUser.name;
+      data.editedAt = Date.now();
+      data.editedTimeStr = nowTime;
+      if (!Array.isArray(data.notes)) data.notes = [];
+      data.notes.push({
+        sender: currentUser.name,
+        role: currentUser.role,
+        avatar: currentUser.avatar,
+        text: `✏️ แก้ไขข้อมูลใบงาน: บูธ [${oldBooth} → ${newBooth || '-'}] | รายละเอียด: ${data.details}`,
+        time: nowTime
+      });
+      return data;
+    });
+    showToast('บันทึกการแก้ไขแล้ว', `อัปเดตข้อมูล ${job.jobLabel} เรียบร้อย`);
   }
 
   function openCancelJobModal(jobId) {
@@ -1184,51 +1314,43 @@
     const reason = document.getElementById('cancelJobReason').value.trim();
     if (!reason) return alert('กรุณาระบุเหตุผลการยกเลิกใบงาน');
 
-    const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-    job.status = 'ยกเลิกใบงาน';
-    job.cancelledBy = currentUser.name;
-    job.cancelledAt = Date.now();
-    job.cancelledTimeStr = nowTime;
-    job.cancelReason = reason;
-
-    if (!Array.isArray(job.notes)) job.notes = [];
-    job.notes.push({
-      sender: currentUser.name,
-      role: currentUser.role,
-      avatar: currentUser.avatar,
-      text: `❌ ยกเลิกใบงานนี้แล้ว | เหตุผล: ${reason}`,
-      time: nowTime
-    });
-
+    const targetId = cancellingJobId;
     closeModal('cancelJobModal');
-    renderCategoryCards();
-    renderJobs();
-    showToast('ยกเลิกใบงานแล้ว', `${job.jobLabel} ถูกเปลี่ยนสถานะเป็นยกเลิก`);
 
-    const payload = { ...job };
-    delete payload.id;
-    await sb.from('jobs').update({ data: payload }).eq('id', cancellingJobId);
+    await atomicUpdateJob(targetId, (data) => {
+      const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      data.status = 'ยกเลิกใบงาน';
+      data.cancelledBy = currentUser.name;
+      data.cancelledAt = Date.now();
+      data.cancelledTimeStr = nowTime;
+      data.cancelReason = reason;
+      if (!Array.isArray(data.notes)) data.notes = [];
+      data.notes.push({
+        sender: currentUser.name,
+        role: currentUser.role,
+        avatar: currentUser.avatar,
+        text: `❌ ยกเลิกใบงานนี้แล้ว | เหตุผล: ${reason}`,
+        time: nowTime
+      });
+      return data;
+    });
+    showToast('ยกเลิกใบงานแล้ว', `${job.jobLabel} ถูกเปลี่ยนสถานะเป็นยกเลิก`);
   }
 
-  // ==================== JOB ACTIONS & PER-TICKET CHAT WITH PHOTOS ====================
+  // ==================== JOB ACTIONS & PER-TICKET CHAT ====================
   async function acceptJob(jobId) {
-    const job = jobs.find(j => j.id === jobId);
-    if (!job) return;
-    job.status = 'กำลังทำ';
-    job.acceptedBy = currentUser.name;
-    job.acceptedAt = Date.now();
-    renderCategoryCards();
-    renderJobs();
-
-    const payload = { ...job };
-    delete payload.id;
-    await sb.from('jobs').update({ data: payload }).eq('id', jobId);
+    await atomicUpdateJob(jobId, (data) => {
+      data.status = 'กำลังทำ';
+      data.acceptedBy = currentUser.name;
+      data.acceptedAt = Date.now();
+      return data;
+    });
   }
 
   function handleNoteImageSelect(e, jobId) {
     const file = e.target.files[0];
     if (!file) return;
-    compressImage(file, 1200, 0.82, (base64) => {
+    compressImage(file, 1100, 0.8, (base64) => {
       notePendingImages[jobId] = base64;
       renderJobs();
     });
@@ -1240,7 +1362,7 @@
     for (const item of items) {
       if (item.type.indexOf('image') === 0) {
         const file = item.getAsFile();
-        compressImage(file, 1200, 0.82, (base64) => {
+        compressImage(file, 1100, 0.8, (base64) => {
           notePendingImages[jobId] = base64;
           renderJobs();
         });
@@ -1259,46 +1381,38 @@
     const img = notePendingImages[jobId] || '';
     if (!text && !img) return;
 
-    const job = jobs.find(j => j.id === jobId);
-    if (!job) return;
-
-    if (!Array.isArray(job.notes)) job.notes = [];
-    job.notes.push({
-      sender: currentUser.name,
-      role: currentUser.role,
-      avatar: currentUser.avatar,
-      text,
-      image: img,
-      time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
-    });
-
     delete notePendingImages[jobId];
     if (input) input.value = '';
-    renderJobs();
 
-    const payload = { ...job };
-    delete payload.id;
-    await sb.from('jobs').update({ data: payload }).eq('id', jobId);
+    await atomicUpdateJob(jobId, (data) => {
+      if (!Array.isArray(data.notes)) data.notes = [];
+      data.notes.push({
+        sender: currentUser.name,
+        role: currentUser.role,
+        avatar: currentUser.avatar,
+        text,
+        image: img,
+        time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+      });
+      return data;
+    });
   }
 
   async function sendFollowUpAlert(jobId) {
-    const job = jobs.find(j => j.id === jobId);
-    if (!job) return;
-    job.followUpCount = (job.followUpCount || 0) + 1;
-    job.lastFollowUpAt = Date.now();
-    renderJobs();
-
-    const payload = { ...job };
-    delete payload.id;
-    await sb.from('jobs').update({ data: payload }).eq('id', jobId);
+    const updated = await atomicUpdateJob(jobId, (data) => {
+      data.followUpCount = (data.followUpCount || 0) + 1;
+      data.lastFollowUpAt = Date.now();
+      return data;
+    });
+    if (!updated) return;
 
     await sb.from('system_alerts').insert({
-      id: 'alt_' + Date.now(),
+      id: 'alt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       data: {
         jobId,
-        jobLabel: job.jobLabel,
-        booth: job.booth,
-        message: `${job.details} (ติดตามครั้งที่ ${job.followUpCount})`,
+        jobLabel: updated.jobLabel,
+        booth: updated.booth,
+        message: `${updated.details} (ติดตามครั้งที่ ${updated.followUpCount})`,
         sender: currentUser.name,
         timestamp: Date.now()
       }
@@ -1320,23 +1434,23 @@
   async function confirmCloseJob() {
     const job = jobs.find(j => j.id === closingJobId);
     if (!job) return;
-    job.status = 'งานเสร็จแล้ว';
-    job.completedBy = currentUser.name;
-    job.completedAt = Date.now();
-    job.closeNote = document.getElementById('closeJobNote').value.trim();
-    job.closeImages = [...closeJobImages];
-
+    const targetId = closingJobId;
+    const noteText = document.getElementById('closeJobNote').value.trim();
+    const imgs = [...closeJobImages];
     closeModal('closeJobModal');
-    renderCategoryCards();
-    renderJobs();
-    showToast('ปิดงานเรียบร้อย', `${job.jobLabel} บันทึกสถานะเสร็จสิ้นแล้ว`);
 
-    const payload = { ...job };
-    delete payload.id;
-    await sb.from('jobs').update({ data: payload }).eq('id', closingJobId);
+    await atomicUpdateJob(targetId, (data) => {
+      data.status = 'งานเสร็จแล้ว';
+      data.completedBy = currentUser.name;
+      data.completedAt = Date.now();
+      data.closeNote = noteText;
+      data.closeImages = imgs;
+      return data;
+    });
+    showToast('ปิดงานเรียบร้อย', `${job.jobLabel} บันทึกสถานะเสร็จสิ้นแล้ว`);
   }
 
-  // ==================== SHARE TO LINE (WITH ASSIGNEE NAME & REAL IMAGES) ====================
+  // ==================== SHARE TO LINE ====================
   function dataUrlToFile(dataUrl, filename) {
     const arr = dataUrl.split(',');
     const mime = arr[0].match(/:(.*?);/)[1];
@@ -1370,10 +1484,7 @@
       try {
         const files = allBase64.map((src, i) => dataUrlToFile(src, `${job.jobLabel}_img_${i + 1}.jpg`));
         if (navigator.canShare({ files })) {
-          await navigator.share({
-            files,
-            text: textLines
-          });
+          await navigator.share({ files, text: textLines });
           return;
         }
       } catch (err) {
@@ -1417,12 +1528,11 @@
   }
 
   function copyLineShareText() {
-    const txt = document.getElementById('lineShareTextPreview').value;
-    navigator.clipboard.writeText(txt);
+    navigator.clipboard.writeText(document.getElementById('lineShareTextPreview').value);
     showToast('คัดลอกข้อความแล้ว', 'นำข้อความไปวางใน LINE ได้เลย');
   }
 
-  // ==================== CATEGORY CARDS & COLOR-CODED JOB CARDS ====================
+  // ==================== CATEGORY COLORS & DYNAMIC NEON GLOW ====================
   function isJobOverdue(job) {
     if (job.status === 'งานเสร็จแล้ว' || job.status === 'ยกเลิกใบงาน') return false;
     return (Date.now() - (job.createdAt || 0)) > 30 * 60 * 1000;
@@ -1430,25 +1540,25 @@
 
   function getCategoryColorStyle(job) {
     if (job.status === 'ยกเลิกใบงาน') {
-      return { borderLeft: '#475569', bgTint: 'rgba(100, 116, 139, 0.12)', badgeBg: 'bg-slate-600 text-white' };
+      return { borderLeft: '#475569', bgTint: 'rgba(100, 116, 139, 0.12)', badgeBg: 'bg-slate-600 text-white', neonRgb: '100, 116, 139' };
     }
     if (job.status === 'งานเสร็จแล้ว') {
-      return { borderLeft: '#059669', bgTint: 'rgba(16, 185, 129, 0.08)', badgeBg: 'bg-emerald-600 text-white' };
+      return { borderLeft: '#059669', bgTint: 'rgba(16, 185, 129, 0.08)', badgeBg: 'bg-emerald-600 text-white', neonRgb: '16, 185, 129' };
     }
     if (isJobOverdue(job)) {
-      return { borderLeft: '#9333ea', bgTint: 'rgba(147, 51, 234, 0.10)', badgeBg: 'bg-purple-600 text-white' };
+      return { borderLeft: '#9333ea', bgTint: 'rgba(147, 51, 234, 0.11)', badgeBg: 'bg-purple-600 text-white', neonRgb: '168, 85, 247' };
     }
     switch (job.category) {
       case 'งานเร่งด่วน':
-        return { borderLeft: '#dc2626', bgTint: 'rgba(220, 38, 38, 0.10)', badgeBg: 'bg-red-600 text-white' };
-      case 'งานเพิ่มเติม':
-        return { borderLeft: '#0e7490', bgTint: 'rgba(14, 116, 144, 0.09)', badgeBg: 'bg-cyan-700 text-white' };
-      case 'งานแก้ไข':
-        return { borderLeft: '#2563eb', bgTint: 'rgba(37, 99, 235, 0.09)', badgeBg: 'bg-blue-600 text-white' };
+        return { borderLeft: '#dc2626', bgTint: 'rgba(220, 38, 38, 0.11)', badgeBg: 'bg-red-600 text-white', neonRgb: '239, 68, 68' };
       case 'งานนัดหมาย':
-        return { borderLeft: '#ca8a04', bgTint: 'rgba(202, 138, 4, 0.11)', badgeBg: 'bg-yellow-500 text-slate-950' };
-      default:
-        return { borderLeft: '#ea580c', bgTint: 'rgba(234, 88, 12, 0.07)', badgeBg: 'bg-orange-600 text-white' };
+        return { borderLeft: '#eab308', bgTint: 'rgba(234, 179, 8, 0.13)', badgeBg: 'bg-yellow-400 text-slate-950', neonRgb: '234, 179, 8' };
+      case 'งานเพิ่มเติม':
+        return { borderLeft: '#0891b2', bgTint: 'rgba(8, 145, 178, 0.10)', badgeBg: 'bg-cyan-600 text-white', neonRgb: '6, 182, 212' };
+      case 'งานแก้ไข':
+        return { borderLeft: '#2563eb', bgTint: 'rgba(37, 99, 235, 0.10)', badgeBg: 'bg-blue-600 text-white', neonRgb: '59, 130, 246' };
+      default: // งานทั่วไป (สีส้ม)
+        return { borderLeft: '#ea580c', bgTint: 'rgba(234, 88, 12, 0.09)', badgeBg: 'bg-orange-600 text-white', neonRgb: '249, 115, 22' };
     }
   }
 
@@ -1459,9 +1569,9 @@
       { name: 'รอรับใบงาน', count: jobs.filter(j => j.status === 'รอรับใบงาน').length, bg: 'bg-orange-600' },
       { name: 'กำลังทำ', count: jobs.filter(j => j.status === 'กำลังทำ').length, bg: 'bg-amber-600' },
       { name: 'งานเร่งด่วน', count: jobs.filter(j => j.category === 'งานเร่งด่วน' && isActive(j)).length, bg: 'bg-red-600' },
-      { name: 'งานเพิ่มเติม', count: jobs.filter(j => j.category === 'งานเพิ่มเติม' && isActive(j)).length, bg: 'bg-cyan-700' },
+      { name: 'งานเพิ่มเติม', count: jobs.filter(j => j.category === 'งานเพิ่มเติม' && isActive(j)).length, bg: 'bg-cyan-600' },
       { name: 'งานแก้ไข', count: jobs.filter(j => j.category === 'งานแก้ไข' && isActive(j)).length, bg: 'bg-blue-600' },
-      { name: 'งานนัดหมาย', count: jobs.filter(j => j.category === 'งานนัดหมาย' && isActive(j)).length, bg: 'bg-yellow-600' },
+      { name: 'งานนัดหมาย', count: jobs.filter(j => j.category === 'งานนัดหมาย' && isActive(j)).length, bg: 'bg-yellow-500 text-slate-950' },
       { name: 'ล่าช้าเกิน 30 นาที', count: jobs.filter(j => isJobOverdue(j)).length, bg: 'bg-purple-600' },
       { name: 'งานเสร็จแล้ว', count: jobs.filter(j => j.status === 'งานเสร็จแล้ว').length, bg: 'bg-emerald-600' },
       { name: 'ยกเลิกใบงาน', count: jobs.filter(j => j.status === 'ยกเลิกใบงาน').length, bg: 'bg-slate-500' }
@@ -1488,7 +1598,7 @@
   function renderJobs() {
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
     const blinkEnabled = document.getElementById('optBlink')?.checked ?? true;
-    const blinkStyleClass = document.getElementById('optBlinkStyle')?.value || 'blink-smooth';
+    const blinkStyleClass = document.getElementById('optBlinkStyle')?.value || 'blink-neon';
 
     let filtered = jobs.filter(j => {
       if (selectedFilter === 'รอรับใบงาน') return j.status === 'รอรับใบงาน';
@@ -1523,9 +1633,9 @@
       const isDone = j.status === 'งานเสร็จแล้ว';
       const isOpen = !isCancelled && !isDone;
       const overdue = isJobOverdue(j);
-      const isUrgent = j.category === 'งานเร่งด่วน' && isOpen;
       const catStyle = getCategoryColorStyle(j);
-      const blinkClass = (blinkEnabled && (overdue || isUrgent)) ? blinkStyleClass : '';
+      // Blink every active job in its category color when enabled
+      const blinkClass = (blinkEnabled && isOpen) ? blinkStyleClass : '';
       const timeStr = new Date(j.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 
       const imgsHtml = (j.images || []).map((src, idx) => `<img src="${src}" onclick="openLightbox('${src}', '${escapeHtml(j.jobLabel)} - รูปที่ ${idx + 1}')" class="w-16 h-16 object-cover rounded-lg border cursor-pointer hover:opacity-80" />`).join('');
@@ -1592,7 +1702,7 @@
         : 'bg-orange-100 text-orange-800';
 
       return `
-        <div class="p-4 rounded-xl border border-l-8 shadow-sm ${blinkClass} ${isCancelled ? 'opacity-80' : ''}" style="border-color: var(--border); border-left-color: ${catStyle.borderLeft}; background-color: ${catStyle.bgTint};">
+        <div class="p-4 rounded-xl border border-l-8 shadow-sm ${blinkClass} ${isCancelled ? 'opacity-80' : ''}" style="--neon-rgb: ${catStyle.neonRgb}; border-color: var(--border); border-left-color: ${catStyle.borderLeft}; background-color: ${catStyle.bgTint};">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold text-sm text-blue-600 ${isCancelled ? 'line-through text-slate-500' : ''}">${escapeHtml(j.jobLabel)}</span>
@@ -1625,7 +1735,7 @@
             </div>
           ` : ''}
 
-          <!-- Per-Ticket LINE-Style Chat Box with Photo Attachment -->
+          <!-- Per-Ticket LINE-Style Chat Box -->
           <div class="mt-2 rounded-xl overflow-hidden border border-slate-300">
             <div class="bg-slate-800 text-white px-3 py-1 text-[11px] font-semibold flex justify-between">
               <span>💬 แชทโต้ตอบเฉพาะใบงานนี้ (${(j.notes || []).length})</span>
@@ -1692,7 +1802,7 @@
   function handleChatImage(e) {
     const file = e.target.files[0];
     if (!file) return;
-    compressImage(file, 1200, 0.8, (base64) => {
+    compressImage(file, 1100, 0.8, (base64) => {
       pendingChatImage = base64;
       document.getElementById('chatPendingImg').src = base64;
       document.getElementById('chatImgPreviewBar').classList.remove('hidden');
@@ -1705,7 +1815,7 @@
     for (const item of items) {
       if (item.type.indexOf('image') === 0) {
         const file = item.getAsFile();
-        compressImage(file, 1200, 0.8, (base64) => {
+        compressImage(file, 1100, 0.8, (base64) => {
           pendingChatImage = base64;
           document.getElementById('chatPendingImg').src = base64;
           document.getElementById('chatImgPreviewBar').classList.remove('hidden');
@@ -1725,7 +1835,7 @@
     const text = input.value.trim();
     if (!text && !pendingChatImage) return;
 
-    const msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+    const msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const msgData = {
       sender: currentUser.name,
       role: currentUser.role,
@@ -1783,7 +1893,7 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  // ==================== DETAILED SUMMARY, PDF/CSV EXPORT & RESET ====================
+  // ==================== DETAILED SUMMARY, PDF/CSV EXPORT & PROTECTED RESET ====================
   function openSummaryModal() {
     document.getElementById('summaryTimestamp').textContent = `อัปเดตข้อมูลล่าสุด ณ วันที่ ${new Date().toLocaleDateString('th-TH')} เวลา ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`;
     renderSummaryContent();
@@ -1962,16 +2072,33 @@
     a.click();
   }
 
-  function openResetModal() { document.getElementById('resetModal').classList.remove('hidden'); }
+  function openResetModal() {
+    document.getElementById('resetPinInput').value = '';
+    document.getElementById('resetModal').classList.remove('hidden');
+  }
 
-  async function executeResetJobs() {
+  async function executeResetJobs(exportType) {
+    const pin = document.getElementById('resetPinInput').value.trim();
+    if (pin !== RESET_SECURITY_PIN) {
+      return alert('รหัสยืนยันไม่ถูกต้อง! กรุณากรอกรหัส 9999 เพื่อยืนยันการรีเซ็ต');
+    }
     if (!isConnected) return;
+
+    if (exportType === 'pdf') exportJobsPDF();
+    if (exportType === 'csv') exportJobsCSV();
+
+    const { error } = await sb.from('jobs').delete().neq('id', '0');
+    if (error) {
+      return alert('เกิดข้อผิดพลาดในการรีเซ็ต: ' + error.message);
+    }
+
     jobs = [];
+    selectedFilter = 'งานทั้งหมด';
+    document.getElementById('listTitle').textContent = 'รายการใบงาน: งานทั้งหมด';
     renderCategoryCards();
     renderJobs();
     closeModal('resetModal');
-    showToast('รีเซ็ตเรียบร้อย', 'ล้างรายการใบงานทั้งหมดแล้ว');
-    await sb.from('jobs').delete().neq('id', '0');
+    showToast('รีเซ็ตเรียบร้อย', 'ล้างใบงานทั้งหมดแล้ว ใบงานถัดไปจะเริ่มนับ 1 ใหม่ทันที');
   }
 
   // ==================== ALERTS, SOUND & THEME PREFERENCES ====================
@@ -2141,7 +2268,7 @@
     document.getElementById('optSoundType').value = prefs.soundType || 'chime';
     document.getElementById('optVoice').checked = prefs.voice ?? false;
     document.getElementById('optBlink').checked = prefs.blink ?? true;
-    document.getElementById('optBlinkStyle').value = prefs.blinkStyle || 'blink-smooth';
+    document.getElementById('optBlinkStyle').value = prefs.blinkStyle || 'blink-neon';
   }
 
   function toggleFullscreen() {
@@ -2160,6 +2287,13 @@
     loadPreferences();
     loadSavedDeviceProfile();
     initSupabase();
+
+    // Auto-restore active session if page reloaded or woke from sleep
+    const activeSession = JSON.parse(localStorage.getItem('jt_active_session') || 'null');
+    if (activeSession && activeSession.name) {
+      currentUser = activeSession;
+      enterApp();
+    }
   });
 </script>
 </body>
