@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Job Tracker Real-Time</title>
+  <style>
+    :root {
+      --bg-slate: #334155;
+      --bg-page: #edf2f7;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --red: #dc2626;
+      --rose: #e11d48;
+      --orange: #ea580c;
+      --flash-speed: 1.8s;
+    }
+
+    body.theme-dark { --bg-page: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --border: #334155; }
+    body.theme-sky { --bg-page: #e0f2fe; --card: #ffffff; --text: #0f172a; --muted: #475569; --border: #bae6fd; }
+    body.theme-mint { --bg-page: #dcfce7; --card: #ffffff; --text: #052e16; --muted: #3f6212; --border: #bbf7d0; }
+    body.theme-indigo { --bg-page: #eef2ff; --card: #ffffff; --text: #1e1b4b; --muted: #4f46e5; --border: #c7d2fe; }
+    body.theme-sunset { --bg-page: #fff7ed; --card: #ffffff; --text: #431407; --muted: #9a3412; --border: #fed7aa; }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: "Sarabun", "Prompt", "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg-page);
+      color: var(--text);
+      line-height: 1.4;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    button, input, select, textarea { font-family: inherit; }
+
+    @media (max-width: 768px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
+
+    /* ==================== LOGIN ==================== */
+    #loginScreen {
+      min-height: 100dvh;
+      background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .login-card {
+      width: 100%; max-width: 460px; background: #ffffff; color: #1e293b;
+      border-radius: 22px; padding: 24px 20px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+    }
+
+    .jt-logo-square {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: var(--blue); color: #fff; font-weight: 800; font-size: 17px;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28); flex-shrink: 0;
+    }
+
+    .login-header { text-align: center; margin-bottom: 14px; }
+    .login-header h1 { margin: 8px 0 3px; font-size: 22px; font-weight: 800; color: #0f172a; }
+    .login-header p { margin: 0; font-size: 13px; color: #64748b; }
+
+    .quick-resume-box {
+      display: none; background: #eff6ff; border: 1.5px solid #93c5fd;
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 14px;
+      align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    .avatar-center { display: flex; flex-direction: column; align-items: center; margin-bottom: 14px; }
+    .avatar-circle-btn {
+      position: relative; width: 84px; height: 84px; border-radius: 50%;
+      border: 3px solid #cbd5e1; background: #f1f5f9; padding: 0; cursor: pointer;
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+      font-size: 28px; font-weight: 700; color: #475569;
+    }
+    .avatar-circle-btn img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-cam-badge {
+      position: absolute; right: 2px; bottom: 2px; width: 26px; height: 26px;
+      border-radius: 50%; background: var(--blue); color: #fff; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; border: 2px solid #fff;
+    }
+    .avatar-hint { margin-top: 6px; font-size: 12px; color: #64748b; }
+    .avatar-sub-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+    .avatar-sub-actions button {
+      font-size: 12px; padding: 5px 11px; border-radius: 999px;
+      border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; cursor: pointer;
+    }
+
+    .field-label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px; color: var(--text); }
+    .field-label .req { color: var(--red); }
+
+    .input-box {
+      width: 100%; min-height: 40px; padding: 8px 11px; border: 1.5px solid var(--border);
+      border-radius: 10px; font-size: 13.5px; background: var(--card); color: var(--text);
+    }
+    .input-box:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+
+    .role-option-card {
+      display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+      border: 1.5px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px;
+      cursor: pointer; background: #fff; min-height: 52px;
+    }
+    .role-option-card.selected { border-color: var(--blue); background: #eff6ff; }
+    .role-option-card input[type="radio"] { width: 18px; height: 18px; accent-color: var(--blue); flex-shrink: 0; }
+    .role-title { font-weight: 700; font-size: 14px; color: #0f172a; }
+    .role-desc { font-size: 12px; color: #64748b; margin-top: 1px; }
+
+    .login-submit-btn {
+      width: 100%; min-height: 46px; margin-top: 6px; padding: 12px; border: none; border-radius: 12px;
+      background: var(--blue); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+
+    /* ==================== DASHBOARD ==================== */
+    #appScreen { display: none; min-height: 100dvh; }
+
+    .top-header-bar { background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 14px; }
+    .top-header-inner {
+      max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand-left { display: flex; align-items: center; gap: 10px; }
+    .brand-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .brand-title-row h2 { margin: 0; font-size: 17px; font-weight: 800; }
+
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #dcfce7; color: #15803d; font-size: 11px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+
+    .sub-user-line { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .online-right-box { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    @media (max-width: 680px) {
+      .online-right-box { align-items: flex-start; width: 100%; border-top: 1px dashed var(--border); padding-top: 6px; }
+      .online-chips-wrap { justify-content: flex-start !important; }
+    }
+    .online-label { font-size: 11.5px; font-weight: 700; }
+    .online-chips-wrap { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+
+    .user-online-chip {
+      display: inline-flex; align-items: center; gap: 5px; background: var(--card);
+      border: 1.5px solid var(--border); border-radius: 999px; padding: 2px 9px 2px 4px;
+      font-size: 11.5px; font-weight: 700;
+    }
+    .user-online-chip img, .user-online-chip .chip-init {
+      width: 20px; height: 20px; border-radius: 50%; object-fit: cover;
+      background: var(--blue); color: #fff; font-size: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .chip-role-muted { font-weight: 500; color: var(--muted); font-size: 10.5px; }
+
+    .nav-toolbar {
+      max-width: 1240px; margin: 10px auto 0; padding: 0 14px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+    }
+
+    .nav-btn {
+      min-height: 38px; border: none; border-radius: 9px; padding: 7px 12px; font-size: 12.5px;
+      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .nav-btn:active { transform: scale(0.97); }
+    .nav-btn-purple { background: #9333ea; color: #fff; }
+    .nav-btn-slate { background: #64748b; color: #fff; }
+    .nav-btn-rose { background: #e11d48; color: #fff; }
+    .nav-btn-blue { background: #2563eb; color: #fff; }
+    .nav-btn-teal { background: #0d9488; color: #fff; }
+    .nav-btn-white { background: var(--card); color: var(--text); border: 1.5px solid var(--border); }
+
+    @media (max-width: 540px) {
+      .nav-toolbar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    }
+
+    #alertBannerWrap {
+      display: none; max-width: 1212px; margin: 10px 14px 0;
+      background: #fef2f2; border: 2px solid #ef4444; border-radius: 11px; padding: 10px 13px;
+    }
+    @media (min-width: 1240px) { #alertBannerWrap { margin: 10px auto 0; } }
+
+    #toastStack {
+      position: fixed; left: 12px; bottom: 14px; z-index: 95;
+      display: flex; flex-direction: column; gap: 7px; max-width: min(330px, calc(100vw - 24px));
+      pointer-events: none;
+    }
+    .toast-card {
+      background: #0f172a; color: #fff; padding: 10px 13px; border-radius: 10px;
+      border-left: 4px solid #38bdf8; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .page-container { max-width: 1240px; margin: 0 auto; padding: 12px 14px 86px; }
+
+    .create-job-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 13px 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .create-job-box.drag-over {
+      border: 2px dashed var(--blue);
+      background: rgba(37, 99, 235, 0.04);
+    }
+    .create-box-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+    .create-box-title { margin: 0; font-size: 15.5px; font-weight: 800; }
+
+    .mode-switch-group { display: inline-flex; background: rgba(148,163,184,0.18); padding: 3px; border-radius: 9px; gap: 3px; }
+    .mode-switch-btn { min-height: 32px; border: none; border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; background: transparent; color: var(--muted); }
+    .mode-switch-btn.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    .create-row-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 8px; }
+    @media (max-width: 640px) { .create-row-2col { grid-template-columns: 1fr; } }
+
+    .schedule-picker-box { display: none; background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 10px; padding: 10px 11px; margin-bottom: 8px; color: #1e293b; }
+
+    .dropzone-hint {
+      margin-top: 6px; padding: 10px; border: 1.5px dashed var(--border); border-radius: 10px;
+      text-align: center; font-size: 12px; color: var(--muted); background: rgba(148,163,184,0.05);
+    }
+
+    .stats-grid-9 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (max-width: 1024px) { .stats-grid-9 { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 540px) { .stats-grid-9 { grid-template-columns: repeat(2, 1fr); gap: 6px; } }
+
+    .stat-tile { border-radius: 11px; padding: 9px 11px; color: #ffffff; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07); }
+    .stat-tile.active-stat { outline: 2.5px solid #0f172a; outline-offset: 1px; }
+    .stat-tile .st-label { font-size: 11.5px; font-weight: 700; opacity: 0.96; }
+    .stat-tile .st-num { font-size: 21px; font-weight: 800; margin-top: 1px; line-height: 1.1; }
+
+    .st-all { background: #64748b; }
+    .st-waiting { background: #ea580c; }
+    .st-doing { background: #d97706; }
+    .st-urgent { background: #ef4444; }
+    .st-extra { background: #0891b2; }
+    .st-fix { background: #2563eb; }
+    .st-schedule { background: #eab308; color: #1e293b; }
+    .st-delayed { background: #9333ea; }
+    .st-closed { background: #16a34a; }
+
+    .jobs-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .jobs-section-title { margin: 0; font-size: 16.5px; font-weight: 800; }
+    .search-box-wrap { min-width: 210px; max-width: 320px; flex: 1; }
+    @media (max-width: 540px) { .search-box-wrap { max-width: 100%; width: 100%; flex-basis: 100%; } }
+    .search-box-wrap input { width: 100%; min-height: 38px; padding: 7px 13px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--card); color: var(--text); font-size: 13px; }
+
+    .jobs-two-col { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; align-items: start; }
+    @media (max-width: 820px) { .jobs-two-col { grid-template-columns: 1fr; } }
+
+    .job-box {
+      background: var(--card); border: 2px solid #94a3b8; border-radius: 14px;
+      padding: 12px 13px; --flash-rgb: 100, 116, 139;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .job-box.cat-urgent { border-color: #ef4444; --flash-rgb: 239, 68, 68; }
+    .job-box.cat-fix { border-color: #2563eb; --flash-rgb: 37, 99, 235; }
+    .job-box.cat-schedule { border-color: #eab308; --flash-rgb: 234, 179, 8; }
+    .job-box.cat-extra { border-color: #0891b2; --flash-rgb: 8, 145, 178; }
+    .job-box.cat-normal { border-color: #64748b; --flash-rgb: 100, 116, 139; }
+    .job-box.cat-delayed { border-color: #9333ea; --flash-rgb: 147, 51, 234; }
+    .job-box.status-closed { border-color: #16a34a; --flash-rgb: 22, 163, 74; }
+
+    .job-box.flash-active.mode-flash-smooth { animation: boxFlashSmooth var(--flash-speed) ease-in-out infinite; }
+    @keyframes boxFlashSmooth {
+      0%, 100% { box-shadow: 0 0 0 1px rgba(var(--flash-rgb), 0.45), 0 3px 10px rgba(var(--flash-rgb), 0.14); }
+      50% { box-shadow: 0 0 0 3px rgba(var(--flash-rgb), 0.72), 0 0 20px 5px rgba(var(--flash-rgb), 0.38); }
+    }
+    .job-box.flash-active.mode-flash-pulse { animation: boxFlashPulse var(--flash-speed) ease-in-out infinite; }
+    @keyframes boxFlashPulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 2px rgba(var(--flash-rgb), 0.5), 0 0 14px 3px rgba(var(--flash-rgb), 0.25); }
+      50% { opacity: 0.84; box-shadow: 0 0 0 4px rgba(var(--flash-rgb), 0.28), 0 0 24px 7px rgba(var(--flash-rgb), 0.45); }
+    }
+    .job-box.flash-active.mode-flash-soft { animation: boxFlashSoft var(--flash-speed) ease-in-out infinite; }
+    @keyframes boxFlashSoft {
+      0%, 100% { box-shadow: 0 2px 8px rgba(var(--flash-rgb), 0.14); }
+      50% { box-shadow: 0 0 18px 4px rgba(var(--flash-rgb), 0.36); }
+    }
+    .job-box.flash-active.mode-flash-bounce { animation: boxFlashBounce var(--flash-speed) ease-in-out infinite; }
+    @keyframes boxFlashBounce {
+      0%, 100% { transform: translateY(0); box-shadow: 0 3px 10px rgba(var(--flash-rgb), 0.18); }
+      50% { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(var(--flash-rgb), 0.38); }
+    }
+    .job-box.flash-active.mode-flash-border { animation: boxFlashBorder var(--flash-speed) ease-in-out infinite; }
+    @keyframes boxFlashBorder {
+      0%, 100% { box-shadow: inset 0 0 0 1px rgba(var(--flash-rgb), 0.35), 0 2px 8px rgba(var(--flash-rgb), 0.15); }
+      50% { box-shadow: inset 0 0 0 3px rgba(var(--flash-rgb), 0.75), 0 0 16px rgba(var(--flash-rgb), 0.45); }
+    }
+    .job-box.flash-active.mode-flash-none { animation: none; }
+
+    .badges-top-left { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 5px; }
+    .type-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #fff;
+      --pill-rgb: 100, 116, 139;
+    }
+    .tp-urgent { background: #ef4444; --pill-rgb: 239, 68, 68; }
+    .tp-fix { background: #2563eb; --pill-rgb: 37, 99, 235; }
+    .tp-schedule { background: #eab308; color: #1e293b; --pill-rgb: 234, 179, 8; }
+    .tp-extra { background: #0891b2; --pill-rgb: 8, 145, 178; }
+    .tp-normal { background: #64748b; --pill-rgb: 100, 116, 139; }
+    .tp-delayed { background: #9333ea; --pill-rgb: 147, 51, 234; }
+
+    .pill-smooth-glow { animation: badgeSmoothGlow var(--flash-speed) ease-in-out infinite; }
+    @keyframes badgeSmoothGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(var(--pill-rgb), 0.45); filter: brightness(1); transform: scale(1); }
+      50% { box-shadow: 0 0 12px 3px rgba(var(--pill-rgb), 0.65); filter: brightness(1.1); transform: scale(1.03); }
+    }
+
+    .wait-status-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: #ffedd5; color: #c2410c; font-size: 10.5px; font-weight: 700;
+      padding: 2.5px 8px; border-radius: 999px; --pill-rgb: 234, 88, 12;
+      animation: badgeSmoothGlow var(--flash-speed) ease-in-out infinite;
+    }
+    .doing-status-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: #fef3c7; color: #92400e; font-size: 10.5px; font-weight: 700;
+      padding: 2.5px 8px; border-radius: 999px; --pill-rgb: 217, 119, 6;
+      animation: badgeSmoothGlow var(--flash-speed) ease-in-out infinite;
+    }
+
+    .customer-follow-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; background: #ffedd5; border: 1px solid #fdba74; color: #c2410c; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-bottom: 5px; }
+    .job-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .job-main-title { font-size: 15px; font-weight: 800; margin: 0; }
+    .job-time-right { text-align: right; font-size: 11px; color: var(--muted); white-space: nowrap; }
+    .job-time-right .dur-bold { font-weight: 700; color: var(--text); }
+
+    .booth-line { font-size: 13px; font-weight: 700; margin: 4px 0 2px; }
+    .schedule-line { font-size: 12px; font-weight: 700; color: #c2410c; margin-bottom: 3px; }
+    .job-desc-text { font-size: 13.5px; margin-bottom: 7px; white-space: pre-wrap; word-break: break-word; }
+
+    .job-photo-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .photo-tile-chip {
+      width: 62px; height: 62px; border-radius: 8px; border: 1px solid var(--border);
+      background: #f1f5f9; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; overflow: hidden;
+    }
+    .photo-tile-chip img { width: 100%; height: 100%; object-fit: cover; }
+
+    .people-info { font-size: 12.5px; margin-bottom: 2px; }
+    .people-info .no-assignee { color: var(--muted); font-weight: 600; }
+
+    .ack-late-pill { display: inline-block; background: #ede9fe; color: #6b21a8; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 7px; margin: 3px 0 4px; }
+    .closed-banner-box { background: #dcfce7; color: #15803d; font-weight: 700; font-size: 12.5px; padding: 7px 10px; border-radius: 8px; margin: 5px 0 6px; }
+
+    .card-bottom-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
+    .card-bottom-actions button { min-height: 36px; padding: 6px 11px; font-size: 12px; border-radius: 8px; font-weight: 700; border: none; cursor: pointer; }
+    .btn-follow-orange { background: #ea580c; color: #fff; }
+    .btn-cancel-red { background: #e11d48; color: #fff; }
+    .btn-share-green { background: #16a34a; color: #fff; }
+    .btn-share-green.full-width-line { flex: 1; min-width: 110px; }
+    .btn-accept-amber { background: #f59e0b; color: #fff; }
+    .btn-close-teal { background: #0d9488; color: #fff; }
+
+    .job-notes-section { margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--border); }
+    .job-note-entry { font-size: 12px; background: rgba(148,163,184,0.12); border-radius: 7px; padding: 5px 8px; margin-bottom: 4px; }
+    .job-note-form { display: flex; gap: 6px; margin-top: 5px; }
+    .job-note-form input { flex: 1; min-height: 36px; padding: 5px 9px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 12.5px; background: var(--card); color: var(--text); }
+
+    /* ==================== RESPONSIVE FLOATING CHAT ==================== */
+    .chat-fab-btn {
+      position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 84;
+      background: linear-gradient(135deg, #2563eb 0%, #0d9488 100%);
+      color: #fff; border: none; border-radius: 999px;
+      min-height: 44px; padding: 10px 16px; font-size: 13.5px; font-weight: 800;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+    }
+    .chat-floating-widget {
+      display: none; position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 86;
+      width: 350px; max-width: calc(100vw - 24px);
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; box-shadow: 0 18px 45px rgba(15, 23, 42, 0.25);
+      overflow: hidden; flex-direction: column;
+    }
+    @media (max-width: 480px) {
+      .chat-floating-widget { right: 12px; left: 12px; width: auto; max-width: none; }
+    }
+    .chat-widget-head {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: #fff; padding: 11px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .chat-widget-title { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .chat-widget-sub { font-size: 11px; color: #94a3b8; }
+    .chat-widget-close {
+      background: rgba(255,255,255,0.16); color: #fff; border: none;
+      width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 13px;
+    }
+    .line-chat-box {
+      height: 240px; max-height: 45dvh; overflow-y: auto;
+      background: rgba(148, 163, 184, 0.08);
+      padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .line-row { display: flex; align-items: flex-end; gap: 6px; max-width: 86%; }
+    .line-row.mine { align-self: flex-end; flex-direction: row-reverse; }
+    .line-avatar {
+      width: 28px; height: 28px; border-radius: 50%; background: #2563eb; color: #fff;
+      font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; overflow: hidden;
+    }
+    .line-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .line-meta-name { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
+    .line-row.mine .line-meta-name { text-align: right; }
+    .line-bubble-wrap { display: flex; align-items: flex-end; gap: 4px; }
+    .line-row.mine .line-bubble-wrap { flex-direction: row-reverse; }
+    .line-bubble {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 11px; border-radius: 14px 14px 14px 4px; font-size: 13px;
+      word-break: break-word; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .line-row.mine .line-bubble {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #fff; border: none; border-radius: 14px 14px 4px 14px;
+    }
+    .line-time-txt { font-size: 9.5px; color: var(--muted); white-space: nowrap; }
+    .chat-widget-foot {
+      padding: 8px 10px; border-top: 1px solid var(--border);
+      background: var(--card); display: flex; gap: 7px; align-items: center;
+    }
+    .chat-widget-foot input {
+      flex: 1; min-height: 38px; padding: 7px 12px; border-radius: 999px;
+      border: 1.5px solid var(--border); font-size: 13px;
+      background: var(--bg-page); color: var(--text);
+    }
+    .chat-widget-foot input:focus { outline: none; border-color: var(--blue); }
+    .chat-send-circle {
+      width: 38px; height: 38px; border-radius: 50%; border: none;
+      background: var(--blue); color: #fff; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .thumb-preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 7px; margin-top: 7px; }
+    .thumb-box { position: relative; aspect-ratio: 1/1; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+    .thumb-box img { width: 100%; height: 100%; object-fit: cover; }
+    .thumb-box button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(220, 38, 38, 0.92); color: #fff; font-size: 12px; cursor: pointer; }
+
+    /* ==================== MODALS ==================== */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; z-index: 90;
+      background: rgba(15, 23, 42, 0.68); backdrop-filter: blur(4px);
+      align-items: center; justify-content: center; padding: 12px;
+    }
+    .modal-box {
+      width: 100%; max-width: 560px; background: var(--card); color: var(--text);
+      border-radius: 20px; padding: 18px; max-height: 88dvh; overflow-y: auto;
+      border: 1px solid var(--border); box-shadow: 0 25px 50px rgba(0, 0, 0, 0.28);
+    }
+    .modal-hero-banner {
+      background: linear-gradient(135deg, #1e293b 0%, #2563eb 100%);
+      color: #fff; border-radius: 14px; padding: 13px 15px; margin-bottom: 13px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .setting-section-card {
+      background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 13px; margin-bottom: 11px;
+    }
+    .setting-card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px; font-size: 13px; font-weight: 800; gap: 6px;
+    }
+    .choice-chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 7px; }
+    .choice-chip-btn {
+      min-height: 38px; border: 1.5px solid var(--border); background: var(--card); color: var(--text);
+      border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 700;
+      cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px;
+    }
+    .choice-chip-btn.active {
+      border-color: var(--blue); background: #eff6ff; color: #1d4ed8;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.16);
+    }
+    .theme-swatch-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.15); flex-shrink: 0; }
+
+    .reset-option-card {
+      border: 2px solid var(--border); border-radius: 14px; padding: 13px 14px;
+      margin-bottom: 10px; cursor: pointer; display: flex; align-items: flex-start; gap: 11px;
+    }
+    .reset-option-card:hover { border-color: var(--blue); background: rgba(37, 99, 235, 0.04); }
+    .reset-option-card.danger:hover { border-color: var(--rose); background: rgba(225, 29, 72, 0.04); }
+
+    .lightbox-panel { position: relative; max-width: 94vw; max-height: 90dvh; background: #0f172a; border-radius: 14px; padding: 12px; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .lightbox-panel img { max-width: 88vw; max-height: 75dvh; border-radius: 10px; object-fit: contain; }
+  </style>
+</head>
+<body class="theme-default">
+
+  <!-- ==================== 1. LOGIN ==================== -->
+  <div id="loginScreen">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="jt-logo-square">JT</div>
+        <h1>เข้าสู่ระบบติดตามใบงาน</h1>
+        <p>ทำงานบนเบราว์เซอร์โดยตรง • ไวทันใจทุกอุปกรณ์</p>
+      </div>
+
+      <div id="quickResumeBox" class="quick-resume-box">
+        <div style="font-size:12.5px; color:#1e3a8a;">
+          เข้าใช้งานต่อในชื่อ <strong id="quickResumeName"></strong>
+        </div>
+        <button type="button" class="nav-btn nav-btn-blue" style="min-height:34px; padding:5px 12px;" onclick="resumeSavedUser()">เข้าทันที</button>
+      </div>
+
+      <div class="avatar-center">
+        <button type="button" class="avatar-circle-btn" onclick="document.getElementById('loginAvatarFile').click()">
+          <span id="loginAvatarFallback">?</span>
+          <img id="loginAvatarImg" style="display:none;" alt="avatar">
+          <span class="avatar-cam-badge">📷</span>
+        </button>
+        <div class="avatar-hint">แตะที่รูปเพื่ออัปโหลดรูปโปรไฟล์ (ไม่บังคับ)</div>
+        <div class="avatar-sub-actions">
+          <button type="button" onclick="document.getElementById('loginAvatarCamera').click()">📷 ถ่ายรูป</button>
+          <button type="button" onclick="document.getElementById('loginAvatarFile').click()">📁 เลือกรูป</button>
+          <button type="button" onclick="clearLoginAvatar()">ลบรูป</button>
+        </div>
+        <input type="file" id="loginAvatarCamera" accept="image/*" capture="environment" style="display:none;" onchange="onLoginAvatarSelected(this.files)">
+        <input type="file" id="loginAvatarFile" accept="image/*" style="display:none;" onchange="onLoginAvatarSelected(this.files)">
+      </div>
+
+      <div style="margin-bottom:13px;">
+        <label class="field-label" for="loginNickname" style="color:#334155;">ชื่อเล่น <span class="req">*</span></label>
+        <input type="text" id="loginNickname" class="input-box" style="background:#fff; color:#0f172a;" placeholder="กรอกชื่อเล่นของคุณ" onkeydown="if(event.key==='Enter') submitLogin()">
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label class="field-label" style="color:#334155;">เลือกกลุ่มผู้ใช้งาน <span class="req">*</span></label>
+        <label class="role-option-card" id="roleCard_counter" onclick="selectRoleCard('counter')">
+          <input type="radio" name="loginRole" value="counter">
+          <div>
+            <div class="role-title">กลุ่ม Counter</div>
+            <div class="role-desc">ส่งใบงานได้ / ตามใบงาน / ยกเลิกใบงานได้</div>
+          </div>
+        </label>
+        <label class="role-option-card selected" id="roleCard_electrical" onclick="selectRoleCard('electrical')">
+          <input type="radio" name="loginRole" value="electrical" checked>
+          <div>
+            <div class="role-title">กลุ่ม Electrical</div>
+            <div class="role-desc">รับงาน / ปิดใบงาน / รับทราบงานล่าช้า</div>
+          </div>
+        </label>
+        <label class="role-option-card" id="roleCard_viewer" onclick="selectRoleCard('viewer')">
+          <input type="radio" name="loginRole" value="viewer">
+          <div>
+            <div class="role-title">กลุ่มผู้เยี่ยมชม</div>
+            <div class="role-desc">ดูข้อมูลได้อย่างเดียว</div>
+          </div>
+        </label>
+      </div>
+
+      <button type="button" class="login-submit-btn" onclick="submitLogin()">เข้าสู่ระบบ</button>
+      <div id="loginErrorMsg" style="margin-top:8px; text-align:center; font-size:12.5px; color:#dc2626; font-weight:600;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. DASHBOARD ==================== -->
+  <div id="appScreen">
+    <div class="top-header-bar">
+      <div class="top-header-inner">
+        <div class="brand-left">
+          <div class="jt-logo-square">JT</div>
+          <div>
+            <div class="brand-title-row">
+              <h2>Job Tracker Real-Time</h2>
+              <span class="live-pill" id="syncStatusPill"><span class="live-dot"></span> พร้อมใช้งานทันที</span>
+            </div>
+            <div class="sub-user-line" id="headerUserSubtitle">ผู้ใช้งาน: -</div>
+          </div>
+        </div>
+        <div class="online-right-box">
+          <div class="online-label" id="headerOnlineTitle">ผู้ใช้งานที่ออนไลน์ (0):</div>
+          <div class="online-chips-wrap" id="headerOnlineChips"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav-toolbar">
+      <button type="button" class="nav-btn nav-btn-purple" onclick="focusJobsSection()">📋 สรุปใบงาน</button>
+      <button type="button" class="nav-btn nav-btn-teal" onclick="toggleChatWidget()">💬 แชทกลุ่ม <span id="chatUnreadBadge" style="display:none; background:#ef4444; color:#fff; padding:1px 6px; border-radius:999px; font-size:10.5px;">ใหม่</span></button>
+      <button type="button" class="nav-btn nav-btn-white" onclick="openDisplayPrefsModal()">🎨 เสียง / ธีม / ไฟกระพริบ</button>
+      <button type="button" class="nav-btn nav-btn-white" onclick="openTransferModal()">💾 สำรอง / โอนข้อมูล</button>
+      <button type="button" class="nav-btn nav-btn-white" onclick="toggleFullscreenMode()"><span id="fsBtnText">⛶ เต็มหน้าจอ</span></button>
+      <button type="button" class="nav-btn nav-btn-slate" onclick="openResetModal()">🗑️ รีเซ็ตใบงาน</button>
+      <button type="button" class="nav-btn nav-btn-rose" onclick="logoutCurrentUser()">ออกจากระบบ</button>
+    </div>
+
+    <div id="alertBannerWrap">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+        <div id="alertBannerText" style="font-size:13px; font-weight:800; color:#991b1b;"></div>
+        <div id="alertBannerActions"></div>
+      </div>
+    </div>
+
+    <div class="page-container">
+      <div id="createJobBox" class="create-job-box">
+        <div class="create-box-top">
+          <h3 class="create-box-title">✏️ ส่งใบงานใหม่</h3>
+          <div class="mode-switch-group">
+            <button type="button" id="modeTextBtn" class="mode-switch-btn active" onclick="setJobComposerMode('text')">พิมพ์รายละเอียดเอง</button>
+            <button type="button" id="modePhotoBtn" class="mode-switch-btn" onclick="setJobComposerMode('photo')">ส่งใบงานแบบรูปภาพ</button>
+          </div>
+        </div>
+
+        <div class="create-row-2col">
+          <div>
+            <label class="field-label" for="newJobBooth">เลขที่บูธ (ถ้ามี)</label>
+            <input type="text" id="newJobBooth" class="input-box" placeholder="เช่น A12, B05">
+          </div>
+          <div>
+            <label class="field-label" for="newJobType">ประเภทงาน</label>
+            <select id="newJobType" class="input-box" onchange="onJobTypeChange()">
+              <option value="extra" selected>งานเพิ่มเติม</option>
+              <option value="urgent">งานเร่งด่วน</option>
+              <option value="fix">งานแก้ไข</option>
+              <option value="schedule">งานนัดหมาย</option>
+              <option value="normal">งานทั่วไป</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="schedulePickerBox" class="schedule-picker-box">
+          <div class="field-label" style="color:#92400e; margin-bottom:5px;">⏰ เวลานัดหมาย (24 ชม.)</div>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:7px;">
+            <div>
+              <label class="field-label" style="font-size:11px; color:#1e293b;">วันที่นัดหมาย</label>
+              <input type="date" id="newScheduleDate" class="input-box" style="background:#fff; color:#0f172a;">
+            </div>
+            <div>
+              <label class="field-label" style="font-size:11px; color:#1e293b;">ชั่วโมง (00-23)</label>
+              <select id="newScheduleHour" class="input-box" style="background:#fff; color:#0f172a;"><option value="">-- เลือก --</option></select>
+            </div>
+            <div>
+              <label class="field-label" style="font-size:11px; color:#1e293b;">นาที (00-59)</label>
+              <select id="newScheduleMinute" class="input-box" style="background:#fff; color:#0f172a;"><option value="">-- เลือก --</option></select>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <label class="field-label" for="newJobDetail">รายละเอียดใบงาน <span class="req">*</span></label>
+          <textarea id="newJobDetail" rows="2" class="input-box" placeholder="พิมพ์รายละเอียดงาน (รองรับเวลาภาษาพูด เช่น บ่ายสามสิบห้า) หรือวางรูปภาพ (Ctrl+V) ได้ทันที..."></textarea>
+        </div>
+
+        <div id="photoComposerArea" style="display:none; margin-bottom:8px;">
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button type="button" class="nav-btn nav-btn-white" onclick="document.getElementById('newJobCamera').click()">📷 ถ่ายรูป</button>
+            <button type="button" class="nav-btn nav-btn-white" onclick="document.getElementById('newJobFolder').click()">📁 เลือกรูป</button>
+            <button type="button" class="nav-btn nav-btn-white" onclick="clearNewJobPhotos()">ล้างรูป</button>
+          </div>
+          <div class="dropzone-hint">ลากไฟล์รูปภาพมาวางในกล่องนี้ หรือกด Ctrl+V เพื่อวางภาพจากคลิปบอร์ดได้ทันที</div>
+          <input type="file" id="newJobCamera" accept="image/*" capture="environment" multiple style="display:none;" onchange="handleNewJobPhotos(this.files)">
+          <input type="file" id="newJobFolder" accept="image/*" multiple style="display:none;" onchange="handleNewJobPhotos(this.files)">
+          <div class="thumb-preview-grid" id="newJobThumbs"></div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="button" id="submitNewJobBtn" class="nav-btn nav-btn-blue" style="min-width:150px;" onclick="createNewJob()">ส่งใบงานแบบพิมพ์</button>
+        </div>
+      </div>
+
+      <div class="stats-grid-9">
+        <div class="stat-tile st-all active-stat" data-stat="all" onclick="filterByStat('all')"><div class="st-label">งานทั้งหมด</div><div class="st-num" id="statAll">0</div></div>
+        <div class="stat-tile st-waiting" data-stat="waiting" onclick="filterByStat('waiting')"><div class="st-label">รอรับใบงาน</div><div class="st-num" id="statWaiting">0</div></div>
+        <div class="stat-tile st-doing" data-stat="doing" onclick="filterByStat('doing')"><div class="st-label">กำลังทำ</div><div class="st-num" id="statDoing">0</div></div>
+        <div class="stat-tile st-urgent" data-stat="urgent" onclick="filterByStat('urgent')"><div class="st-label">งานเร่งด่วน</div><div class="st-num" id="statUrgent">0</div></div>
+        <div class="stat-tile st-extra" data-stat="extra" onclick="filterByStat('extra')"><div class="st-label">งานเพิ่มเติม</div><div class="st-num" id="statExtra">0</div></div>
+        <div class="stat-tile st-fix" data-stat="fix" onclick="filterByStat('fix')"><div class="st-label">งานแก้ไข</div><div class="st-num" id="statFix">0</div></div>
+        <div class="stat-tile st-schedule" data-stat="schedule" onclick="filterByStat('schedule')"><div class="st-label">งานนัดหมาย</div><div class="st-num" id="statSchedule">0</div></div>
+        <div class="stat-tile st-delayed" data-stat="delayed" onclick="filterByStat('delayed')"><div class="st-label">ล่าช้าเกิน 30 นาที</div><div class="st-num" id="statDelayed">0</div></div>
+        <div class="stat-tile st-closed" data-stat="closed" onclick="filterByStat('closed')"><div class="st-label">งานเสร็จแล้ว</div><div class="st-num" id="statClosed">0</div></div>
+      </div>
+
+      <div class="jobs-section-head" id="jobsSectionAnchor">
+        <h3 class="jobs-section-title" id="jobsListHeading">รายการใบงาน: งานทั้งหมด</h3>
+        <div class="search-box-wrap">
+          <input type="text" id="jobSearchInput" placeholder="🔍 ค้นหาเลขใบงาน, บูธ, รายละเอียด, ชื่อคน..." oninput="renderJobsGrid()">
+        </div>
+      </div>
+
+      <div class="jobs-two-col" id="jobsGridContainer"></div>
+    </div>
+
+    <!-- ==================== RESPONSIVE FLOATING CHAT ==================== -->
+    <button type="button" id="chatFabBtn" class="chat-fab-btn" onclick="toggleChatWidget()">
+      💬 แชททีม <span id="chatFabBadge" style="display:none; background:#ef4444; color:#fff; padding:1px 6px; border-radius:999px; font-size:10px;">ใหม่</span>
+    </button>
+
+    <div id="groupChatWidget" class="chat-floating-widget">
+      <div class="chat-widget-head">
+        <div>
+          <div class="chat-widget-title">💬 แชททีมแบบเรียลไทม์</div>
+          <div class="chat-widget-sub">สื่อสารด่วนระหว่าง Counter & Electrical</div>
+        </div>
+        <button type="button" class="chat-widget-close" onclick="toggleChatWidget()">✕</button>
+      </div>
+      <div class="line-chat-box" id="groupChatList"></div>
+      <div class="chat-widget-foot">
+        <input type="text" id="groupChatInput" placeholder="พิมพ์ข้อความสั้นๆ..." onkeydown="if(event.key==='Enter') sendChat()">
+        <button type="button" class="chat-send-circle" onclick="sendChat()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 1: RESET CONFIRM + PDF ==================== -->
+  <div id="resetConfirmModal" class="modal-overlay" onclick="if(event.target===this) closeResetModal()">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-hero-banner" style="background:linear-gradient(135deg, #334155 0%, #0f172a 100%);">
+        <div>
+          <div style="font-size:16px; font-weight:800;">🗑️ ยืนยันการรีเซ็ตข้อมูลใบงาน</div>
+          <div style="font-size:12px; opacity:0.85; margin-top:2px;">เลือกรูปแบบการจัดการข้อมูลก่อนล้างรายการทั้งหมด</div>
+        </div>
+        <button type="button" class="chat-widget-close" onclick="closeResetModal()">✕</button>
+      </div>
+
+      <div class="reset-option-card" onclick="executeResetWithPdf()">
+        <div style="font-size:24px;">📄</div>
+        <div>
+          <div style="font-weight:800; font-size:14px; color:#2563eb;">เก็บข้อมูลเป็น PDF ก่อน แล้วค่อยรีเซ็ต</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">สร้างรายงานสรุปใบงานทั้งหมดเปิดหน้าบันทึกเป็น PDF ทันที จากนั้นจึงล้างรายการใบงานในระบบ</div>
+        </div>
+      </div>
+
+      <div class="reset-option-card danger" onclick="executeResetOnly()">
+        <div style="font-size:24px;">🧹</div>
+        <div>
+          <div style="font-weight:800; font-size:14px; color:#e11d48;">ไม่ต้องเก็บข้อมูล รีเซ็ตอย่างเดียว</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">ลบรายการใบงานและการแจ้งเตือนทั้งหมดทันทีโดยไม่บันทึกไฟล์สำรอง</div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+        <button type="button" class="nav-btn nav-btn-white" onclick="closeResetModal()">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: PRESENTATION-STYLE SETTINGS ==================== -->
+  <div id="displayPrefsModal" class="modal-overlay" onclick="if(event.target===this) document.getElementById('displayPrefsModal').style.display='none'">
+    <div class="modal-box">
+      <div class="modal-hero-banner">
+        <div>
+          <div style="font-size:16px; font-weight:800;">✨ ศูนย์ตั้งค่าการแสดงผลและการแจ้งเตือน</div>
+          <div style="font-size:12px; opacity:0.9; margin-top:2px;">ปรับแต่งเสียงพูด ธีมสี และเอฟเฟกต์ไฟกระพริบ</div>
+        </div>
+        <button type="button" class="chat-widget-close" onclick="document.getElementById('displayPrefsModal').style.display='none'">✕</button>
+      </div>
+
+      <div class="setting-section-card">
+        <div class="setting-card-head">
+          <span>🔊 1. รูปแบบเสียงแจ้งเตือน</span>
+          <button type="button" class="nav-btn nav-btn-blue" style="min-height:30px; padding:3px 10px; font-size:11.5px;" onclick="testCurrentSound()">▶ ทดสอบเสียง</button>
+        </div>
+        <div class="choice-chip-grid" id="soundChipGroup">
+          <button type="button" class="choice-chip-btn active" data-val="bell" onclick="pickSound('bell', this)">🔔 กระดิ่งใส</button>
+          <button type="button" class="choice-chip-btn" data-val="urgent" onclick="pickSound('urgent', this)">🚨 เตือนด่วน 2 จังหวะ</button>
+          <button type="button" class="choice-chip-btn" data-val="soft" onclick="pickSound('soft', this)">🎵 นุ่มนวล</button>
+          <button type="button" class="choice-chip-btn" data-val="chime" onclick="pickSound('chime', this)">✨ เสียงประสาน</button>
+          <button type="button" class="choice-chip-btn" data-val="tts" onclick="pickSound('tts', this)">🗣️ อ่านออกเสียงไทย</button>
+          <button type="button" class="choice-chip-btn" data-val="mute" onclick="pickSound('mute', this)">🔇 ปิดเสียง</button>
+        </div>
+      </div>
+
+      <div class="setting-section-card">
+        <div class="setting-card-head">
+          <span>🎨 2. ธีมสีหน้าจอ (6 สไตล์)</span>
+        </div>
+        <div class="choice-chip-grid" id="themeChipGroup">
+          <button type="button" class="choice-chip-btn active" data-val="" onclick="pickTheme('', this)"><span class="theme-swatch-dot" style="background:#edf2f7;"></span> สว่างมาตรฐาน</button>
+          <button type="button" class="choice-chip-btn" data-val="theme-sky" onclick="pickTheme('theme-sky', this)"><span class="theme-swatch-dot" style="background:#38bdf8;"></span> ฟ้าใส (Sky)</button>
+          <button type="button" class="choice-chip-btn" data-val="theme-mint" onclick="pickTheme('theme-mint', this)"><span class="theme-swatch-dot" style="background:#4ade80;"></span> เขียวมิ้นต์ (Mint)</button>
+          <button type="button" class="choice-chip-btn" data-val="theme-indigo" onclick="pickTheme('theme-indigo', this)"><span class="theme-swatch-dot" style="background:#818cf8;"></span> ม่วงคราม (Indigo)</button>
+          <button type="button" class="choice-chip-btn" data-val="theme-sunset" onclick="pickTheme('theme-sunset', this)"><span class="theme-swatch-dot" style="background:#fb923c;"></span> ส้มอุ่น (Sunset)</button>
+          <button type="button" class="choice-chip-btn" data-val="theme-dark" onclick="pickTheme('theme-dark', this)"><span class="theme-swatch-dot" style="background:#0f172a;"></span> โหมดมืด (Dark)</button>
+        </div>
+      </div>
+
+      <div class="setting-section-card">
+        <div class="setting-card-head">
+          <span>✨ 3. เอฟเฟกต์ไฟกระพริบกล่องและป้ายหมวดหมู่</span>
+        </div>
+        <div class="choice-chip-grid" id="flashChipGroup">
+          <button type="button" class="choice-chip-btn active" data-val="mode-flash-smooth" onclick="pickFlash('mode-flash-smooth', this)">✨ สมูทเรืองแสง</button>
+          <button type="button" class="choice-chip-btn" data-val="mode-flash-pulse" onclick="pickFlash('mode-flash-pulse', this)">💓 ชีพจรนุ่ม</button>
+          <button type="button" class="choice-chip-btn" data-val="mode-flash-soft" onclick="pickFlash('mode-flash-soft', this)">🌟 แสงนุ่มนวล</button>
+          <button type="button" class="choice-chip-btn" data-val="mode-flash-border" onclick="pickFlash('mode-flash-border', this)">🔲 ขอบเรืองแสง</button>
+          <button type="button" class="choice-chip-btn" data-val="mode-flash-bounce" onclick="pickFlash('mode-flash-bounce', this)">🎈 ขยับเบาๆ</button>
+          <button type="button" class="choice-chip-btn" data-val="mode-flash-none" onclick="pickFlash('mode-flash-none', this)">⏸️ ปิดกระพริบ</button>
+        </div>
+
+        <div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <span style="font-size:12px; font-weight:700;">⚡ จังหวะความเร็วการกระพริบ:</span>
+          <div style="display:flex; gap:5px;" id="speedChipGroup">
+            <button type="button" class="choice-chip-btn" style="min-height:32px; padding:4px 10px;" data-val="2.6s" onclick="pickFlashSpeed('2.6s', this)">นุ่มช้า</button>
+            <button type="button" class="choice-chip-btn active" style="min-height:32px; padding:4px 10px;" data-val="1.8s" onclick="pickFlashSpeed('1.8s', this)">สมดุล</button>
+            <button type="button" class="choice-chip-btn" style="min-height:32px; padding:4px 10px;" data-val="1.1s" onclick="pickFlashSpeed('1.1s', this)">กระชับเร็ว</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" class="nav-btn nav-btn-blue" style="padding:9px 18px;" onclick="document.getElementById('displayPrefsModal').style.display='none'">บันทึกและปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: CLOSE JOB ==================== -->
+  <div id="closeJobModal" class="modal-overlay">
+    <div class="modal-box" id="closeJobModalBox">
+      <h3 style="margin:0 0 10px; font-size:16px; font-weight:800;">ปิดใบงาน: <span id="closeModalTitleCode"></span></h3>
+      <input type="hidden" id="closeModalJobId">
+      <div style="margin-bottom:9px;">
+        <label class="field-label">รายละเอียด / หมายเหตุตอนปิดงาน</label>
+        <textarea id="closeModalNote" rows="2" class="input-box" placeholder="ระบุรายละเอียดการแก้ไขงาน..."></textarea>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label class="field-label">แนบรูปภาพตอนปิดงาน (ถ่ายรูป / เลือกรูป / ลากวาง / Ctrl+V)</label>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          <button type="button" class="nav-btn nav-btn-white" onclick="document.getElementById('closePhotoCamera').click()">📷 ถ่ายรูป</button>
+          <button type="button" class="nav-btn nav-btn-white" onclick="document.getElementById('closePhotoFolder').click()">📁 เลือกรูป</button>
+          <button type="button" class="nav-btn nav-btn-white" onclick="clearClosePhotos()">ล้างรูป</button>
+        </div>
+        <input type="file" id="closePhotoCamera" accept="image/*" capture="environment" multiple style="display:none;" onchange="handleClosePhotos(this.files)">
+        <input type="file" id="closePhotoFolder" accept="image/*" multiple style="display:none;" onchange="handleClosePhotos(this.files)">
+        <div class="thumb-preview-grid" id="closePhotoThumbs"></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:7px;">
+        <button type="button" class="nav-btn nav-btn-white" onclick="closeCloseJobModal()">ยกเลิก</button>
+        <button type="button" class="nav-btn nav-btn-teal" onclick="submitCloseJob()">ยืนยันปิดงาน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: BACKUP / TRANSFER JSON ==================== -->
+  <div id="transferModal" class="modal-overlay" onclick="if(event.target===this) closeTransferModal()">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-hero-banner" style="background:linear-gradient(135deg, #0d9488 0%, #2563eb 100%);">
+        <div>
+          <div style="font-size:16px; font-weight:800;">💾 สำรองข้อมูล / โอนข้อมูลข้ามเครื่อง</div>
+          <div style="font-size:12px; opacity:0.9; margin-top:2px;">บันทึกไฟล์ข้อมูลใบงานทั้งหมด หรือนำเข้าจากเครื่องอื่น</div>
+        </div>
+        <button type="button" class="chat-widget-close" onclick="closeTransferModal()">✕</button>
+      </div>
+
+      <div class="reset-option-card" onclick="exportBackupJson()">
+        <div style="font-size:24px;">📤</div>
+        <div>
+          <div style="font-weight:800; font-size:14px; color:#2563eb;">ส่งออกไฟล์ข้อมูล (.json)</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">ดาวน์โหลดข้อมูลใบงานและแชททั้งหมดเก็บไว้ในเครื่อง หรือส่งต่อทาง LINE</div>
+        </div>
+      </div>
+
+      <div class="reset-option-card" onclick="document.getElementById('importJsonInput').click()">
+        <div style="font-size:24px;">📥</div>
+        <div>
+          <div style="font-weight:800; font-size:14px; color:#0d9488;">นำเข้าไฟล์ข้อมูล (.json)</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">เลือกไฟล์ที่ส่งออกมาจากเครื่องอื่นเพื่อแสดงรายการใบงานทันที</div>
+        </div>
+      </div>
+      <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="importBackupJson(this.files)">
+
+      <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+        <button type="button" class="nav-btn nav-btn-white" onclick="closeTransferModal()">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: PHOTO LIGHTBOX ==================== -->
+  <div id="photoViewerModal" class="modal-overlay" onclick="if(event.target===this) closePhotoViewer()">
+    <div class="lightbox-panel" onclick="event.stopPropagation()">
+      <img id="photoViewerImg" src="" alt="รูปใบงาน">
+      <button type="button" class="nav-btn nav-btn-white" onclick="closePhotoViewer()">ปิด</button>
+    </div>
+  </div>
+
+  <div id="toastStack"></div>
+
+  <script>
+    const STORAGE_KEY = 'JT_STANDALONE_STATE_V2';
+    const USER_PREF_KEY = 'JT_STANDALONE_USER_V2';
+    const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('JT_STANDALONE_CHANNEL') : null;
+
+    let me = null;
+    let stateData = { jobs: [], users: [], chat: [], followUps: {}, lateAlerts: {}, updatedAt: 0 };
+    let activeStatFilter = 'all';
+    let loginAvatarData = '';
+    let newJobPhotos = [];
+    let newJobThumbs = [];
+    let closeJobPhotos = [];
+    let soundStyle = 'bell';
+    let flashModeClass = 'mode-flash-smooth';
+    let lastChatCount = 0;
+    let persistentAlertTimer = null;
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          stateData = Object.assign({ jobs: [], users: [], chat: [], followUps: {}, lateAlerts: {}, updatedAt: 0 }, JSON.parse(raw) || {});
+          lastChatCount = (stateData.chat || []).length;
+        }
+        const savedUser = localStorage.getItem(USER_PREF_KEY);
+        if (savedUser) {
+          const u = JSON.parse(savedUser);
+          if (u && u.nickname) {
+            document.getElementById('quickResumeName').textContent = `${u.nickname} (${getRoleLabel(u.role)})`;
+            document.getElementById('quickResumeBox').style.display = 'flex';
+          }
+        }
+      } catch (e) {}
+    }
+
+    function commitStateChange() {
+      stateData.updatedAt = Date.now();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stateData)); } catch (e) {}
+      if (bc) {
+        try { bc.postMessage(stateData); } catch (e) {}
+      }
+      renderAll();
+    }
+
+    function applyExternalState(incoming) {
+      if (!incoming || typeof incoming !== 'object') return;
+      const nextChats = incoming.chat || [];
+      if (nextChats.length > lastChatCount && lastChatCount > 0) {
+        const newest = nextChats[nextChats.length - 1];
+        if (me && newest && newest.sender !== me.nickname) {
+          const widget = document.getElementById('groupChatWidget');
+          if (!widget || widget.style.display === 'none' || !widget.style.display) {
+            document.getElementById('chatUnreadBadge').style.display = 'inline-block';
+            document.getElementById('chatFabBadge').style.display = 'inline-block';
+          }
+          notify5s(`💬 ${newest.sender}: ${newest.text}`);
+        }
+      }
+      lastChatCount = nextChats.length;
+      stateData = Object.assign({ jobs: [], users: [], chat: [], followUps: {}, lateAlerts: {}, updatedAt: Date.now() }, incoming);
+      renderAll();
+    }
+
+    if (bc) {
+      bc.onmessage = (ev) => applyExternalState(ev.data);
+    }
+
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === STORAGE_KEY && ev.newValue) {
+        try { applyExternalState(JSON.parse(ev.newValue)); } catch (e) {}
+      }
+    });
+
+    function compressImageDataUrl(dataUrl, callback) {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 720;
+        const scale = img.width > maxW ? (maxW / img.width) : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        callback(canvas.toDataURL('image/jpeg', 0.7));
+      };
+      img.onerror = () => callback(dataUrl);
+      img.src = dataUrl;
+    }
+
+    function init24hSelectors() {
+      const hSel = document.getElementById('newScheduleHour');
+      const mSel = document.getElementById('newScheduleMinute');
+      for (let h = 0; h < 24; h++) { const hh = String(h).padStart(2, '0'); hSel.innerHTML += `<option value="${hh}">${hh} น.</option>`; }
+      for (let m = 0; m < 60; m++) { const mm = String(m).padStart(2, '0'); mSel.innerHTML += `<option value="${mm}">${mm} นาที</option>`; }
+    }
+
+    function onJobTypeChange() {
+      document.getElementById('schedulePickerBox').style.display = document.getElementById('newJobType').value === 'schedule' ? 'block' : 'none';
+    }
+
+    // แปลงเวลาภาษาพูดภาษาไทย เช่น "บ่ายสามสิบห้า", "10 โมงครึ่ง", "ทุ่มครึ่ง", "15:35"
+    function parseThaiClockFromText(text) {
+      if (!text) return '';
+      const clean = String(text).trim();
+
+      const numMap = {
+        'ศูนย์': 0, 'หนึ่ง': 1, 'เอ็ด': 1, 'สอง': 2, 'ยี่': 2, 'สาม': 3, 'สี่': 4,
+        'ห้า': 5, 'หก': 6, 'เจ็ด': 7, 'แปด': 8, 'เก้า': 9, 'สิบ': 10
+      };
+      function thaiWordToNum(str) {
+        if (!str) return null;
+        str = str.trim();
+        if (/^\d+$/.test(str)) return parseInt(str, 10);
+        if (str === 'ครึ่ง') return 30;
+        if (str === 'สิบ') return 10;
+        if (str.startsWith('ยี่สิบ')) {
+          const rest = str.slice(6);
+          return 20 + (rest ? (numMap[rest] || 0) : 0);
+        }
+        if (str.startsWith('สิบ')) {
+          const rest = str.slice(3);
+          return 10 + (rest ? (numMap[rest] || 0) : 0);
+        }
+        if (str.includes('สิบ')) {
+          const parts = str.split('สิบ');
+          const tens = numMap[parts[0]] || 0;
+          const ones = parts[1] ? (numMap[parts[1]] || 0) : 0;
+          return tens * 10 + ones;
+        }
+        return numMap[str] !== undefined ? numMap[str] : null;
+      }
+
+      // 1. รูปแบบตัวเลข HH:MM หรือ HH.MM
+      const colonMatch = clean.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+      if (colonMatch) {
+        return `${String(colonMatch[1]).padStart(2, '0')}:${colonMatch[2]} น.`;
+      }
+
+      // 2. รูปแบบ "บ่ายสามสิบห้า", "บ่าย 3 โมงครึ่ง", "บ่ายสอง"
+      const baiMatch = clean.match(/บ่าย\s*([หนึ่งสองสามสี่ห้า1-5])\s*(?:โมง)?\s*([ก-๙0-9]+)?/);
+      if (baiMatch) {
+        const hRaw = thaiWordToNum(baiMatch[1]);
+        if (hRaw !== null && hRaw >= 1 && hRaw <= 5) {
+          const hh = String(hRaw + 12).padStart(2, '0');
+          let mm = '00';
+          if (baiMatch[2]) {
+            const mRaw = thaiWordToNum(baiMatch[2].replace(/นาที$/, ''));
+            if (mRaw !== null && mRaw >= 0 && mRaw <= 59) mm = String(mRaw).padStart(2, '0');
+          }
+          return `${hh}:${mm} น.`;
+        }
+      }
+
+      // 3. รูปแบบ "ทุ่มครึ่ง", "สองทุ่มยี่สิบ"
+      const thumMatch = clean.match(/([หนึ่งสองสามสี่ห้า1-5])?\s*ทุ่ม\s*([ก-๙0-9]+)?/);
+      if (thumMatch) {
+        const hRaw = thumMatch[1] ? thaiWordToNum(thumMatch[1]) : 1;
+        if (hRaw !== null && hRaw >= 1 && hRaw <= 5) {
+          const hh = String(hRaw + 18).padStart(2, '0');
+          let mm = '00';
+          if (thumMatch[2]) {
+            const mRaw = thaiWordToNum(thumMatch[2].replace(/นาที$/, ''));
+            if (mRaw !== null && mRaw >= 0 && mRaw <= 59) mm = String(mRaw).padStart(2, '0');
+          }
+          return `${hh}:${mm} น.`;
+        }
+      }
+
+      // 4. รูปแบบ "X โมงเช้า / เย็น"
+      const mongMatch = clean.match(/([ก-๙0-9]+)\s*โมง\s*(เช้า|เย็น)?\s*([ก-๙0-9]+)?/);
+      if (mongMatch) {
+        let hRaw = thaiWordToNum(mongMatch[1]);
+        if (hRaw !== null) {
+          if (mongMatch[2] === 'เย็น' && hRaw < 12) hRaw += 12;
+          if (hRaw >= 0 && hRaw <= 23) {
+            const hh = String(hRaw).padStart(2, '0');
+            let mm = '00';
+            if (mongMatch[3]) {
+              const mRaw = thaiWordToNum(mongMatch[3].replace(/นาที$/, ''));
+              if (mRaw !== null && mRaw >= 0 && mRaw <= 59) mm = String(mRaw).padStart(2, '0');
+            }
+            return `${hh}:${mm} น.`;
+          }
+        }
+      }
+
+      return '';
+    }
+
+    function getRoleLabel(r) { return r === 'counter' ? 'กลุ่ม Counter' : (r === 'electrical' ? 'Electrical' : 'ผู้เยี่ยมชม'); }
+    function getThaiStatusText(s) { return s === 'waiting' ? 'รอรับงาน' : (s === 'doing' ? 'กำลังทำ' : (s === 'closed' ? 'งานเสร็จแล้ว' : (s === 'cancelled' ? 'ยกเลิกใบงาน' : 'รอรับงาน'))); }
+    function getThaiTypeText(t) { return t === 'urgent' ? 'งานเร่งด่วน' : (t === 'fix' ? 'งานแก้ไข' : (t === 'schedule' ? 'งานนัดหมาย' : (t === 'extra' ? 'งานเพิ่มเติม' : 'งานทั่วไป'))); }
+    function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    function notify5s(text) {
+      const stack = document.getElementById('toastStack');
+      const div = document.createElement('div');
+      div.className = 'toast-card';
+      div.textContent = text;
+      stack.appendChild(div);
+      setTimeout(() => { div.style.opacity = '0'; div.style.transform = 'translateY(10px)'; setTimeout(() => div.remove(), 300); }, 5000);
+    }
+
+    function speakThaiText(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'th-TH'; u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function playAlertTone(speechText) {
+      if (soundStyle === 'mute') return;
+      if (soundStyle === 'tts') { speakThaiText(speechText || 'มีใบงานใหม่เข้าสู่ระบบ'); return; }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AC();
+        const playBeep = (freq, startOffset, duration) => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.frequency.value = freq; gain.gain.value = 0.08;
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + startOffset); osc.stop(ctx.currentTime + startOffset + duration);
+        };
+        if (soundStyle === 'urgent') { playBeep(1046, 0, 0.14); playBeep(1318, 0.17, 0.18); }
+        else if (soundStyle === 'chime') { playBeep(523, 0, 0.12); playBeep(659, 0.12, 0.12); playBeep(784, 0.24, 0.18); }
+        else if (soundStyle === 'soft') { playBeep(580, 0, 0.18); }
+        else { playBeep(880, 0, 0.16); }
+      } catch (e) {}
+    }
+
+    function startPersistentAlertLoop() {
+      clearInterval(persistentAlertTimer);
+      persistentAlertTimer = setInterval(() => {
+        if (!me) return;
+        const activeFu = Object.values(stateData.followUps || {}).filter(f => f && f.active);
+        const now = Date.now();
+        const unackedLate = (stateData.jobs || []).filter(j => isDelayedJob(j, now) && !(stateData.lateAlerts || {})[j.id]);
+        if (activeFu.length > 0 || unackedLate.length > 0) {
+          playAlertTone('มีงานด่วนหรือลูกค้ากำลังติดตามใบงาน กรุณากดรับทราบ');
+        }
+        renderJobsGrid();
+      }, 15000);
+    }
+
+    function testCurrentSound() { playAlertTone('ทดสอบเสียงแจ้งเตือนระบบติดตามใบงาน'); }
+    function pickSound(v, btn) { soundStyle = v; document.querySelectorAll('#soundChipGroup .choice-chip-btn').forEach(b => b.classList.remove('active')); if (btn) btn.classList.add('active'); playAlertTone('เลือกเสียงแจ้งเตือนนี้เรียบร้อยแล้ว'); }
+    function pickTheme(v, btn) { document.body.className = v || 'theme-default'; document.querySelectorAll('#themeChipGroup .choice-chip-btn').forEach(b => b.classList.remove('active')); if (btn) btn.classList.add('active'); }
+    function pickFlash(v, btn) { flashModeClass = v; document.querySelectorAll('#flashChipGroup .choice-chip-btn').forEach(b => b.classList.remove('active')); if (btn) btn.classList.add('active'); renderJobsGrid(); }
+    function pickFlashSpeed(secStr, btn) { document.documentElement.style.setProperty('--flash-speed', secStr); document.querySelectorAll('#speedChipGroup .choice-chip-btn').forEach(b => b.classList.remove('active')); if (btn) btn.classList.add('active'); }
+
+    function selectRoleCard(roleVal) {
+      document.querySelectorAll('.role-option-card').forEach(c => c.classList.remove('selected'));
+      const el = document.getElementById('roleCard_' + roleVal);
+      if (el) el.classList.add('selected');
+      const r = document.querySelector(`input[name="loginRole"][value="${roleVal}"]`);
+      if (r) r.checked = true;
+    }
+
+    function updateLoginAvatarUI() {
+      const nick = (document.getElementById('loginNickname').value || '').trim();
+      const img = document.getElementById('loginAvatarImg'), fb = document.getElementById('loginAvatarFallback');
+      if (loginAvatarData) { img.src = loginAvatarData; img.style.display = 'block'; fb.style.display = 'none'; }
+      else { img.style.display = 'none'; fb.style.display = 'block'; fb.textContent = nick ? nick.charAt(0).toUpperCase() : '?'; }
+    }
+
+    function onLoginAvatarSelected(files) {
+      if (!files || !files.length) return;
+      const reader = new FileReader();
+      reader.onload = ev => { compressImageDataUrl(ev.target.result, (smallUrl) => { loginAvatarData = smallUrl; updateLoginAvatarUI(); }); };
+      reader.readAsDataURL(files[0]);
+    }
+
+    function clearLoginAvatar() { loginAvatarData = ''; updateLoginAvatarUI(); }
+
+    function completeLoginWithUser(userObj) {
+      me = userObj;
+      try { localStorage.setItem(USER_PREF_KEY, JSON.stringify(me)); } catch (e) {}
+
+      const idx = stateData.users.findIndex(u => u.nickname.toLowerCase() === me.nickname.toLowerCase());
+      if (idx === -1) stateData.users.push(Object.assign({}, me));
+      else stateData.users[idx] = Object.assign({}, stateData.users[idx], me);
+
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('appScreen').style.display = 'block';
+      document.getElementById('headerUserSubtitle').textContent = `ผู้ใช้งาน: ${me.nickname} | ${getRoleLabel(me.role)}`;
+      document.getElementById('createJobBox').style.display = (me.role === 'counter') ? 'block' : 'none';
+
+      notify5s(`เข้าสู่ระบบสำเร็จในชื่อ ${me.nickname}`);
+      commitStateChange();
+      startPersistentAlertLoop();
+    }
+
+    function resumeSavedUser() {
+      try {
+        const raw = localStorage.getItem(USER_PREF_KEY);
+        if (raw) {
+          const u = JSON.parse(raw);
+          if (u && u.nickname) {
+            u.online = true;
+            u.lastSeen = Date.now();
+            completeLoginWithUser(u);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function submitLogin() {
+      const nick = document.getElementById('loginNickname').value.trim();
+      if (!nick) { document.getElementById('loginErrorMsg').textContent = 'กรุณากรอกชื่อเล่นก่อนเข้าสู่ระบบ'; return; }
+      const role = (document.querySelector('input[name="loginRole"]:checked') || {}).value || 'electrical';
+      document.getElementById('loginErrorMsg').textContent = '';
+
+      completeLoginWithUser({
+        id: nick.toLowerCase(),
+        nickname: nick,
+        role: role,
+        avatar: loginAvatarData || '',
+        online: true,
+        lastSeen: Date.now()
+      });
+    }
+
+    function logoutCurrentUser() {
+      clearInterval(persistentAlertTimer);
+      if (me) {
+        stateData.users = stateData.users.map(u => u.nickname.toLowerCase() === me.nickname.toLowerCase() ? Object.assign({}, u, { online: false }) : u);
+        commitStateChange();
+      }
+      me = null;
+      document.getElementById('appScreen').style.display = 'none';
+      document.getElementById('loginScreen').style.display = 'flex';
+    }
+
+    function setJobComposerMode(mode) {
+      document.getElementById('modeTextBtn').classList.toggle('active', mode === 'text');
+      document.getElementById('modePhotoBtn').classList.toggle('active', mode === 'photo');
+      document.getElementById('photoComposerArea').style.display = (mode === 'photo') ? 'block' : 'none';
+      document.getElementById('submitNewJobBtn').textContent = (mode === 'photo') ? 'ส่งใบงานแบบรูปภาพ' : 'ส่งใบงานแบบพิมพ์';
+    }
+
+    function handleNewJobPhotos(files) {
+      if (!files || !files.length) return;
+      setJobComposerMode('photo');
+      Array.from(files).slice(0, 30).forEach(f => {
+        if (!f.type.startsWith('image/')) return;
+        const r = new FileReader();
+        r.onload = ev => { compressImageDataUrl(ev.target.result, (smallUrl) => { newJobPhotos.push(smallUrl); newJobThumbs.push(smallUrl); renderNewJobThumbs(); }); };
+        r.readAsDataURL(f);
+      });
+    }
+
+    function clearNewJobPhotos() { newJobPhotos = []; newJobThumbs = []; renderNewJobThumbs(); }
+    function renderNewJobThumbs() {
+      document.getElementById('newJobThumbs').innerHTML = newJobThumbs.map((src, i) => `
+        <div class="thumb-box"><img src="${src}" onclick="openPhotoLightbox('${src}')"><button type="button" onclick="newJobPhotos.splice(${i},1);newJobThumbs.splice(${i},1);renderNewJobThumbs();">×</button></div>
+      `).join('');
+    }
+
+    function createNewJob() {
+      if (!me) return;
+      const booth = document.getElementById('newJobBooth').value.trim();
+      const detail = document.getElementById('newJobDetail').value.trim();
+      let jobType = document.getElementById('newJobType').value;
+      const sDate = document.getElementById('newScheduleDate').value;
+      const hh = document.getElementById('newScheduleHour').value;
+      const mm = document.getElementById('newScheduleMinute').value;
+      const imgs = newJobPhotos.slice();
+
+      if (!detail && !booth && !imgs.length) { notify5s('กรุณากรอกรายละเอียด บูธ หรือแนบรูปภาพ'); return; }
+
+      const urgentWords = ['ด่วน', 'เร่งด่วน', 'ทันที', 'ฉุกเฉิน', 'ช็อต', 'ไฟดับ', 'urgent', 'asap'];
+      if (urgentWords.some(w => detail.toLowerCase().includes(w))) {
+        jobType = 'urgent';
+      }
+
+      const parsedThaiTime = parseThaiClockFromText(detail);
+      let schedText = '';
+      if (jobType === 'schedule') {
+        schedText = [sDate, (hh && mm) ? `${hh}:${mm} น.` : parsedThaiTime].filter(Boolean).join(' ');
+      } else if (parsedThaiTime) {
+        jobType = 'schedule';
+        schedText = [sDate, parsedThaiTime].filter(Boolean).join(' ');
+      }
+
+      const code = imgs.length > 0
+        ? 'ใบงานรูปภาพที่ ' + (stateData.jobs.filter(j => j.code.includes('รูปภาพ')).length + 1)
+        : 'ใบงานพิมพ์ครั้งที่ ' + (stateData.jobs.filter(j => j.code.includes('พิมพ์')).length + 1);
+
+      const now = new Date();
+      const jobId = 'JOB_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+      const job = {
+        id: jobId, code, booth, sender: me.nickname, senderRole: me.role,
+        detail: detail || 'ไม่มีรายละเอียดเพิ่มเติม', jobType, scheduleText: schedText,
+        images: imgs, closeImages: [], status: 'waiting', assignee: '',
+        createdAt: Date.now(),
+        createdShortTime: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' น.',
+        notes: [], closedBy: '', closeNote: ''
+      };
+
+      document.getElementById('newJobBooth').value = '';
+      document.getElementById('newJobDetail').value = '';
+      document.getElementById('newJobType').value = 'extra';
+      document.getElementById('schedulePickerBox').style.display = 'none';
+      clearNewJobPhotos();
+
+      stateData.jobs.unshift(job);
+      playAlertTone(`มี${getThaiTypeText(jobType)}ใหม่ ${booth ? 'บูธ ' + booth : ''} ${detail}`);
+      notify5s(`ส่ง ${code} เรียบร้อยแล้ว`);
+      commitStateChange();
+    }
+
+    function acceptJobBtn(id) {
+      const j = stateData.jobs.find(x => x.id === id);
+      if (!j) return;
+      j.status = 'doing';
+      j.assignee = me.nickname;
+      notify5s('รับใบงานแล้ว');
+      commitStateChange();
+    }
+
+    function cancelJobBtn(id) {
+      const j = stateData.jobs.find(x => x.id === id);
+      if (!j) return;
+      j.status = 'cancelled';
+      j.closedBy = me.nickname;
+      if (stateData.followUps[id]) stateData.followUps[id].active = false;
+      notify5s('ยกเลิกใบงานแล้ว');
+      commitStateChange();
+    }
+
+    function submitNoteForJob(id) {
+      const inp = document.getElementById('noteInp_' + id);
+      if (!inp) return;
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      const j = stateData.jobs.find(x => x.id === id);
+      if (!j) return;
+      const now = new Date();
+      j.notes.push({ author: me.nickname, role: me.role, text: txt, time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' น.' });
+      notify5s('บันทึกโน้ตแล้ว');
+      commitStateChange();
+    }
+
+    function triggerFollowUpAction(id) {
+      const j = stateData.jobs.find(x => x.id === id);
+      if (!j) return;
+      const now = new Date();
+      stateData.followUps[id] = {
+        jobId: id, jobCode: j.code, active: true, requestedBy: me.nickname,
+        requestedAt: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' น.',
+        ackBy: ''
+      };
+      playAlertTone(`ลูกค้าตามงาน ${j.code} ${j.booth ? 'บูธ ' + j.booth : ''}`);
+      notify5s('ตามใบงานแล้ว');
+      commitStateChange();
+    }
+
+    function ackFollowUpAction(id) {
+      if (stateData.followUps[id]) { stateData.followUps[id].active = false; stateData.followUps[id].ackBy = me.nickname; }
+      stateData.lateAlerts[id] = { jobId: id, ackedBy: me.nickname };
+      notify5s(`รับทราบโดย ${me.nickname} แล้ว`);
+      commitStateChange();
+    }
+
+    function openCloseJobModal(id, code) {
+      document.getElementById('closeModalJobId').value = id;
+      document.getElementById('closeModalTitleCode').textContent = code;
+      document.getElementById('closeModalNote').value = '';
+      closeJobPhotos = [];
+      document.getElementById('closePhotoThumbs').innerHTML = '';
+      document.getElementById('closeJobModal').style.display = 'flex';
+    }
+
+    function closeCloseJobModal() { document.getElementById('closeJobModal').style.display = 'none'; }
+
+    function handleClosePhotos(files) {
+      if (!files || !files.length) return;
+      Array.from(files).forEach(f => {
+        if (!f.type.startsWith('image/')) return;
+        const r = new FileReader();
+        r.onload = ev => { compressImageDataUrl(ev.target.result, (smallUrl) => { closeJobPhotos.push(smallUrl); renderClosePhotos(); }); };
+        r.readAsDataURL(f);
+      });
+    }
+
+    function clearClosePhotos() { closeJobPhotos = []; renderClosePhotos(); }
+    function renderClosePhotos() {
+      document.getElementById('closePhotoThumbs').innerHTML = closeJobPhotos.map((src, i) => `
+        <div class="thumb-box"><img src="${src}" onclick="openPhotoLightbox('${src}')"><button type="button" onclick="closeJobPhotos.splice(${i},1);renderClosePhotos();">×</button></div>
+      `).join('');
+    }
+
+    function submitCloseJob() {
+      const id = document.getElementById('closeModalJobId').value;
+      const note = document.getElementById('closeModalNote').value.trim();
+      const imgs = closeJobPhotos.slice();
+      const j = stateData.jobs.find(x => x.id === id);
+      if (j) {
+        j.status = 'closed'; j.closedBy = me.nickname; j.closedAt = Date.now();
+        j.closeNote = note; j.closeImages = imgs;
+        if (!j.assignee) j.assignee = me.nickname;
+      }
+      if (stateData.followUps[id]) stateData.followUps[id].active = false;
+      stateData.lateAlerts[id] = { jobId: id, ackedBy: me.nickname };
+      closeCloseJobModal();
+      notify5s('ปิดใบงานเรียบร้อยแล้ว');
+      commitStateChange();
+    }
+
+    function shareToLine(id) {
+      const j = stateData.jobs.find(x => x.id === id);
+      if (!j) return;
+      const txt = [`📋 ${j.code}`, `🏷️ ${getThaiTypeText(j.jobType)}`, j.booth ? `📌 บูธ: ${j.booth}` : '', j.scheduleText ? `⏰ นัดหมาย: ${j.scheduleText}` : '', `📝 ${j.detail}`, `📊 สถานะ: ${getThaiStatusText(j.status)}`].filter(Boolean).join('\n');
+      if (navigator.share) {
+        navigator.share({ title: j.code, text: txt }).catch(() => {});
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+        notify5s('คัดลอกข้อความใบงานสำหรับแชร์ LINE แล้ว');
+      }
+    }
+
+    function sendChat() {
+      const inp = document.getElementById('groupChatInput');
+      const txt = inp.value.trim();
+      if (!txt || !me) return;
+      inp.value = '';
+      const now = new Date();
+      const msgId = 'MSG_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      const msg = {
+        id: msgId, sender: me.nickname, role: me.role, avatar: me.avatar || '', text: txt,
+        time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+        ts: Date.now()
+      };
+      stateData.chat.push(msg);
+      lastChatCount = stateData.chat.length;
+      commitStateChange();
+    }
+
+    function openResetModal() { document.getElementById('resetConfirmModal').style.display = 'flex'; }
+    function closeResetModal() { document.getElementById('resetConfirmModal').style.display = 'none'; }
+
+    function exportJobsReportForPdf() {
+      const jobs = stateData.jobs || [];
+      const nowStr = new Date().toLocaleString('th-TH');
+      const rowsHtml = jobs.length
+        ? jobs.map((j, idx) => `
+            <tr>
+              <td style="padding:8px; border:1px solid #cbd5e1; text-align:center;">${idx + 1}</td>
+              <td style="padding:8px; border:1px solid #cbd5e1;"><strong>${esc(j.code)}</strong><br><small>${esc(getThaiTypeText(j.jobType))}</small></td>
+              <td style="padding:8px; border:1px solid #cbd5e1;">${esc(j.booth || '-')}</td>
+              <td style="padding:8px; border:1px solid #cbd5e1;">${esc(j.detail)}${j.closeNote ? `<br><small style="color:#15803d;">หมายเหตุปิดงาน: ${esc(j.closeNote)}</small>` : ''}</td>
+              <td style="padding:8px; border:1px solid #cbd5e1;">${esc(getThaiStatusText(j.status))}</td>
+              <td style="padding:8px; border:1px solid #cbd5e1;">ส่ง: ${esc(j.sender)}<br>รับ: ${esc(j.assignee || '-')}<br>ปิด: ${esc(j.closedBy || '-')}</td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="6" style="padding:14px; border:1px solid #cbd5e1; text-align:center;">ไม่มีรายการใบงาน</td></tr>`;
+
+      const win = window.open('', '_blank');
+      if (!win) { notify5s('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต Pop-up เพื่อบันทึก PDF'); return false; }
+      win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>รายงานสรุปใบงาน</title><style>body{font-family:"Sarabun",sans-serif;padding:24px;}table{width:100%;border-collapse:collapse;font-size:13px;}th{background:#1e293b;color:#fff;padding:9px;border:1px solid #1e293b;text-align:left;}@media print{.no-print{display:none;}}</style></head><body><div class="no-print" style="margin-bottom:14px;padding:10px;background:#eff6ff;border-radius:8px;"><strong>กดพิมพ์แล้วเลือก "บันทึกเป็น PDF"</strong><button onclick="window.print()" style="float:right;padding:5px 12px;background:#2563eb;color:#fff;border:none;border-radius:6px;">🖨️ บันทึกเป็น PDF</button></div><h1>รายงานสรุปใบงานทั้งหมด (Job Tracker)</h1><p>พิมพ์รายงานเมื่อ: ${nowStr} | จำนวน: ${jobs.length} รายการ</p><table><thead><tr><th>#</th><th>เลขใบงาน</th><th>บูธ</th><th>รายละเอียด</th><th>สถานะ</th><th>ผู้รับผิดชอบ</th></tr></thead><tbody>${rowsHtml}</tbody></table><script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>`);
+      win.document.close();
+      return true;
+    }
+
+    function executeResetWithPdf() {
+      closeResetModal();
+      if (exportJobsReportForPdf()) {
+        stateData.jobs = []; stateData.followUps = {}; stateData.lateAlerts = {};
+        notify5s('เปิดหน้าบันทึก PDF และรีเซ็ตใบงานเรียบร้อยแล้ว');
+        commitStateChange();
+      }
+    }
+
+    function executeResetOnly() {
+      closeResetModal();
+      stateData.jobs = []; stateData.followUps = {}; stateData.lateAlerts = {};
+      notify5s('รีเซ็ตใบงานทั้งหมดเรียบร้อยแล้ว');
+      commitStateChange();
+    }
+
+    function openTransferModal() { document.getElementById('transferModal').style.display = 'flex'; }
+    function closeTransferModal() { document.getElementById('transferModal').style.display = 'none'; }
+
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify(stateData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `JobTracker_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify5s('ดาวน์โหลดไฟล์สำรองข้อมูลเรียบร้อยแล้ว');
+    }
+
+    function importBackupJson(files) {
+      if (!files || !files.length) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          if (imported && Array.isArray(imported.jobs)) {
+            stateData = Object.assign({ jobs: [], users: [], chat: [], followUps: {}, lateAlerts: {} }, imported);
+            commitStateChange();
+            closeTransferModal();
+            notify5s('นำเข้าข้อมูลใบงานเรียบร้อยแล้ว');
+          } else {
+            notify5s('รูปแบบไฟล์ไม่ถูกต้อง');
+          }
+        } catch (e) {
+          notify5s('ไม่สามารถอ่านไฟล์ข้อมูลได้');
+        }
+      };
+      r.readAsText(files[0]);
+    }
+
+    function openPhotoLightbox(src) { document.getElementById('photoViewerImg').src = src; document.getElementById('photoViewerModal').style.display = 'flex'; }
+    function closePhotoViewer() { document.getElementById('photoViewerModal').style.display = 'none'; }
+
+    function toggleChatWidget() {
+      const widget = document.getElementById('groupChatWidget'), fab = document.getElementById('chatFabBtn');
+      const isHidden = widget.style.display === 'none' || !widget.style.display;
+      if (isHidden) {
+        widget.style.display = 'flex'; fab.style.display = 'none';
+        document.getElementById('chatUnreadBadge').style.display = 'none';
+        document.getElementById('chatFabBadge').style.display = 'none';
+        const box = document.getElementById('groupChatList'); if (box) box.scrollTop = box.scrollHeight;
+      } else {
+        widget.style.display = 'none'; fab.style.display = 'inline-flex';
+      }
+    }
+
+    function focusJobsSection() { filterByStat('all'); document.getElementById('jobsSectionAnchor').scrollIntoView({ behavior: 'smooth' }); }
+    function openDisplayPrefsModal() { document.getElementById('displayPrefsModal').style.display = 'flex'; }
+    function toggleFullscreenMode() { if (!document.fullscreenElement) { document.documentElement.requestFullscreen().catch(() => {}); document.getElementById('fsBtnText').textContent = '⛶ ออกจากเต็มหน้าจอ'; } else { document.exitFullscreen().catch(() => {}); document.getElementById('fsBtnText').textContent = '⛶ เต็มหน้าจอ'; } }
+    function isDelayedJob(j, now) { return j && j.status !== 'closed' && j.status !== 'cancelled' && (now - (j.createdAt || now)) > 30 * 60 * 1000; }
+    function filterByStat(k) { activeStatFilter = k; document.querySelectorAll('.stat-tile').forEach(t => t.classList.toggle('active-stat', t.dataset.stat === k)); renderJobsGrid(); }
+
+    function renderAll() { renderOnlineBar(); renderAlertsBanner(); renderStats9(); renderJobsGrid(); renderGroupChat(); }
+
+    function renderOnlineBar() {
+      const online = (stateData.users || []).filter(u => u.online);
+      document.getElementById('headerOnlineTitle').textContent = `ผู้ใช้งานที่ออนไลน์ (${online.length}):`;
+      document.getElementById('headerOnlineChips').innerHTML = online.map(u => `
+        <div class="user-online-chip">
+          ${u.avatar ? `<img src="${u.avatar}" alt="">` : `<span class="chip-init">${esc(u.nickname.charAt(0).toUpperCase())}</span>`}
+          <span>${esc(u.nickname)}</span><span class="chip-role-muted">(${esc(getRoleLabel(u.role))})</span>
+        </div>
+      `).join('');
+    }
+
+    function renderStats9() {
+      const now = Date.now(), jobs = stateData.jobs || [];
+      document.getElementById('statAll').textContent = jobs.length;
+      document.getElementById('statWaiting').textContent = jobs.filter(j => j.status === 'waiting').length;
+      document.getElementById('statDoing').textContent = jobs.filter(j => j.status === 'doing').length;
+      document.getElementById('statUrgent').textContent = jobs.filter(j => j.jobType === 'urgent' && j.status !== 'closed').length;
+      document.getElementById('statExtra').textContent = jobs.filter(j => j.jobType === 'extra').length;
+      document.getElementById('statFix').textContent = jobs.filter(j => j.jobType === 'fix').length;
+      document.getElementById('statSchedule').textContent = jobs.filter(j => j.jobType === 'schedule').length;
+      document.getElementById('statDelayed').textContent = jobs.filter(j => isDelayedJob(j, now)).length;
+      document.getElementById('statClosed').textContent = jobs.filter(j => j.status === 'closed').length;
+    }
+
+    function renderAlertsBanner() {
+      const activeFu = Object.values(stateData.followUps || {}).filter(f => f && f.active);
+      const banner = document.getElementById('alertBannerWrap');
+      if (activeFu.length > 0) {
+        const top = activeFu[0];
+        banner.style.display = 'block';
+        document.getElementById('alertBannerText').textContent = `🚨 ตามใบงาน "${top.jobCode}" โดย ${top.requestedBy} (${top.requestedAt})`;
+        document.getElementById('alertBannerActions').innerHTML = (me && me.role === 'electrical') ? `<button type="button" class="nav-btn nav-btn-teal" onclick="ackFollowUpAction('${top.jobId}')">✓ กดรับทราบใบงานนี้</button>` : '';
+      } else { banner.style.display = 'none'; }
+    }
+
+    function renderJobsGrid() {
+      const now = Date.now(), q = (document.getElementById('jobSearchInput').value || '').trim().toLowerCase();
+      const list = (stateData.jobs || []).filter(j => {
+        if (activeStatFilter === 'waiting' && j.status !== 'waiting') return false;
+        if (activeStatFilter === 'doing' && j.status !== 'doing') return false;
+        if (activeStatFilter === 'urgent' && !(j.jobType === 'urgent' && j.status !== 'closed')) return false;
+        if (activeStatFilter === 'extra' && j.jobType !== 'extra') return false;
+        if (activeStatFilter === 'fix' && j.jobType !== 'fix') return false;
+        if (activeStatFilter === 'schedule' && j.jobType !== 'schedule') return false;
+        if (activeStatFilter === 'delayed' && !isDelayedJob(j, now)) return false;
+        if (activeStatFilter === 'closed' && j.status !== 'closed') return false;
+        if (q && ![j.code, j.booth, j.detail, j.sender, j.assignee].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const grid = document.getElementById('jobsGridContainer');
+      if (!list.length) { grid.innerHTML = `<div class="job-box" style="grid-column:1/-1;text-align:center;color:var(--muted);">ไม่พบรายการใบงาน</div>`; return; }
+
+      grid.innerHTML = list.map(j => {
+        const mins = Math.floor(Math.max(0, (j.closedAt || now) - (j.createdAt || now)) / 60000);
+        const fu = (stateData.followUps || {})[j.id];
+        const delayed = isDelayedJob(j, now);
+        const cat = j.status === 'closed' ? 'status-closed' : (delayed ? 'cat-delayed' : ('cat-' + (j.jobType || 'normal')));
+        const activeGlow = (j.status !== 'closed' && j.status !== 'cancelled' && flashModeClass !== 'mode-flash-none');
+        const imgs = (j.images || []).map(src => `<div class="photo-tile-chip" onclick="openPhotoLightbox('${src}')"><img src="${src}" alt=""></div>`).join('');
+        const cImgs = (j.closeImages || []).map(src => `<div class="photo-tile-chip" onclick="openPhotoLightbox('${src}')"><img src="${src}" alt=""></div>`).join('');
+
+        return `
+          <div class="job-box ${cat} ${flashModeClass} ${activeGlow ? 'flash-active' : ''}">
+            <div class="job-top-row">
+              <div>
+                <div class="badges-top-left">
+                  <span class="type-pill tp-${j.jobType || 'normal'} ${activeGlow ? 'pill-smooth-glow' : ''}">${getThaiTypeText(j.jobType)}</span>
+                  ${delayed ? `<span class="type-pill tp-delayed ${activeGlow ? 'pill-smooth-glow' : ''}">⏳ ล่าช้าเกิน 30 นาที</span>` : ''}
+                  ${j.status === 'waiting' ? `<span class="wait-status-pill" style="${activeGlow ? '' : 'animation:none;'}">🕒 รอรับงาน</span>` : (j.status === 'doing' ? `<span class="doing-status-pill" style="${activeGlow ? '' : 'animation:none;'}">⚡ กำลังทำ</span>` : '')}
+                </div>
+                ${fu && fu.active ? `<div class="customer-follow-pill">🔔 ลูกค้าตาม (${esc(fu.requestedBy)}) ${me && me.role === 'electrical' ? `<button type="button" class="btn-share-green" style="min-height:26px;padding:2px 8px;font-size:11px;" onclick="ackFollowUpAction('${j.id}')">รับทราบ</button>` : ''}</div>` : (fu && fu.ackBy ? `<div class="ack-late-pill">รับทราบโดย: ${esc(fu.ackBy)}</div>` : '')}
+                <h4 class="job-main-title">${esc(j.code)}</h4>
+              </div>
+              <div class="job-time-right"><div class="dur-bold">${j.status === 'closed' ? `เสร็จใน ${mins} นาที` : `${getThaiStatusText(j.status)} ${mins} นาที`}</div><div>ส่งเมื่อ ${esc(j.createdShortTime || '')}</div></div>
+            </div>
+            ${j.booth ? `<div class="booth-line">📌 บูธ: ${esc(j.booth)}</div>` : ''}
+            ${j.scheduleText ? `<div class="schedule-line">⏰ นัดหมาย: ${esc(j.scheduleText)}</div>` : ''}
+            <div class="job-desc-text">${esc(j.detail)}</div>
+            ${imgs ? `<div class="job-photo-strip">${imgs}</div>` : ''}
+            <div class="people-info">👤 ผู้ส่งงาน: <strong>${esc(j.sender)}</strong></div>
+            <div class="people-info">🛠️ ผู้รับงาน: ${j.assignee ? `<strong>${esc(j.assignee)}</strong>` : '<span class="no-assignee">ยังไม่มีผู้รับงาน</span>'}</div>
+            ${j.status === 'closed' ? `<div class="closed-banner-box">ปิดงานโดย: ${esc(j.closedBy || '-')}${j.closeNote ? ` • ${esc(j.closeNote)}` : ''}</div>` : ''}
+            ${cImgs ? `<div class="job-photo-strip">${cImgs}</div>` : ''}
+            <div class="card-bottom-actions">
+              ${j.status !== 'closed' && j.status !== 'cancelled' && me && me.role === 'counter' ? `<button type="button" class="btn-follow-orange" onclick="triggerFollowUpAction('${j.id}')">📣 ลูกค้าตาม</button><button type="button" class="btn-cancel-red" onclick="cancelJobBtn('${j.id}')">ยกเลิกใบงาน</button>` : ''}
+              ${j.status === 'waiting' && me && me.role === 'electrical' ? `<button type="button" class="btn-accept-amber" onclick="acceptJobBtn('${j.id}')">รับใบงาน</button>` : ''}
+              ${j.status !== 'closed' && j.status !== 'cancelled' && me && me.role === 'electrical' ? `<button type="button" class="btn-close-teal" onclick="openCloseJobModal('${j.id}', '${esc(j.code)}')">✓ ปิดงาน</button>` : ''}
+              <button type="button" class="btn-share-green ${j.status === 'closed' ? 'full-width-line' : ''}" onclick="shareToLine('${j.id}')">💬 แชร์ LINE</button>
+            </div>
+            <div class="job-notes-section">
+              ${(j.notes || []).map(n => `<div class="job-note-entry"><strong>${esc(n.author)}</strong> (${esc(n.time)}): ${esc(n.text)}</div>`).join('')}
+              <div class="job-note-form">
+                <input type="text" id="noteInp_${j.id}" placeholder="เพิ่มรายละเอียดใบงาน..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitNoteForJob('${j.id}');}">
+                <button type="button" class="nav-btn nav-btn-white" style="min-height:36px;padding:4px 10px;font-size:12px;" onclick="submitNoteForJob('${j.id}')">บันทึก</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderGroupChat() {
+      const box = document.getElementById('groupChatList'), msgs = stateData.chat || [];
+      if (!msgs.length) { box.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:12px; margin-top:80px;">ยังไม่มีข้อความแชท พิมพ์ทักทายทีมได้เลย</div>`; return; }
+      box.innerHTML = msgs.map(m => {
+        const mine = me && m.sender === me.nickname;
+        return `<div class="line-row ${mine ? 'mine' : ''}"><div class="line-avatar">${m.avatar ? `<img src="${m.avatar}" alt="">` : esc((m.sender || '?').charAt(0).toUpperCase())}</div><div><div class="line-meta-name">${esc(m.sender)} • ${esc(getRoleLabel(m.role))}</div><div class="line-bubble-wrap"><div class="line-bubble">${esc(m.text)}</div><span class="line-time-txt">${esc(m.time || '')}</span></div></div></div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      init24hSelectors();
+      loadLocalState();
+      renderAll();
+      document.getElementById('loginNickname').addEventListener('input', updateLoginAvatarUI);
+
+      // Drag and drop on createJobBox
+      const createBox = document.getElementById('createJobBox');
+      if (createBox) {
+        createBox.addEventListener('dragover', (e) => { e.preventDefault(); createBox.classList.add('drag-over'); });
+        createBox.addEventListener('dragleave', () => createBox.classList.remove('drag-over'));
+        createBox.addEventListener('drop', (e) => {
+          e.preventDefault();
+          createBox.classList.remove('drag-over');
+          if (me && me.role === 'counter' && e.dataTransfer && e.dataTransfer.files) {
+            handleNewJobPhotos(e.dataTransfer.files);
+          }
+        });
+      }
+
+      // Drag and drop on closeJobModalBox
+      const closeBox = document.getElementById('closeJobModalBox');
+      if (closeBox) {
+        closeBox.addEventListener('dragover', (e) => e.preventDefault());
+        closeBox.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (e.dataTransfer && e.dataTransfer.files) handleClosePhotos(e.dataTransfer.files);
+        });
+      }
+
+      // Clipboard paste for both create job & close job modal
+      document.addEventListener('paste', (ev) => {
+        if (!me) return;
+        const items = (ev.clipboardData && ev.clipboardData.items) || [];
+        const imgs = [];
+        for (const it of items) { if (it.type && it.type.startsWith('image/')) imgs.push(it.getAsFile()); }
+        if (!imgs.length) return;
+        const closeModal = document.getElementById('closeJobModal');
+        if (closeModal && closeModal.style.display === 'flex') {
+          handleClosePhotos(imgs);
+        } else if (me.role === 'counter') {
+          handleNewJobPhotos(imgs);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
