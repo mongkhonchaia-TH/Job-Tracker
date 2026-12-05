@@ -778,6 +778,7 @@
   let searchDebounceTimer = null;
   let isSubmittingJob = false;
   let isActionLocked = false;
+  let resetLockUntil = 0;
   let activeCompressions = 0;
   let lastChatSentAt = 0;
   let lastJobsFingerprint = '';
@@ -1358,7 +1359,7 @@
       })
       .on('broadcast', { event: 'job_created' }, ({ payload }) => {
         const incoming = payload?.job;
-        if (!incoming || !incoming.id) return;
+        if (!incoming || !incoming.id || Date.now() < resetLockUntil) return;
         const hasHeavy = Boolean(incoming._hasHeavyImages);
         delete incoming._hasHeavyImages;
         if (!jobs.some(j => j.id === incoming.id)) {
@@ -1380,7 +1381,7 @@
       })
       .on('broadcast', { event: 'job_updated' }, ({ payload }) => {
         const updated = payload?.job;
-        if (!updated || !updated.id) return;
+        if (!updated || !updated.id || Date.now() < resetLockUntil) return;
         const hasHeavy = Boolean(updated._hasHeavyImages);
         delete updated._hasHeavyImages;
         const idx = jobs.findIndex(j => j.id === updated.id);
@@ -1442,15 +1443,16 @@
         }
       })
       .on('broadcast', { event: 'job_media_ready' }, ({ payload }) => {
-        if (payload?.jobId) fetchSingleJob(payload.jobId);
+        if (payload?.jobId && Date.now() >= resetLockUntil) fetchSingleJob(payload.jobId);
       })
       .on('broadcast', { event: 'jobs_reset' }, () => {
+        resetLockUntil = Date.now() + 5000;
         clearLocalWorkspaceState();
         showToast('รีเซ็ตระบบแล้ว', 'ล้างข้อมูลใบงานและแชทบน Supabase และเครื่องทั้งหมดแล้ว');
       })
       .on('broadcast', { event: 'chat_sent' }, ({ payload }) => {
         const m = payload?.msg;
-        if (!m || !m.id) return;
+        if (!m || !m.id || Date.now() < resetLockUntil) return;
         const hasHeavy = Boolean(m._hasHeavyImage);
         delete m._hasHeavyImage;
         if (!chatMessages.some(x => x.id === m.id)) {
@@ -1473,11 +1475,11 @@
         }
       })
       .on('broadcast', { event: 'chat_media_ready' }, ({ payload }) => {
-        if (payload?.msgId) fetchSingleChatMsg(payload.msgId);
+        if (payload?.msgId && Date.now() >= resetLockUntil) fetchSingleChatMsg(payload.msgId);
       })
       .on('broadcast', { event: 'urgent_alert' }, ({ payload }) => {
         const a = payload?.alert;
-        if (!a || seenAlertIds.has(a.id)) return;
+        if (!a || seenAlertIds.has(a.id) || Date.now() < resetLockUntil) return;
         seenAlertIds.add(a.id);
         if (a.sender !== currentUser?.name && (currentUser?.role === 'Electrical' || currentUser?.role === 'ผู้เยี่ยมชม')) {
           openPersistentAlert(`🚨 ลูกค้าตามงานด่วน! (${a.jobLabel})`, `ผู้แจ้ง: ${a.sender}\nบูธ: ${a.booth || '-'}\nรายละเอียด: ${a.message}`);
@@ -1500,6 +1502,7 @@
 
     realtimeChannel = sb.channel('jt-db-sync-' + Date.now())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs' }, async (payload) => {
+        if (Date.now() < resetLockUntil) return;
         const recordId = payload.new?.id || payload.old?.id;
         if (recordId && pendingWriteOps.has(recordId) && (Date.now() - pendingWriteOps.get(recordId) < 1800)) {
           return;
@@ -1538,6 +1541,7 @@
         fetchOnlineUsers();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, (payload) => {
+        if (Date.now() < resetLockUntil) return;
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incomingMsg = { id: payload.new.id, ...payload.new.data };
           const existingIdx = chatMessages.findIndex(m => m.id === incomingMsg.id);
@@ -1570,6 +1574,7 @@
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'system_alerts' }, (payload) => {
+        if (Date.now() < resetLockUntil) return;
         const a = payload.new?.data;
         if (a && !seenAlertIds.has(payload.new.id) && a.sender !== currentUser?.name) {
           seenAlertIds.add(payload.new.id);
@@ -1627,7 +1632,7 @@
   }
 
   async function fetchSingleJob(jobId) {
-    if (!sb || !jobId) return;
+    if (!sb || !jobId || Date.now() < resetLockUntil) return;
     if (pendingWriteOps.has(jobId) && (Date.now() - pendingWriteOps.get(jobId) < 1500)) return;
     const { data, error } = await sb.from('jobs').select('id, data').eq('id', jobId).single();
     if (error || !data?.data) return;
@@ -1642,7 +1647,7 @@
   }
 
   async function fetchSingleChatMsg(msgId) {
-    if (!sb || !msgId) return;
+    if (!sb || !msgId || Date.now() < resetLockUntil) return;
     const { data, error } = await sb.from('chat_messages').select('id, data').eq('id', msgId).single();
     if (error || !data?.data) return;
     const fullMsg = { id: data.id, ...data.data };
@@ -1655,7 +1660,7 @@
   }
 
   async function fetchJobs(allowEmptyFromDelete = false, forceRender = false) {
-    if (!sb) return;
+    if (!sb || Date.now() < resetLockUntil) return;
     const { data, error } = await sb.from('jobs').select('id, data, created_at').order('created_at', { ascending: false }).limit(1000);
     if (error || !Array.isArray(data)) return;
 
@@ -1721,7 +1726,7 @@
   }
 
   async function fetchChatMessages(allowEmptyFromReset = false, forceRender = false) {
-    if (!sb) return;
+    if (!sb || Date.now() < resetLockUntil) return;
     const { data, error } = await sb
       .from('chat_messages')
       .select('id, data, created_at')
@@ -1866,7 +1871,7 @@
 
     if (backupSyncTimer) clearInterval(backupSyncTimer);
     backupSyncTimer = setInterval(() => {
-      if (!document.hidden && sb && currentUser && pendingWriteOps.size === 0) {
+      if (!document.hidden && sb && currentUser && pendingWriteOps.size === 0 && Date.now() >= resetLockUntil) {
         fetchJobs(false, false);
         fetchChatMessages(false, false);
       }
@@ -2409,16 +2414,18 @@
     if (sb) {
       const prevTask = jobWriteQueues.get(jobId) || Promise.resolve();
       const nextTask = prevTask.then(async () => {
+        if (Date.now() < resetLockUntil) return;
         pendingWriteOps.set(jobId, Date.now());
         try {
           const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).single();
+          if (Date.now() < resetLockUntil) return;
           const merged = (!readErr && row?.data)
             ? mutatorFn(deepClone({ id: jobId, ...row.data }))
             : deepClone(updatedLocal);
           const payload = deepClone(merged);
           delete payload.id;
           const { error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId));
-          if (!writeErr) {
+          if (!writeErr && Date.now() >= resetLockUntil) {
             const curIdx = jobs.findIndex(j => j.id === jobId);
             if (curIdx !== -1) {
               jobs[curIdx] = merged;
@@ -3639,34 +3646,66 @@
     }
     if (!sb) return;
     if (!navigator.onLine) return alert('เครื่องกำลังออฟไลน์ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนกดรีเซ็ตระบบ');
-    if (!acquireActionLock(800)) return;
+    if (!acquireActionLock(1000)) return;
 
     if (exportType === 'pdf') exportJobsPDF();
     if (exportType === 'csv') exportJobsCSV();
 
     ['editJobModal', 'closeJobModal', 'cancelJobModal', 'lineShareModal', 'resetModal'].forEach(closeModal);
+    resetLockUntil = Date.now() + 5000;
     clearLocalWorkspaceState();
 
     broadcastEvent('jobs_reset', {});
     showToast('🧹 กำลังล้างข้อมูลบน Supabase...', 'ลบใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Disk');
 
-    // Try fast TRUNCATE RPC first (reclaims 100% disk space immediately), fallback to DELETE all rows
+    // 1) ลองเรียกใช้ฟังก์ชัน TRUNCATE บน Supabase (คืนพื้นที่ Disk ทันที 100%)
     const rpcRes = await sb.rpc('reset_all_workspace_data');
+
+    // 2) หากยังไม่ได้สร้างฟังก์ชัน RPC ให้ใช้คำสั่ง DELETE ทุกแถวผ่าน .not('id', 'is', null) แทนอัตโนมัติ
     if (rpcRes.error) {
       const [jobsRes, chatRes, alertsRes] = await Promise.all([
-        sb.from('jobs').delete().neq('id', ''),
-        sb.from('chat_messages').delete().neq('id', ''),
-        sb.from('system_alerts').delete().neq('id', '')
+        withDbRetry(() => sb.from('jobs').delete().not('id', 'is', null)),
+        withDbRetry(() => sb.from('chat_messages').delete().not('id', 'is', null)),
+        withDbRetry(() => sb.from('system_alerts').delete().not('id', 'is', null))
       ]);
+
       if (jobsRes.error || chatRes.error || alertsRes.error) {
+        resetLockUntil = 0;
         const errMsg = [jobsRes.error?.message, chatRes.error?.message, alertsRes.error?.message].filter(Boolean).join(' | ');
         alert('เกิดข้อผิดพลาดในการล้างข้อมูลบน Supabase: ' + errMsg);
         fetchJobs(false, true);
         fetchChatMessages(false, true);
         return;
       }
+
+      // ตรวจสอบว่าข้อมูลถูกลบออกจริง (ป้องกันกรณี RLS ปิดสิทธิ์ DELETE ทำให้ไม่ขึ้น error แต่แถวยังอยู่)
+      const [checkJobs, checkChat] = await Promise.all([
+        sb.from('jobs').select('id').limit(1),
+        sb.from('chat_messages').select('id').limit(1)
+      ]);
+      if ((checkJobs.data && checkJobs.data.length > 0) || (checkChat.data && checkChat.data.length > 0)) {
+        resetLockUntil = 0;
+        alert('⚠️ Supabase บล็อกการลบข้อมูล (ติดสิทธิ์ RLS Policy)\nกรุณารันคำสั่ง SQL ปลดล็อกสิทธิ์ DELETE หรือสร้างฟังก์ชัน reset_all_workspace_data() ใน Supabase SQL Editor');
+        fetchJobs(false, true);
+        fetchChatMessages(false, true);
+        return;
+      }
     }
 
+    // ล้างแถวผู้ใช้ออนไลน์เก่าที่ค้างเกิน 60 วินาทีออกจากตาราง online_users ด้วย
+    const staleThreshold = Date.now() - 60000;
+    const { data: allOnline } = await sb.from('online_users').select('id, data');
+    if (Array.isArray(allOnline)) {
+      const staleIds = allOnline
+        .filter(r => (r.data?.lastSeen || 0) < staleThreshold && r.id !== currentUser?.id)
+        .map(r => r.id);
+      if (staleIds.length > 0) {
+        await sb.from('online_users').delete().in('id', staleIds);
+      }
+    }
+
+    resetLockUntil = 0;
+    if (currentUser) announcePresenceJoin();
     showToast('✅ ล้างข้อมูล Supabase สำเร็จ 100%', 'คืนพื้นที่ Disk ทั้งหมดและเริ่มนับ 1 ใหม่เรียบร้อย');
   }
 
