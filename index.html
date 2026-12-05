@@ -682,6 +682,7 @@
   let searchDebounceTimer = null;
   let seenAlertIds = new Set();
   const pendingWriteOps = new Map();
+  const pendingChatOps = new Map();
 
   // Pre-warmed AudioContext for zero-delay sound playback
   let sharedAudioCtx = null;
@@ -724,6 +725,22 @@
     if (datePart && timeStr) return `${datePart} เวลา ${timeStr} น.`;
     if (datePart) return `${datePart}`;
     return `เวลา ${timeStr} น.`;
+  }
+
+  function saveChatBackupToLocal() {
+    try {
+      localStorage.setItem('jt_chat_backup', JSON.stringify(chatMessages.slice(-150)));
+    } catch (e) {}
+  }
+
+  function restoreChatBackupFromLocal() {
+    try {
+      const cached = JSON.parse(localStorage.getItem('jt_chat_backup') || '[]');
+      if (Array.isArray(cached) && cached.length > 0 && chatMessages.length === 0) {
+        chatMessages = cached;
+        renderChatMessages();
+      }
+    } catch (e) {}
   }
 
   function getSbConfig() {
@@ -819,6 +836,8 @@
         chatMessages = [];
         unreadChatCount = 0;
         seenAlertIds.clear();
+        pendingChatOps.clear();
+        localStorage.removeItem('jt_chat_backup');
         clearChatPendingImage();
         updateChatBadge();
         renderChatMessages();
@@ -833,6 +852,7 @@
         const m = payload.msg;
         if (!chatMessages.some(x => x.id === m.id)) {
           chatMessages.push(m);
+          saveChatBackupToLocal();
           renderChatMessages();
           if (m.sender !== currentUser?.name) {
             if (!isChatExpanded) {
@@ -916,6 +936,7 @@
           const incomingMsg = { id: payload.new.id, ...payload.new.data };
           if (!chatMessages.some(m => m.id === incomingMsg.id)) {
             chatMessages.push(incomingMsg);
+            saveChatBackupToLocal();
             renderChatMessages();
             if (incomingMsg.sender !== currentUser?.name) {
               if (!isChatExpanded) {
@@ -927,7 +948,11 @@
             }
           }
         } else if (payload.eventType === 'DELETE') {
-          fetchChatMessages();
+          if (payload.old?.id) {
+            chatMessages = chatMessages.filter(m => m.id !== payload.old.id);
+            saveChatBackupToLocal();
+            renderChatMessages();
+          }
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'system_alerts' }, (payload) => {
@@ -954,7 +979,7 @@
 
   // ==================== DATA FETCHING (WITH ANTI-WIPE GUARD) ====================
   async function loadAllData() {
-    await Promise.all([fetchJobs(false), fetchOnlineUsers(), fetchChatMessages()]);
+    await Promise.all([fetchJobs(false), fetchOnlineUsers(), fetchChatMessages(false)]);
   }
 
   async function fetchJobs(allowEmptyFromDelete = false) {
@@ -993,17 +1018,36 @@
     }
   }
 
-  async function fetchChatMessages() {
+  async function fetchChatMessages(allowEmptyFromReset = false) {
     if (!isConnected || !sb) return;
-    const { data, error } = await sb.from('chat_messages').select('id, data, created_at').order('created_at', { ascending: true }).limit(200);
-    if (!error && Array.isArray(data)) {
-      chatMessages = data.map(row => ({ id: row.id, ...row.data }));
-      if (chatMessages.length === 0) {
-        unreadChatCount = 0;
-        updateChatBadge();
-      }
-      renderChatMessages();
+    const { data, error } = await sb.from('chat_messages').select('id, data').limit(250);
+    if (error || !Array.isArray(data)) return;
+
+    const serverMsgs = data.map(row => ({ id: row.id, ...row.data }));
+
+    // Anti-Wipe Guard: Prevent empty server response (e.g., RLS block or transient glitch) from wiping active chat
+    if (serverMsgs.length === 0 && chatMessages.length > 0 && !allowEmptyFromReset) {
+      return;
     }
+
+    // Preserve any newly sent in-flight messages that haven't settled on server yet
+    const now = Date.now();
+    const serverIds = new Set(serverMsgs.map(m => m.id));
+    const inFlightMsgs = chatMessages.filter(m =>
+      !serverIds.has(m.id) &&
+      pendingChatOps.has(m.id) &&
+      (now - pendingChatOps.get(m.id) < 15000)
+    );
+
+    const combined = [...serverMsgs, ...inFlightMsgs].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+    chatMessages = combined;
+    saveChatBackupToLocal();
+
+    if (chatMessages.length === 0) {
+      unreadChatCount = 0;
+      updateChatBadge();
+    }
+    renderChatMessages();
   }
 
   // ==================== SESSION PERSISTENCE & LOGIN ====================
@@ -1085,6 +1129,7 @@
     document.getElementById('createJobSection').style.display = canCreate ? 'block' : 'none';
     document.getElementById('btnResetJobs').style.display = canCreate ? 'inline-block' : 'none';
 
+    restoreChatBackupFromLocal();
     renderCategoryPills();
     restoreDraftForm();
     renderCategoryCards();
@@ -1106,7 +1151,7 @@
     backupSyncTimer = setInterval(() => {
       if (isConnected && currentUser && pendingWriteOps.size === 0) {
         fetchJobs(false);
-        fetchChatMessages();
+        fetchChatMessages(false);
       }
     }, 20000);
 
@@ -1517,16 +1562,13 @@
 
     const fullJob = { id: jobId, ...jobData };
 
-    // 1. Synchronous UI update (< 16ms)
     pendingWriteOps.set(jobId, Date.now());
     jobs.unshift(fullJob);
     renderCategoryCards();
     renderJobs();
 
-    // 2. Instant WebSocket Broadcast to Electrical devices (< 80ms)
     broadcastEvent('job_created', { job: fullJob });
 
-    // 3. Reset inputs immediately for rapid back-to-back entry
     document.getElementById('jobBooth').value = '';
     document.getElementById('jobDetails').value = '';
     document.getElementById('jobScheduleDate').value = category === 'งานนัดหมาย' ? getTodayLocalISO() : '';
@@ -1537,7 +1579,6 @@
     renderImagePreviews('new');
     showToast('🚀 ส่งใบงานถึงผู้รับงานทันที', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
 
-    // 4. Non-blocking background persistence to Supabase Postgres
     sb.from('jobs').insert({ id: jobId, data: jobData }).then(({ error }) => {
       setTimeout(() => pendingWriteOps.delete(jobId), 1500);
       if (error) {
@@ -2292,13 +2333,23 @@
     };
 
     const fullMsg = { id: msgId, ...msgData };
+    pendingChatOps.set(msgId, Date.now());
     chatMessages.push(fullMsg);
+    saveChatBackupToLocal();
     input.value = '';
     clearChatPendingImage();
     renderChatMessages();
 
     broadcastEvent('chat_sent', { msg: fullMsg });
-    sb.from('chat_messages').insert({ id: msgId, data: msgData });
+
+    sb.from('chat_messages').insert({ id: msgId, data: msgData }).then(({ error }) => {
+      if (error) {
+        console.error('Chat insert error:', error);
+        showToast('⚠️ แชทไม่บันทึกลงฐานข้อมูล', `สาเหตุ: ${error.message} (กรุณารันคำสั่ง SQL ปลดล็อกตาราง chat_messages)`);
+      } else {
+        setTimeout(() => pendingChatOps.delete(msgId), 2500);
+      }
+    });
   }
 
   function renderChatMessages() {
@@ -2545,11 +2596,12 @@
     if (exportType === 'pdf') exportJobsPDF();
     if (exportType === 'csv') exportJobsCSV();
 
-    // 1. Optimistic clear of Jobs, Team Chat, and Alerts immediately
     jobs = [];
     chatMessages = [];
     unreadChatCount = 0;
     seenAlertIds.clear();
+    pendingChatOps.clear();
+    localStorage.removeItem('jt_chat_backup');
     clearChatPendingImage();
     updateChatBadge();
     renderChatMessages();
@@ -2560,11 +2612,9 @@
     renderJobs();
     closeModal('resetModal');
 
-    // 2. Broadcast reset to all connected devices immediately
     broadcastEvent('jobs_reset', {});
     showToast('รีเซ็ตระบบเรียบร้อย', 'ล้างใบงานและแชททีมทั้งหมดแล้ว เริ่มนับ 1 ใหม่ทันที');
 
-    // 3. Delete all Jobs, Chat Messages, and System Alerts in Supabase
     const [jobsRes, chatRes] = await Promise.all([
       sb.from('jobs').delete().neq('id', '0'),
       sb.from('chat_messages').delete().neq('id', '0'),
@@ -2575,7 +2625,7 @@
       const errMsg = [jobsRes.error?.message, chatRes.error?.message].filter(Boolean).join(' | ');
       alert('เกิดข้อผิดพลาดในการล้างข้อมูลบนเซิร์ฟเวอร์: ' + errMsg);
       fetchJobs(false);
-      fetchChatMessages();
+      fetchChatMessages(false);
     }
   }
 
