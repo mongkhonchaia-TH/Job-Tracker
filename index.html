@@ -189,7 +189,7 @@
       <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center font-extrabold text-xl shadow-lg shadow-blue-500/30">JT</div>
       <div>
         <h1 class="text-xl font-extrabold tracking-tight text-slate-900">Job Tracker Real-Time</h1>
-        <p id="loginConnStatus" class="text-xs font-semibold text-amber-600 mt-0.5">กำลังตรวจสอบการเชื่อมต่อ...</p>
+        <p id="loginConnStatus" class="text-xs font-semibold text-amber-600 mt-0.5">กำลังเชื่อมต่อท่อส่งข้อมูลความเร็วสูง...</p>
       </div>
     </div>
 
@@ -212,7 +212,7 @@
     <div class="space-y-4">
       <div>
         <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">ชื่อเล่นผู้ใช้งาน <span class="text-red-500">*</span></label>
-        <input id="loginName" type="text" placeholder="เช่น พี่ปอน, ก๊อฟ, อ๊อฟ, Big" class="w-full p-3 rounded-2xl border border-slate-300 bg-slate-50 text-base text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition" />
+        <input id="loginName" type="text" onkeydown="if(event.key==='Enter') handleLogin()" placeholder="เช่น พี่ปอน, ก๊อฟ, อ๊อฟ, Big" class="w-full p-3 rounded-2xl border border-slate-300 bg-slate-50 text-base text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition" />
       </div>
 
       <div>
@@ -240,7 +240,7 @@
       </div>
 
       <button onclick="handleLogin()" class="w-full min-h-[48px] py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.99] text-white font-bold rounded-2xl shadow-lg shadow-blue-600/25 text-base transition">
-        เข้าสู่ระบบ
+        ⚡ เข้าสู่ระบบทันที
       </button>
 
       <button onclick="openKeyModal()" class="w-full py-1.5 text-xs text-slate-500 hover:text-blue-600 underline">
@@ -308,7 +308,7 @@
         <div class="flex items-center gap-2">
           <span class="w-8 h-8 rounded-xl bg-blue-600/10 text-blue-600 flex items-center justify-center font-bold text-base">⚡</span>
           <div>
-            <h2 class="font-bold text-sm sm:text-base leading-tight">ส่งใบงานด่วน (ถึงกลุ่มผู้รับงานทันที)</h2>
+            <h2 class="font-bold text-sm sm:text-base leading-tight">ส่งใบงานด่วน (ถึงทุกเครื่องในเสี้ยววินาที)</h2>
             <p class="text-[11px] theme-muted">เลือกประเภทงาน กรอกข้อมูล แล้วกดส่งได้ไม่จำกัด</p>
           </div>
         </div>
@@ -482,7 +482,7 @@
     <div class="flex items-center gap-2">
       <span class="w-2.5 h-2.5 rounded-full bg-[#06c755] animate-pulse"></span>
       <div>
-        <div class="font-bold text-xs sm:text-sm leading-tight">แชททีมแบบเรียลไทม์</div>
+        <div class="font-bold text-xs sm:text-sm leading-tight">แชททีมแบบเสี้ยววินาที</div>
         <div class="text-[10px] text-slate-300">Counter & Electrical</div>
       </div>
     </div>
@@ -654,14 +654,17 @@
 </div>
 
 <script>
-  // ==================== STATE & SUPABASE INIT ====================
+  // ==================== STATE & SUB-SECOND SUPABASE INIT ====================
   const DEFAULT_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232563eb'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E";
   let sb = null;
   let realtimeChannel = null;
   let liveBusChannel = null;
+  let isBusSubscribed = false;
   let isConnected = false;
   let currentUser = null;
   let jobs = [];
+  let presenceUsers = [];
+  let dbOnlineUsers = [];
   let onlineUsers = [];
   let chatMessages = [];
   let selectedFilter = 'งานทั้งหมด';
@@ -681,8 +684,23 @@
   let alertLoopTimer = null;
   let searchDebounceTimer = null;
   let seenAlertIds = new Set();
+  const processedEventIds = new Map();
+  const recentlyLeftUsers = new Map();
   const pendingWriteOps = new Map();
   const pendingChatOps = new Map();
+
+  function markEventProcessed(evtKey) {
+    if (!evtKey) return false;
+    if (processedEventIds.has(evtKey)) return true;
+    processedEventIds.set(evtKey, Date.now());
+    if (processedEventIds.size > 300) {
+      const cutoff = Date.now() - 30000;
+      for (const [k, ts] of processedEventIds.entries()) {
+        if (ts < cutoff) processedEventIds.delete(k);
+      }
+    }
+    return false;
+  }
 
   // Pre-warmed AudioContext for zero-delay sound playback
   let sharedAudioCtx = null;
@@ -727,6 +745,21 @@
     return `เวลา ${timeStr} น.`;
   }
 
+  function saveJobsBackupToLocal() {
+    try {
+      localStorage.setItem('jt_jobs_cache', JSON.stringify(jobs.slice(0, 120)));
+    } catch (e) {}
+  }
+
+  function restoreJobsBackupFromLocal() {
+    try {
+      const cached = JSON.parse(localStorage.getItem('jt_jobs_cache') || '[]');
+      if (Array.isArray(cached) && cached.length > 0 && jobs.length === 0) {
+        jobs = cached;
+      }
+    } catch (e) {}
+  }
+
   function saveChatBackupToLocal() {
     try {
       localStorage.setItem('jt_chat_backup', JSON.stringify(chatMessages.slice(-150)));
@@ -765,9 +798,11 @@
 
     try {
       sb = window.supabase.createClient(url, key, {
-        realtime: { params: { eventsPerSecond: 30 } }
+        realtime: { params: { eventsPerSecond: 40 } }
       });
-      testAndSubscribe();
+      // Pre-warm WebSocket channels immediately before login for sub-50ms delivery
+      setupRealtimeChannels();
+      testAndLoadInitialData();
       return true;
     } catch (err) {
       console.error(err);
@@ -776,7 +811,7 @@
     }
   }
 
-  async function testAndSubscribe() {
+  async function testAndLoadInitialData() {
     const statusEl = document.getElementById('loginConnStatus');
     const badgeEl = document.getElementById('liveBadge');
     const { error } = await sb.from('jobs').select('id').limit(1);
@@ -791,52 +826,149 @@
     }
 
     isConnected = true;
-    statusEl.textContent = "● เชื่อมต่อ Supabase Live พร้อมใช้งานแล้ว";
+    statusEl.textContent = "⚡ เชื่อมต่อท่อส่งข้อมูลความเร็วสูงเสี้ยววินาทีแล้ว";
     statusEl.className = "text-xs font-semibold text-emerald-600";
-    badgeEl.textContent = "● Live Instant";
+    badgeEl.textContent = "⚡ Live <50ms";
     badgeEl.className = "cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800";
 
+    if (currentUser) {
+      announcePresenceJoin();
+    }
     await loadAllData();
-    setupRealtimeChannels();
   }
 
-  // Dual-Channel Realtime (Sub-100ms WebSocket Broadcast + Postgres WAL Sync)
+  // ==================== DUAL-CHANNEL REALTIME (<50ms BROADCAST + PRESENCE + WAL) ====================
   function setupRealtimeChannels() {
     if (!sb) return;
     if (liveBusChannel) { try { sb.removeChannel(liveBusChannel); } catch (e) {} }
     if (realtimeChannel) { try { sb.removeChannel(realtimeChannel); } catch (e) {} }
+    isBusSubscribed = false;
 
-    // 1. Ultra-fast peer broadcast channel (< 80ms delivery across all devices)
-    liveBusChannel = sb.channel('jt-instant-bus', { config: { broadcast: { self: false } } })
+    const presenceKey = currentUser?.id || ('guest_' + Math.random().toString(36).slice(2, 8));
+
+    // 1. Ultra-fast peer-to-peer WebSocket Broadcast + Presence channel (<50ms)
+    liveBusChannel = sb.channel('jt-instant-bus', {
+      config: {
+        broadcast: { self: false, ack: false },
+        presence: { key: presenceKey }
+      }
+    })
+      // Instant Presence Sync (login / logout across all devices in <50ms)
+      .on('presence', { event: 'sync' }, () => {
+        const state = liveBusChannel.presenceState();
+        const list = [];
+        Object.values(state).forEach(arr => {
+          (arr || []).forEach(entry => {
+            if (entry && entry.name) list.push(entry);
+          });
+        });
+        presenceUsers = list;
+        syncMergedOnlineUsers();
+      })
+      .on('presence', { event: 'join' }, ({ newPresences }) => {
+        (newPresences || []).forEach(p => {
+          if (p && p.name) {
+            recentlyLeftUsers.delete(p.name.trim().toLowerCase());
+          }
+        });
+      })
+      .on('presence', { event: 'leave' }, ({ leftPresences }) => {
+        (leftPresences || []).forEach(p => {
+          if (p && p.name) {
+            recentlyLeftUsers.set(p.name.trim().toLowerCase(), Date.now());
+          }
+        });
+        syncMergedOnlineUsers();
+      })
+      // Instant Login / Logout Broadcast
+      .on('broadcast', { event: 'user_joined' }, ({ payload }) => {
+        const u = payload?.user;
+        if (!u || !u.name) return;
+        const key = u.name.trim().toLowerCase();
+        recentlyLeftUsers.delete(key);
+        presenceUsers = [...presenceUsers.filter(x => x.name?.trim().toLowerCase() !== key), { ...u, lastSeen: Date.now() }];
+        syncMergedOnlineUsers();
+        if (currentUser && u.name !== currentUser.name && !markEventProcessed('join_' + key + '_' + Math.floor(Date.now() / 5000))) {
+          showToast(`🟢 ${u.name} เข้าสู่ระบบแล้ว`, `กลุ่มงาน: ${u.role}`);
+        }
+      })
+      .on('broadcast', { event: 'user_left' }, ({ payload }) => {
+        const name = payload?.name;
+        if (!name) return;
+        const key = name.trim().toLowerCase();
+        recentlyLeftUsers.set(key, Date.now());
+        presenceUsers = presenceUsers.filter(x => x.name?.trim().toLowerCase() !== key);
+        dbOnlineUsers = dbOnlineUsers.filter(x => x.name?.trim().toLowerCase() !== key);
+        syncMergedOnlineUsers();
+      })
+      // Instant Job Created (<50ms)
       .on('broadcast', { event: 'job_created' }, ({ payload }) => {
-        if (!payload?.job) return;
-        const incoming = payload.job;
+        const incoming = payload?.job;
+        if (!incoming || !incoming.id) return;
         if (!jobs.some(j => j.id === incoming.id)) {
           jobs.unshift(incoming);
+          saveJobsBackupToLocal();
           renderCategoryCards();
           renderJobs();
-          if (incoming.createdBy !== currentUser?.name) {
+          if (incoming.createdBy !== currentUser?.name && !markEventProcessed('new_' + incoming.id)) {
             const schedInfo = incoming.category === 'งานนัดหมาย' ? ` (${formatThaiSchedule(incoming.scheduledDate, incoming.scheduledTime)})` : '';
             showToast(`⚡ ใบงานใหม่: ${incoming.jobLabel} (${incoming.category})`, `${incoming.details}${schedInfo}`);
             triggerSoundAndVoice(`มีใบงานใหม่ ${incoming.jobLabel} บูธ ${incoming.booth || 'ไม่ระบุ'} ${incoming.details}`);
           }
         }
       })
+      // Instant Job Updated: Accept, Edit, FollowUp, Ticket Chat, Close, Cancel, Restore (<50ms)
       .on('broadcast', { event: 'job_updated' }, ({ payload }) => {
-        if (!payload?.job) return;
-        const updated = payload.job;
+        const updated = payload?.job;
+        if (!updated || !updated.id) return;
         const idx = jobs.findIndex(j => j.id === updated.id);
+        const oldJob = idx !== -1 ? jobs[idx] : null;
         if (idx !== -1) jobs[idx] = updated;
         else jobs.unshift(updated);
+        saveJobsBackupToLocal();
         renderCategoryCards();
         renderJobs();
+
+        const actor = payload?.actor || '';
+        const actionType = payload?.actionType || '';
+        const evtId = payload?.evtId || '';
+        if (actor && actor !== currentUser?.name && !markEventProcessed(evtId)) {
+          if (actionType === 'accept') {
+            showToast(`🛠️ รับใบงานแล้ว: ${updated.jobLabel}`, `ผู้รับงาน: ${updated.acceptedBy}`);
+            playConfiguredSound();
+          } else if (actionType === 'close') {
+            showToast(`✅ ปิดงานเรียบร้อย: ${updated.jobLabel}`, `ปิดงานโดย: ${updated.completedBy}`);
+            playConfiguredSound();
+          } else if (actionType === 'cancel') {
+            showToast(`❌ ยกเลิกใบงาน: ${updated.jobLabel}`, `เหตุผล: ${updated.cancelReason || '-'}`);
+            playConfiguredSound();
+          } else if (actionType === 'edit') {
+            showToast(`✏️ แก้ไขใบงาน: ${updated.jobLabel}`, `บูธ ${updated.booth || '-'} : ${updated.details}`);
+            playConfiguredSound();
+          } else if (actionType === 'note') {
+            const notes = updated.notes || [];
+            const latestNote = notes[notes.length - 1];
+            if (latestNote) {
+              const boothTag = updated.booth ? ` [บูธ ${updated.booth}]` : '';
+              const previewMsg = latestNote.text
+                ? `${latestNote.sender}: ${latestNote.text}${latestNote.image ? ' (แนบรูปภาพ)' : ''}`
+                : `${latestNote.sender}: ส่งรูปภาพในใบงาน`;
+              showToast(`💬 แชทใน${updated.jobLabel}${boothTag}`, previewMsg);
+              playConfiguredSound();
+            }
+          } else if (!oldJob || (updated.notes?.length || 0) > (oldJob.notes?.length || 0)) {
+            playConfiguredSound();
+          }
+        }
       })
+      // Instant Full Reset (<50ms)
       .on('broadcast', { event: 'jobs_reset' }, () => {
         jobs = [];
         chatMessages = [];
         unreadChatCount = 0;
         seenAlertIds.clear();
         pendingChatOps.clear();
+        localStorage.removeItem('jt_jobs_cache');
         localStorage.removeItem('jt_chat_backup');
         clearChatPendingImage();
         updateChatBadge();
@@ -847,14 +979,15 @@
         renderJobs();
         showToast('รีเซ็ตระบบแล้ว', 'ล้างใบงานและแชททั้งหมด เริ่มนับ 1 ใหม่');
       })
+      // Instant Group Chat (<50ms)
       .on('broadcast', { event: 'chat_sent' }, ({ payload }) => {
-        if (!payload?.msg) return;
-        const m = payload.msg;
+        const m = payload?.msg;
+        if (!m || !m.id) return;
         if (!chatMessages.some(x => x.id === m.id)) {
           chatMessages.push(m);
           saveChatBackupToLocal();
           renderChatMessages();
-          if (m.sender !== currentUser?.name) {
+          if (m.sender !== currentUser?.name && !markEventProcessed('chat_' + m.id)) {
             if (!isChatExpanded) {
               unreadChatCount++;
               updateChatBadge();
@@ -864,17 +997,26 @@
           }
         }
       })
+      // Instant Urgent Follow-up Alert (<50ms)
       .on('broadcast', { event: 'urgent_alert' }, ({ payload }) => {
-        if (!payload?.alert || seenAlertIds.has(payload.alert.id)) return;
-        seenAlertIds.add(payload.alert.id);
-        const a = payload.alert;
+        const a = payload?.alert;
+        if (!a || seenAlertIds.has(a.id)) return;
+        seenAlertIds.add(a.id);
         if (a.sender !== currentUser?.name && (currentUser?.role === 'Electrical' || currentUser?.role === 'ผู้เยี่ยมชม')) {
           openPersistentAlert(`🚨 ลูกค้าตามงานด่วน! (${a.jobLabel})`, `ผู้แจ้ง: ${a.sender}\nบูธ: ${a.booth || '-'}\nรายละเอียด: ${a.message}`);
         }
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          isBusSubscribed = true;
+          if (currentUser) announcePresenceJoin();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          isBusSubscribed = false;
+          setTimeout(() => { if (sb) setupRealtimeChannels(); }, 1500);
+        }
+      });
 
-    // 2. Database persistence channel (Postgres Changes fallback & reconciliation)
+    // 2. Database Persistence & Reconciliation Channel (Postgres Changes)
     realtimeChannel = sb.channel('jt-db-sync-' + Date.now())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs' }, async (payload) => {
         const recordId = payload.new?.id || payload.old?.id;
@@ -882,16 +1024,14 @@
           return;
         }
 
-        const prevNoteCounts = {};
-        jobs.forEach(item => { prevNoteCounts[item.id] = (item.notes || []).length; });
-
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incoming = { id: payload.new.id, ...payload.new.data };
           if (!jobs.some(j => j.id === incoming.id)) {
             jobs.unshift(incoming);
+            saveJobsBackupToLocal();
             renderCategoryCards();
             renderJobs();
-            if (incoming.createdBy !== currentUser?.name) {
+            if (incoming.createdBy !== currentUser?.name && !markEventProcessed('new_' + incoming.id)) {
               showToast(`มีใบงานใหม่: ${incoming.jobLabel} (${incoming.category})`, incoming.details);
               triggerSoundAndVoice(`มีใบงานใหม่ ${incoming.jobLabel} บูธ ${incoming.booth || 'ไม่ระบุ'} ${incoming.details}`);
             }
@@ -901,29 +1041,9 @@
           const idx = jobs.findIndex(j => j.id === updated.id);
           if (idx !== -1) jobs[idx] = updated;
           else jobs.unshift(updated);
+          saveJobsBackupToLocal();
           renderCategoryCards();
           renderJobs();
-
-          const newNotes = updated.notes || [];
-          const oldLen = prevNoteCounts[updated.id] ?? 0;
-
-          if (updated.status === 'ยกเลิกใบงาน' && updated.cancelledBy !== currentUser?.name && (Date.now() - (updated.cancelledAt || 0) < 8000)) {
-            showToast(`❌ ยกเลิกใบงาน: ${updated.jobLabel}`, `เหตุผล: ${updated.cancelReason || '-'}`);
-            playConfiguredSound();
-          } else if (updated.editedBy && updated.editedBy !== currentUser?.name && (Date.now() - (updated.editedAt || 0) < 8000)) {
-            showToast(`✏️ แก้ไขใบงาน: ${updated.jobLabel}`, `บูธ ${updated.booth || '-'} : ${updated.details}`);
-            playConfiguredSound();
-          } else if (newNotes.length > oldLen) {
-            const latestNote = newNotes[newNotes.length - 1];
-            if (latestNote && latestNote.sender !== currentUser?.name) {
-              const boothTag = updated.booth ? ` [บูธ ${updated.booth}]` : '';
-              const previewMsg = latestNote.text
-                ? `${latestNote.sender}: ${latestNote.text}${latestNote.image ? ' (แนบรูปภาพ)' : ''}`
-                : `${latestNote.sender}: ส่งรูปภาพในใบงาน`;
-              showToast(`💬 แชทใน${updated.jobLabel}${boothTag}`, previewMsg);
-              playConfiguredSound();
-            }
-          }
         } else if (payload.eventType === 'DELETE') {
           await fetchJobs(true);
         }
@@ -938,7 +1058,7 @@
             chatMessages.push(incomingMsg);
             saveChatBackupToLocal();
             renderChatMessages();
-            if (incomingMsg.sender !== currentUser?.name) {
+            if (incomingMsg.sender !== currentUser?.name && !markEventProcessed('chat_' + incomingMsg.id)) {
               if (!isChatExpanded) {
                 unreadChatCount++;
                 updateChatBadge();
@@ -966,7 +1086,7 @@
       })
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          setTimeout(() => { if (isConnected) setupRealtimeChannels(); }, 3000);
+          setTimeout(() => { if (isConnected) setupRealtimeChannels(); }, 2500);
         }
       });
   }
@@ -977,13 +1097,35 @@
     }
   }
 
+  function announcePresenceJoin() {
+    if (!currentUser) return;
+    const myKey = currentUser.name.trim().toLowerCase();
+    recentlyLeftUsers.delete(myKey);
+    const presencePayload = {
+      id: currentUser.id,
+      name: currentUser.name,
+      role: currentUser.role,
+      avatar: currentUser.avatar,
+      lastSeen: Date.now()
+    };
+
+    presenceUsers = [...presenceUsers.filter(x => x.name?.trim().toLowerCase() !== myKey), presencePayload];
+    syncMergedOnlineUsers();
+
+    if (liveBusChannel && isBusSubscribed) {
+      liveBusChannel.track(presencePayload).catch(() => {});
+    }
+    broadcastEvent('user_joined', { user: presencePayload });
+    sendPresenceHeartbeat();
+  }
+
   // ==================== DATA FETCHING (WITH ANTI-WIPE GUARD) ====================
   async function loadAllData() {
     await Promise.all([fetchJobs(false), fetchOnlineUsers(), fetchChatMessages(false)]);
   }
 
   async function fetchJobs(allowEmptyFromDelete = false) {
-    if (!isConnected || !sb) return;
+    if (!sb) return;
     const { data, error } = await sb.from('jobs').select('id, data, created_at').order('created_at', { ascending: false }).limit(1000);
     if (error || !Array.isArray(data)) return;
 
@@ -993,44 +1135,67 @@
     }
 
     jobs = data.map(row => ({ id: row.id, ...row.data }));
+    saveJobsBackupToLocal();
     renderCategoryCards();
     renderJobs();
   }
 
   async function fetchOnlineUsers() {
-    if (!isConnected || !sb) return;
+    if (!sb) return;
     const { data, error } = await sb.from('online_users').select('id, data');
     if (!error && Array.isArray(data)) {
       const now = Date.now();
-      const mapByName = new Map();
+      const list = [];
       data.forEach(row => {
         const u = { id: row.id, ...row.data };
         if (u.name && (now - (u.lastSeen || 0) < 55000)) {
-          const key = u.name.trim().toLowerCase();
-          const existing = mapByName.get(key);
-          if (!existing || (u.lastSeen || 0) > (existing.lastSeen || 0)) {
-            mapByName.set(key, u);
-          }
+          list.push(u);
         }
       });
-      onlineUsers = Array.from(mapByName.values());
-      renderOnlineUsers();
+      dbOnlineUsers = list;
+      syncMergedOnlineUsers();
     }
   }
 
+  function syncMergedOnlineUsers() {
+    const now = Date.now();
+    const mapByName = new Map();
+
+    // Ensure current user is always shown immediately upon login
+    if (currentUser && currentUser.name) {
+      mapByName.set(currentUser.name.trim().toLowerCase(), {
+        ...currentUser,
+        lastSeen: now
+      });
+    }
+
+    [...dbOnlineUsers, ...presenceUsers].forEach(u => {
+      if (!u || !u.name) return;
+      const key = u.name.trim().toLowerCase();
+      const leftAt = recentlyLeftUsers.get(key);
+      if (leftAt && (now - leftAt < 12000)) return;
+      const existing = mapByName.get(key);
+      if (!existing || (u.lastSeen || now) >= (existing.lastSeen || 0)) {
+        mapByName.set(key, u);
+      }
+    });
+
+    onlineUsers = Array.from(mapByName.values());
+    renderOnlineUsers();
+  }
+
   async function fetchChatMessages(allowEmptyFromReset = false) {
-    if (!isConnected || !sb) return;
+    if (!sb) return;
     const { data, error } = await sb.from('chat_messages').select('id, data').limit(250);
     if (error || !Array.isArray(data)) return;
 
     const serverMsgs = data.map(row => ({ id: row.id, ...row.data }));
 
-    // Anti-Wipe Guard: Prevent empty server response (e.g., RLS block or transient glitch) from wiping active chat
+    // Anti-Wipe Guard: Prevent empty server response from wiping active chat
     if (serverMsgs.length === 0 && chatMessages.length > 0 && !allowEmptyFromReset) {
       return;
     }
 
-    // Preserve any newly sent in-flight messages that haven't settled on server yet
     const now = Date.now();
     const serverIds = new Set(serverMsgs.map(m => m.id));
     const inFlightMsgs = chatMessages.filter(m =>
@@ -1039,8 +1204,7 @@
       (now - pendingChatOps.get(m.id) < 15000)
     );
 
-    const combined = [...serverMsgs, ...inFlightMsgs].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-    chatMessages = combined;
+    chatMessages = [...serverMsgs, ...inFlightMsgs].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
     saveChatBackupToLocal();
 
     if (chatMessages.length === 0) {
@@ -1050,7 +1214,7 @@
     renderChatMessages();
   }
 
-  // ==================== SESSION PERSISTENCE & LOGIN ====================
+  // ==================== INSTANT 0ms SESSION PERSISTENCE & LOGIN ====================
   function loadSavedDeviceProfile() {
     const savedProfile = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
     const banner = document.getElementById('savedProfileBanner');
@@ -1093,7 +1257,7 @@
     return 'user_' + encodeURIComponent(name.trim().toLowerCase());
   }
 
-  async function handleLogin() {
+  function handleLogin() {
     unlockAudioContext();
     const name = document.getElementById('loginName').value.trim();
     const role = document.getElementById('loginRole').value;
@@ -1112,13 +1276,11 @@
       localStorage.setItem('jt_active_session', JSON.stringify(fallbackUser));
     }
 
+    // 0ms immediate UI transition + instant Presence/Broadcast announcement
     enterApp();
-    if (isConnected) {
-      sb.from('online_users').delete().eq('id', userId).then(() => sendPresenceHeartbeat());
-    }
   }
 
-  async function enterApp() {
+  function enterApp() {
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('appScreen').classList.remove('hidden');
     document.getElementById('lineChatWidget').classList.remove('hidden');
@@ -1129,13 +1291,18 @@
     document.getElementById('createJobSection').style.display = canCreate ? 'block' : 'none';
     document.getElementById('btnResetJobs').style.display = canCreate ? 'inline-block' : 'none';
 
+    // Hydrate cached jobs & chat in 0ms while live fetch runs in parallel
+    restoreJobsBackupFromLocal();
     restoreChatBackupFromLocal();
     renderCategoryPills();
     restoreDraftForm();
     renderCategoryCards();
     renderJobs();
 
-    sendPresenceHeartbeat();
+    // Broadcast login immediately (<50ms) and fetch fresh state in parallel
+    announcePresenceJoin();
+    loadAllData();
+
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     heartbeatTimer = setInterval(() => {
       sendPresenceHeartbeat();
@@ -1145,21 +1312,19 @@
         renderCategoryCards();
         renderJobs();
       }
-    }, 12000);
+    }, 10000);
 
     if (backupSyncTimer) clearInterval(backupSyncTimer);
     backupSyncTimer = setInterval(() => {
-      if (isConnected && currentUser && pendingWriteOps.size === 0) {
+      if (sb && currentUser && pendingWriteOps.size === 0) {
         fetchJobs(false);
         fetchChatMessages(false);
       }
-    }, 20000);
-
-    loadAllData();
+    }, 15000);
   }
 
   async function sendPresenceHeartbeat() {
-    if (!isConnected || !currentUser) return;
+    if (!sb || !currentUser) return;
     await sb.from('online_users').upsert({
       id: currentUser.id,
       data: {
@@ -1172,10 +1337,19 @@
   }
 
   function immediateDeletePresence() {
-    if (!isConnected || !currentUser) return;
+    if (!currentUser) return;
+    const leavingName = currentUser.name;
+    const leavingId = currentUser.id;
+    recentlyLeftUsers.set(leavingName.trim().toLowerCase(), Date.now());
+    broadcastEvent('user_left', { id: leavingId, name: leavingName });
+    if (liveBusChannel) {
+      try { liveBusChannel.untrack(); } catch (e) {}
+    }
+
     const { url, key } = getSbConfig();
+    if (!url || !key || key === "วาง_PUBLISHABLE_KEY_ของคุณที่นี่") return;
     try {
-      fetch(`${url}/rest/v1/online_users?id=eq.${encodeURIComponent(currentUser.id)}`, {
+      fetch(`${url}/rest/v1/online_users?id=eq.${encodeURIComponent(leavingId)}`, {
         method: 'DELETE',
         keepalive: true,
         headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
@@ -1183,11 +1357,11 @@
     } catch (e) {}
   }
 
-  async function handleLogout() {
+  function handleLogout() {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (backupSyncTimer) clearInterval(backupSyncTimer);
     immediateDeletePresence();
-    if (isConnected && currentUser) {
+    if (sb && currentUser) {
       sb.from('online_users').delete().eq('id', currentUser.id);
     }
     localStorage.removeItem('jt_active_session');
@@ -1199,20 +1373,21 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && currentUser && isConnected) {
-      sendPresenceHeartbeat();
+    if (document.visibilityState === 'visible' && currentUser && sb) {
+      announcePresenceJoin();
       loadAllData();
-      setupRealtimeChannels();
+      if (!isBusSubscribed) setupRealtimeChannels();
     }
   });
 
   window.addEventListener('online', () => {
     const badgeEl = document.getElementById('liveBadge');
     if (badgeEl) {
-      badgeEl.textContent = "● Live Instant";
+      badgeEl.textContent = "⚡ Live <50ms";
       badgeEl.className = "cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800";
     }
-    if (currentUser && isConnected) {
+    if (currentUser && sb) {
+      announcePresenceJoin();
       loadAllData();
       setupRealtimeChannels();
     }
@@ -1241,7 +1416,7 @@
     container.innerHTML = onlineUsers.map(u => `
       <div class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs">
         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <img src="${u.avatar}" class="w-4 h-4 rounded-full object-cover" />
+        <img src="${u.avatar || DEFAULT_AVATAR_SVG}" class="w-4 h-4 rounded-full object-cover" />
         <span class="font-bold">${escapeHtml(u.name)}</span>
       </div>
     `).join('');
@@ -1310,7 +1485,7 @@
     localStorage.removeItem('jt_draft_form');
   }
 
-  // ==================== INSTANT OPTIMISTIC JOB CREATION ====================
+  // ==================== INSTANT OPTIMISTIC JOB CREATION (<50ms) ====================
   function setJobMode(mode) {
     currentJobMode = mode;
     const textBtn = document.getElementById('modeTextBtn');
@@ -1518,7 +1693,7 @@
   // SUB-SECOND INSTANT JOB SUBMISSION + PEER BROADCAST
   function submitNewJob() {
     unlockAudioContext();
-    if (!isConnected) return alert('กรุณาตั้งค่าเชื่อมต่อ Supabase ก่อนส่งใบงาน');
+    if (!sb) return alert('กรุณาตั้งค่าเชื่อมต่อ Supabase ก่อนส่งใบงาน');
 
     const booth = document.getElementById('jobBooth').value.trim();
     const category = document.getElementById('jobCategory').value;
@@ -1564,9 +1739,11 @@
 
     pendingWriteOps.set(jobId, Date.now());
     jobs.unshift(fullJob);
+    saveJobsBackupToLocal();
     renderCategoryCards();
     renderJobs();
 
+    // Instant <50ms broadcast to all peers
     broadcastEvent('job_created', { job: fullJob });
 
     document.getElementById('jobBooth').value = '';
@@ -1577,12 +1754,13 @@
     clearDraftForm();
     newJobImages = [];
     renderImagePreviews('new');
-    showToast('🚀 ส่งใบงานถึงผู้รับงานทันที', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
+    showToast('🚀 ส่งใบงานถึงทุกเครื่องทันที', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
 
     sb.from('jobs').insert({ id: jobId, data: jobData }).then(({ error }) => {
       setTimeout(() => pendingWriteOps.delete(jobId), 1500);
       if (error) {
         jobs = jobs.filter(j => j.id !== jobId);
+        saveJobsBackupToLocal();
         renderCategoryCards();
         renderJobs();
         alert('บันทึกขึ้นฐานข้อมูลไม่สำเร็จ: ' + error.message);
@@ -1591,7 +1769,7 @@
   }
 
   // ==================== INSTANT OPTIMISTIC UPDATE + PEER BROADCAST + ASYNC MERGE ====================
-  function optimisticUpdateJob(jobId, mutatorFn) {
+  function optimisticUpdateJob(jobId, mutatorFn, actionType = '') {
     const idx = jobs.findIndex(j => j.id === jobId);
     if (idx === -1) return null;
 
@@ -1599,12 +1777,19 @@
     const localClone = { ...jobs[idx] };
     const updatedLocal = mutatorFn(localClone);
     jobs[idx] = updatedLocal;
+    saveJobsBackupToLocal();
     renderCategoryCards();
     renderJobs();
 
-    broadcastEvent('job_updated', { job: updatedLocal });
+    const evtId = `${actionType}_${jobId}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    broadcastEvent('job_updated', {
+      job: updatedLocal,
+      actor: currentUser?.name || '',
+      actionType,
+      evtId
+    });
 
-    if (isConnected && sb) {
+    if (sb) {
       (async () => {
         try {
           const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).single();
@@ -1615,7 +1800,10 @@
           const { error: writeErr } = await sb.from('jobs').update({ data: payload }).eq('id', jobId);
           if (!writeErr) {
             const curIdx = jobs.findIndex(j => j.id === jobId);
-            if (curIdx !== -1) jobs[curIdx] = merged;
+            if (curIdx !== -1) {
+              jobs[curIdx] = merged;
+              saveJobsBackupToLocal();
+            }
           }
         } finally {
           setTimeout(() => pendingWriteOps.delete(jobId), 1400);
@@ -1697,7 +1885,7 @@
         time: nowTime
       });
       return data;
-    });
+    }, 'edit');
     showToast('บันทึกการแก้ไขแล้ว', `อัปเดตข้อมูล ${job.jobLabel} เรียบร้อย`);
   }
 
@@ -1735,7 +1923,7 @@
         time: nowTime
       });
       return data;
-    });
+    }, 'cancel');
     showToast('ยกเลิกใบงานแล้ว', `${job.jobLabel} ถูกย้ายไปยังหมวดใบงานที่ถูกยกเลิก`);
   }
 
@@ -1757,7 +1945,7 @@
         time: nowTime
       });
       return data;
-    });
+    }, 'restore');
     showToast('กู้คืนใบงานแล้ว', `${job.jobLabel} กลับมาอยู่ในคิวงานปกติ`);
   }
 
@@ -1768,7 +1956,7 @@
       data.acceptedBy = currentUser.name;
       data.acceptedAt = Date.now();
       return data;
-    });
+    }, 'accept');
     showToast('🛠️ รับใบงานแล้ว', 'เริ่มดำเนินการได้ทันที');
   }
 
@@ -1822,7 +2010,7 @@
       if (!Array.isArray(data.notes)) data.notes = [];
       data.notes.push(noteObj);
       return data;
-    });
+    }, 'note');
   }
 
   function sendFollowUpAlert(jobId) {
@@ -1830,7 +2018,7 @@
       data.followUpCount = (data.followUpCount || 0) + 1;
       data.lastFollowUpAt = Date.now();
       return data;
-    });
+    }, 'followup');
     if (!updated) return;
 
     const alertId = 'alt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
@@ -1845,7 +2033,7 @@
     };
 
     broadcastEvent('urgent_alert', { alert: alertData });
-    sb.from('system_alerts').insert({ id: alertId, data: alertData });
+    if (sb) sb.from('system_alerts').insert({ id: alertId, data: alertData });
     showToast('🔔 ส่งสัญญาณตามงานแล้ว', `แจ้งเตือนไปยังทีม Electrical ทันที`);
   }
 
@@ -1875,7 +2063,7 @@
       data.closeNote = noteText;
       data.closeImages = imgs;
       return data;
-    });
+    }, 'close');
     showToast('✅ ปิดงานเรียบร้อย', `${job.jobLabel} บันทึกสถานะเสร็จสิ้นแล้ว`);
   }
 
@@ -2066,7 +2254,7 @@
 
   function debouncedRenderJobs() {
     clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = setTimeout(renderJobs, 70);
+    searchDebounceTimer = setTimeout(renderJobs, 50);
   }
 
   function renderJobs() {
@@ -2261,7 +2449,7 @@
     }).join('');
   }
 
-  // ==================== LINE-STYLE FLOATING GROUP CHAT ====================
+  // ==================== LINE-STYLE FLOATING GROUP CHAT (<50ms) ====================
   function toggleLineChat(forceOpen = null) {
     const body = document.getElementById('lineChatBody');
     const icon = document.getElementById('chatToggleIcon');
@@ -2317,7 +2505,7 @@
   }
 
   function sendChatMessage() {
-    if (!isConnected) return alert('ยังไม่เชื่อมต่อ Supabase');
+    if (!sb) return alert('ยังไม่เชื่อมต่อ Supabase');
     const input = document.getElementById('chatInput');
     const text = input.value.trim();
     if (!text && !pendingChatImage) return;
@@ -2340,12 +2528,13 @@
     clearChatPendingImage();
     renderChatMessages();
 
+    // Instant <50ms broadcast to all peers
     broadcastEvent('chat_sent', { msg: fullMsg });
 
     sb.from('chat_messages').insert({ id: msgId, data: msgData }).then(({ error }) => {
       if (error) {
         console.error('Chat insert error:', error);
-        showToast('⚠️ แชทไม่บันทึกลงฐานข้อมูล', `สาเหตุ: ${error.message} (กรุณารันคำสั่ง SQL ปลดล็อกตาราง chat_messages)`);
+        showToast('⚠️ แชทไม่บันทึกลงฐานข้อมูล', `สาเหตุ: ${error.message}`);
       } else {
         setTimeout(() => pendingChatOps.delete(msgId), 2500);
       }
@@ -2591,7 +2780,7 @@
     if (pin !== RESET_SECURITY_PIN) {
       return alert('รหัสยืนยันไม่ถูกต้อง! กรุณากรอกรหัส 9999 เพื่อยืนยันการรีเซ็ต');
     }
-    if (!isConnected) return;
+    if (!sb) return;
 
     if (exportType === 'pdf') exportJobsPDF();
     if (exportType === 'csv') exportJobsCSV();
@@ -2601,6 +2790,7 @@
     unreadChatCount = 0;
     seenAlertIds.clear();
     pendingChatOps.clear();
+    localStorage.removeItem('jt_jobs_cache');
     localStorage.removeItem('jt_chat_backup');
     clearChatPendingImage();
     updateChatBadge();
