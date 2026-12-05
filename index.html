@@ -638,16 +638,16 @@
   </div>
 </div>
 
-<!-- PROTECTED RESET MODAL (PIN REQUIRED) -->
+<!-- PROTECTED RESET MODAL (PIN REQUIRED - RESETS BOTH JOBS & CHAT) -->
 <div id="resetModal" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
   <div class="theme-card rounded-3xl border max-w-sm w-full p-5 shadow-2xl">
-    <h3 class="font-bold text-lg text-rose-600 mb-1">🔒 รีเซ็ตใบงานทั้งหมด (เริ่มนับ 1 ใหม่)</h3>
-    <p class="text-xs theme-muted mb-3">กรอกรหัสยืนยัน <b>9999</b> เพื่อป้องกันการกดรีเซ็ตโดยไม่ตั้งใจ</p>
+    <h3 class="font-bold text-lg text-rose-600 mb-1">🔒 รีเซ็ตระบบทั้งหมด (ใบงาน + แชท)</h3>
+    <p class="text-xs theme-muted mb-3">กรอกรหัสยืนยัน <b>9999</b> เพื่อล้างใบงานและแชททีมทั้งหมด เริ่มนับ 1 ใหม่</p>
     <input id="resetPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="กรอกรหัส 9999" class="w-full p-3 rounded-xl border text-center text-base font-bold tracking-widest text-slate-900 mb-3" />
     <div class="space-y-2">
       <button onclick="executeResetJobs('pdf')" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs">พิมพ์ / บันทึก PDF แล้วรีเซ็ต</button>
       <button onclick="executeResetJobs('csv')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">ส่งออกไฟล์ Excel (CSV) แล้วรีเซ็ต</button>
-      <button onclick="executeResetJobs('none')" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs">รีเซ็ตทันที (ไม่บันทึกไฟล์)</button>
+      <button onclick="executeResetJobs('none')" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs">รีเซ็ตทันที (ล้างใบงาน + แชททั้งหมด)</button>
       <button onclick="closeModal('resetModal')" class="w-full py-2.5 rounded-xl border text-xs">ยกเลิก</button>
     </div>
   </div>
@@ -816,11 +816,17 @@
       })
       .on('broadcast', { event: 'jobs_reset' }, () => {
         jobs = [];
+        chatMessages = [];
+        unreadChatCount = 0;
+        seenAlertIds.clear();
+        clearChatPendingImage();
+        updateChatBadge();
+        renderChatMessages();
         selectedFilter = 'งานทั้งหมด';
         document.getElementById('listTitle').textContent = 'รายการใบงาน: งานทั้งหมด';
         renderCategoryCards();
         renderJobs();
-        showToast('รีเซ็ตใบงานแล้ว', 'ล้างใบงานทั้งหมด เริ่มนับ 1 ใหม่');
+        showToast('รีเซ็ตระบบแล้ว', 'ล้างใบงานและแชททั้งหมด เริ่มนับ 1 ใหม่');
       })
       .on('broadcast', { event: 'chat_sent' }, ({ payload }) => {
         if (!payload?.msg) return;
@@ -905,8 +911,8 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'online_users' }, () => {
         fetchOnlineUsers();
       })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (payload) => {
-        if (payload.new?.data) {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, (payload) => {
+        if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incomingMsg = { id: payload.new.id, ...payload.new.data };
           if (!chatMessages.some(m => m.id === incomingMsg.id)) {
             chatMessages.push(incomingMsg);
@@ -920,6 +926,8 @@
               playConfiguredSound();
             }
           }
+        } else if (payload.eventType === 'DELETE') {
+          fetchChatMessages();
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'system_alerts' }, (payload) => {
@@ -990,6 +998,10 @@
     const { data, error } = await sb.from('chat_messages').select('id, data, created_at').order('created_at', { ascending: true }).limit(200);
     if (!error && Array.isArray(data)) {
       chatMessages = data.map(row => ({ id: row.id, ...row.data }));
+      if (chatMessages.length === 0) {
+        unreadChatCount = 0;
+        updateChatBadge();
+      }
       renderChatMessages();
     }
   }
@@ -1084,7 +1096,6 @@
       sendPresenceHeartbeat();
       fetchOnlineUsers();
       checkOverdueAndScheduledJobs();
-      // Refresh card styles cleanly only when user isn't actively typing in a note input
       if (!document.activeElement || !document.activeElement.id?.startsWith('noteInput_')) {
         renderCategoryCards();
         renderJobs();
@@ -1543,7 +1554,6 @@
     const idx = jobs.findIndex(j => j.id === jobId);
     if (idx === -1) return null;
 
-    // 1. Instant local update (< 16ms)
     pendingWriteOps.set(jobId, Date.now());
     const localClone = { ...jobs[idx] };
     const updatedLocal = mutatorFn(localClone);
@@ -1551,10 +1561,8 @@
     renderCategoryCards();
     renderJobs();
 
-    // 2. Instant WebSocket Broadcast to all connected clients
     broadcastEvent('job_updated', { job: updatedLocal });
 
-    // 3. Background conflict-safe read-merge-write to Supabase
     if (isConnected && sb) {
       (async () => {
         try {
@@ -1929,7 +1937,7 @@
         return { hex: '#0891b2', tint: 'rgba(8, 145, 178, 0.10)', badgeBg: 'bg-cyan-600 text-white', rgb: '6, 182, 212' };
       case 'งานแก้ไข':
         return { hex: '#2563eb', tint: 'rgba(37, 99, 235, 0.10)', badgeBg: 'bg-blue-600 text-white', rgb: '59, 130, 246' };
-      default: // งานทั่วไป (สีส้ม)
+      default:
         return { hex: '#ea580c', tint: 'rgba(234, 88, 12, 0.10)', badgeBg: 'bg-orange-600 text-white', rgb: '249, 115, 22' };
     }
   }
@@ -1937,7 +1945,6 @@
   function getCategoryColorStyle(job) {
     const base = getBaseCategoryPalette(job.category);
 
-    // Cancelled: Category badge keeps its own color, outer frame shows rose-slate
     if (job.status === 'ยกเลิกใบงาน') {
       return {
         badgeBg: base.badgeBg,
@@ -1948,7 +1955,6 @@
       };
     }
 
-    // Done: Category badge keeps its own color, outer frame shows emerald green
     if (job.status === 'งานเสร็จแล้ว') {
       return {
         badgeBg: base.badgeBg,
@@ -1959,9 +1965,6 @@
       };
     }
 
-    // Active + Overdue (>30 mins):
-    // 1. Category badge ALWAYS retains its own category color (base.badgeBg)
-    // 2. Card border, left bar, subtle tint, and neon glow split 50/50 between Category Color & Purple (#9333ea)
     if (isJobOverdue(job)) {
       const purpleHex = '#9333ea';
       const purpleTint = 'rgba(147, 51, 234, 0.12)';
@@ -1975,7 +1978,6 @@
       };
     }
 
-    // Normal Active Job: 100% pure category color
     return {
       badgeBg: base.badgeBg,
       leftBarBg: base.hex,
@@ -2142,7 +2144,6 @@
       return `
         <div class="job-card-base relative overflow-hidden pl-5 pr-4 py-4 shadow-sm ${blinkClass} ${isCancelled ? 'opacity-85' : ''}"
              style="--neon-rgb: ${catStyle.neonRgb1}; --neon-rgb-2: ${catStyle.neonRgb2}; background-image: ${catStyle.cardBgCss};">
-          <!-- Left 50/50 Dual-Color or Solid Accent Strip -->
           <div class="absolute left-0 top-0 bottom-0 w-2" style="background: ${catStyle.leftBarBg};"></div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -2544,19 +2545,37 @@
     if (exportType === 'pdf') exportJobsPDF();
     if (exportType === 'csv') exportJobsCSV();
 
+    // 1. Optimistic clear of Jobs, Team Chat, and Alerts immediately
     jobs = [];
+    chatMessages = [];
+    unreadChatCount = 0;
+    seenAlertIds.clear();
+    clearChatPendingImage();
+    updateChatBadge();
+    renderChatMessages();
+
     selectedFilter = 'งานทั้งหมด';
     document.getElementById('listTitle').textContent = 'รายการใบงาน: งานทั้งหมด';
     renderCategoryCards();
     renderJobs();
     closeModal('resetModal');
-    broadcastEvent('jobs_reset', {});
-    showToast('รีเซ็ตเรียบร้อย', 'ล้างใบงานทั้งหมดแล้ว ใบงานถัดไปเริ่มนับ 1 ใหม่ทันที');
 
-    const { error } = await sb.from('jobs').delete().neq('id', '0');
-    if (error) {
-      alert('เกิดข้อผิดพลาดในการล้างข้อมูลบนเซิร์ฟเวอร์: ' + error.message);
+    // 2. Broadcast reset to all connected devices immediately
+    broadcastEvent('jobs_reset', {});
+    showToast('รีเซ็ตระบบเรียบร้อย', 'ล้างใบงานและแชททีมทั้งหมดแล้ว เริ่มนับ 1 ใหม่ทันที');
+
+    // 3. Delete all Jobs, Chat Messages, and System Alerts in Supabase
+    const [jobsRes, chatRes] = await Promise.all([
+      sb.from('jobs').delete().neq('id', '0'),
+      sb.from('chat_messages').delete().neq('id', '0'),
+      sb.from('system_alerts').delete().neq('id', '0')
+    ]);
+
+    if (jobsRes.error || chatRes.error) {
+      const errMsg = [jobsRes.error?.message, chatRes.error?.message].filter(Boolean).join(' | ');
+      alert('เกิดข้อผิดพลาดในการล้างข้อมูลบนเซิร์ฟเวอร์: ' + errMsg);
       fetchJobs(false);
+      fetchChatMessages();
     }
   }
 
