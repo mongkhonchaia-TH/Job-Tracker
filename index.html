@@ -4645,13 +4645,11 @@
 
     isResettingInProgress = true;
     const resetEpoch = Date.now();
-    setLastResetEpoch(resetEpoch);
     resetLockUntil = resetEpoch + 8000;
 
     try {
-      await clearLocalWorkspaceState();
-
-      broadcastEvent('jobs_reset', { resetAt: resetEpoch });
+      // ลบบน Supabase ให้สำเร็จก่อน แล้วค่อยล้างหน้าจอทุกเครื่อง
+      // (ถ้าลบไม่สำเร็จ ข้อมูลยังอยู่ครบและยังแสดงตามปกติ ไม่ถูกซ่อนไปเฉยๆ)
       showToast('กำลังล้างข้อมูลบน Supabase...', 'ลบใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Disk');
 
       const rpcRes = await sb.rpc('reset_all_workspace_data');
@@ -4665,7 +4663,7 @@
 
         if (jobsRes.error || chatRes.error || alertsRes.error) {
           const errMsg = [jobsRes.error?.message, chatRes.error?.message, alertsRes.error?.message].filter(Boolean).join(' | ');
-          alert('เกิดข้อผิดพลาดในการล้างข้อมูลบน Supabase: ' + errMsg);
+          alert('เกิดข้อผิดพลาดในการล้างข้อมูลบน Supabase: ' + errMsg + '\nข้อมูลยังอยู่ครบ ยังไม่ถูกลบ\nแนะนำ: รันไฟล์ supabase-setup.sql ใน Supabase SQL Editor แล้วกดรีเซ็ตอีกครั้ง');
           return;
         }
       }
@@ -4675,9 +4673,13 @@
         sb.from('chat_messages').select('id').limit(1)
       ]);
       if ((verifyJobs.data && verifyJobs.data.length > 0) || (verifyChat.data && verifyChat.data.length > 0)) {
-        alert('Supabase บล็อกการลบข้อมูล (ติดสิทธิ์ RLS Policy)\nกรุณารันคำสั่ง SQL สร้างฟังก์ชัน reset_all_workspace_data() ใน Supabase SQL Editor');
+        alert('Supabase บล็อกการลบข้อมูล (ติดสิทธิ์ RLS Policy)\nข้อมูลยังอยู่ครบ ยังไม่ถูกลบ\nกรุณารันไฟล์ supabase-setup.sql ใน Supabase SQL Editor แล้วกดรีเซ็ตอีกครั้ง');
         return;
       }
+
+      setLastResetEpoch(resetEpoch);
+      await clearLocalWorkspaceState();
+      broadcastEvent('jobs_reset', { resetAt: resetEpoch });
 
       const staleThreshold = Date.now() - 75000;
       const { data: allOnline } = await sb.from('online_users').select('id, data');
