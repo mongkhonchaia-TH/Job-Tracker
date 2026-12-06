@@ -11,145 +11,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      /* Default: Dark Glassy Dashboard (Matches Reference Image) */
-      --bg-grad: radial-gradient(circle at 72% 28%, rgba(225, 29, 72, 0.22), transparent 44%),
-                 radial-gradient(circle at 22% 14%, rgba(56, 189, 248, 0.14), transparent 45%),
-                 radial-gradient(circle at 86% 78%, rgba(168, 85, 247, 0.14), transparent 48%),
-                 linear-gradient(165deg, #080b12 0%, #101522 52%, #171421 100%);
-      --card: rgba(24, 28, 40, 0.66);
-      --card-solid: #181c28;
+      --bg-grad: radial-gradient(circle at 72% 24%, rgba(225, 29, 72, 0.24), transparent 44%),
+                 radial-gradient(circle at 20% 14%, rgba(56, 189, 248, 0.14), transparent 45%),
+                 radial-gradient(circle at 86% 80%, rgba(168, 85, 247, 0.16), transparent 48%),
+                 linear-gradient(165deg, #070a11 0%, #0f1421 52%, #171322 100%);
+      --card: rgba(21, 26, 39, 0.68);
       --sub: rgba(255, 255, 255, 0.055);
-      --header: rgba(11, 15, 24, 0.76);
+      --header: rgba(9, 13, 22, 0.78);
       --border: rgba(255, 255, 255, 0.11);
-      --glass-highlight: rgba(255, 255, 255, 0.10);
-      --shadow-glass: 0 18px 42px -16px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.10);
+      --glass-highlight: rgba(255, 255, 255, 0.11);
+      --shadow-glass: 0 20px 44px -16px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(255, 255, 255, 0.10);
       --text: #f8fafc;
       --muted: #94a3b8;
-      --input-bg: rgba(12, 16, 26, 0.78);
+      --input-bg: rgba(10, 14, 24, 0.80);
       --input-border: rgba(255, 255, 255, 0.15);
       --input-text: #f8fafc;
-    }
-
-    body[data-theme="dark"] {
-      --bg-grad: radial-gradient(circle at 72% 28%, rgba(225, 29, 72, 0.22), transparent 44%),
-                 radial-gradient(circle at 22% 14%, rgba(56, 189, 248, 0.14), transparent 45%),
-                 radial-gradient(circle at 86% 78%, rgba(168, 85, 247, 0.14), transparent 48%),
-                 linear-gradient(165deg, #080b12 0%, #101522 52%, #171421 100%);
-      --card: rgba(24, 28, 40, 0.66);
-      --card-solid: #181c28;
-      --sub: rgba(255, 255, 255, 0.055);
-      --header: rgba(11, 15, 24, 0.76);
-      --border: rgba(255, 255, 255, 0.11);
-      --glass-highlight: rgba(255, 255, 255, 0.10);
-      --shadow-glass: 0 18px 42px -16px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.10);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --input-bg: rgba(12, 16, 26, 0.78);
-      --input-border: rgba(255, 255, 255, 0.15);
-      --input-text: #f8fafc;
-    }
-
-    body[data-theme="light"] {
-      --bg-grad: radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.14), transparent 42%),
-                 radial-gradient(circle at 88% 15%, rgba(168, 85, 247, 0.11), transparent 45%),
-                 linear-gradient(160deg, #eef2f7 0%, #e6ecf5 55%, #dde5f0 100%);
-      --card: rgba(255, 255, 255, 0.74);
-      --card-solid: #ffffff;
-      --sub: rgba(255, 255, 255, 0.56);
-      --header: rgba(255, 255, 255, 0.72);
-      --border: rgba(15, 23, 42, 0.09);
-      --glass-highlight: rgba(255, 255, 255, 0.85);
-      --shadow-glass: 0 10px 30px -12px rgba(15, 23, 42, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.75);
-      --text: #0f172a;
-      --muted: #475569;
-      --input-bg: rgba(255, 255, 255, 0.9);
-      --input-border: rgba(148, 163, 184, 0.6);
-      --input-text: #0f172a;
-    }
-
-    body[data-theme="green"] {
-      --bg-grad: radial-gradient(circle at 14% 10%, rgba(16, 185, 129, 0.18), transparent 44%),
-                 linear-gradient(160deg, #071712 0%, #0c221b 100%);
-      --card: rgba(14, 34, 27, 0.68);
-      --card-solid: #0e221b;
-      --sub: rgba(255, 255, 255, 0.06);
-      --header: rgba(7, 23, 18, 0.78);
-      --border: rgba(52, 211, 153, 0.16);
-      --glass-highlight: rgba(255, 255, 255, 0.09);
-      --shadow-glass: 0 16px 38px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
-      --text: #ecfdf5;
-      --muted: #6ee7b7;
-      --input-bg: rgba(9, 24, 19, 0.82);
-      --input-border: rgba(52, 211, 153, 0.25);
-      --input-text: #ecfdf5;
-    }
-
-    body[data-theme="blue"] {
-      --bg-grad: radial-gradient(circle at 15% 10%, rgba(37, 99, 235, 0.22), transparent 44%),
-                 linear-gradient(160deg, #071124 0%, #0c1b36 100%);
-      --card: rgba(15, 29, 56, 0.68);
-      --card-solid: #0f1d38;
-      --sub: rgba(255, 255, 255, 0.06);
-      --header: rgba(7, 17, 36, 0.78);
-      --border: rgba(96, 165, 250, 0.16);
-      --glass-highlight: rgba(255, 255, 255, 0.09);
-      --shadow-glass: 0 16px 38px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
-      --text: #eff6ff;
-      --muted: #93c5fd;
-      --input-bg: rgba(10, 20, 40, 0.82);
-      --input-border: rgba(96, 165, 250, 0.25);
-      --input-text: #eff6ff;
-    }
-
-    body[data-theme="orange"] {
-      --bg-grad: radial-gradient(circle at 20% 15%, rgba(249, 115, 22, 0.22), transparent 44%),
-                 linear-gradient(160deg, #1a0d07 0%, #29140b 100%);
-      --card: rgba(38, 19, 11, 0.68);
-      --card-solid: #26130b;
-      --sub: rgba(255, 255, 255, 0.06);
-      --header: rgba(26, 13, 7, 0.78);
-      --border: rgba(251, 146, 60, 0.16);
-      --glass-highlight: rgba(255, 255, 255, 0.09);
-      --shadow-glass: 0 16px 38px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
-      --text: #fff7ed;
-      --muted: #fdba74;
-      --input-bg: rgba(24, 12, 7, 0.82);
-      --input-border: rgba(251, 146, 60, 0.25);
-      --input-text: #fff7ed;
-    }
-
-    body[data-theme="purple"] {
-      --bg-grad: radial-gradient(circle at 20% 15%, rgba(147, 51, 234, 0.22), transparent 44%),
-                 linear-gradient(160deg, #130921 0%, #1e0f33 100%);
-      --card: rgba(31, 16, 54, 0.68);
-      --card-solid: #1f1036;
-      --sub: rgba(255, 255, 255, 0.06);
-      --header: rgba(19, 9, 33, 0.78);
-      --border: rgba(192, 132, 252, 0.16);
-      --glass-highlight: rgba(255, 255, 255, 0.09);
-      --shadow-glass: 0 16px 38px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
-      --text: #faf5ff;
-      --muted: #d8b4fe;
-      --input-bg: rgba(20, 10, 36, 0.82);
-      --input-border: rgba(192, 132, 252, 0.25);
-      --input-text: #faf5ff;
-    }
-
-    body[data-theme="pink"] {
-      --bg-grad: radial-gradient(circle at 20% 15%, rgba(236, 72, 153, 0.22), transparent 44%),
-                 linear-gradient(160deg, #1d0914 0%, #2d0e1f 100%);
-      --card: rgba(43, 14, 30, 0.68);
-      --card-solid: #2b0e1e;
-      --sub: rgba(255, 255, 255, 0.06);
-      --header: rgba(29, 9, 20, 0.78);
-      --border: rgba(244, 114, 182, 0.16);
-      --glass-highlight: rgba(255, 255, 255, 0.09);
-      --shadow-glass: 0 16px 38px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
-      --text: #fdf2f8;
-      --muted: #f9a8d4;
-      --input-bg: rgba(26, 8, 18, 0.82);
-      --input-border: rgba(244, 114, 182, 0.25);
-      --input-text: #fdf2f8;
     }
 
     * {
@@ -161,32 +37,31 @@
       background: var(--bg-grad);
       background-attachment: fixed;
       color: var(--text);
-      transition: background 0.25s ease, color 0.2s ease;
     }
 
     .glass-panel {
       background: var(--card);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-glass);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      backdrop-filter: blur(22px) saturate(155%);
+      -webkit-backdrop-filter: blur(22px) saturate(155%);
       color: var(--text);
     }
 
     .glass-sub {
       background: var(--sub);
       border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       color: var(--text);
     }
 
     .glass-header {
       background: var(--header);
       border-bottom: 1px solid var(--border);
-      box-shadow: 0 6px 28px -10px rgba(0, 0, 0, 0.45), inset 0 -1px 0 0 var(--glass-highlight);
-      backdrop-filter: blur(24px) saturate(155%);
-      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.55), inset 0 -1px 0 0 var(--glass-highlight);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
       color: var(--text);
     }
 
@@ -198,7 +73,7 @@
 
     .glass-input::placeholder {
       color: var(--muted);
-      opacity: 0.75;
+      opacity: 0.72;
     }
 
     .theme-muted {
@@ -213,8 +88,23 @@
       scrollbar-width: none;
     }
 
-    .line-chat-bg {
-      background: linear-gradient(155deg, #86a7d6 0%, #98b5de 100%);
+    .glass-chat-surface {
+      background: radial-gradient(circle at 80% 15%, rgba(56, 189, 248, 0.11), transparent 48%),
+                  radial-gradient(circle at 18% 85%, rgba(168, 85, 247, 0.11), transparent 52%),
+                  rgba(10, 14, 24, 0.74);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .glass-category-tile {
+      position: relative;
+      border-radius: 20px;
+      background: rgba(24, 29, 44, 0.64);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 0 rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
     .glass-ticket-card {
@@ -222,8 +112,8 @@
       border-radius: 22px;
       border: 1px solid var(--border);
       box-shadow: var(--shadow-glass);
-      backdrop-filter: blur(20px) saturate(145%);
-      -webkit-backdrop-filter: blur(20px) saturate(145%);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
       transition: transform 0.16s ease, box-shadow 0.22s ease, border-color 0.2s ease;
     }
 
@@ -232,7 +122,7 @@
         border-color: rgba(var(--accent-rgb, 59, 130, 246), 0.36);
       }
       50% {
-        border-color: rgba(var(--accent-rgb-2, 59, 130, 246), 0.72);
+        border-color: rgba(var(--accent-rgb-2, 59, 130, 246), 0.76);
       }
     }
 
@@ -247,10 +137,10 @@
 
     @keyframes urgentGlassEdge {
       0%, 100% {
-        border-color: rgba(var(--accent-rgb, 239, 68, 68), 0.38);
+        border-color: rgba(var(--accent-rgb, 239, 68, 68), 0.40);
       }
       50% {
-        border-color: rgba(var(--accent-rgb-2, 168, 85, 247), 0.88);
+        border-color: rgba(var(--accent-rgb-2, 168, 85, 247), 0.90);
       }
     }
 
@@ -278,8 +168,8 @@
 <div id="toastContainer" class="fixed top-3 right-3 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
 <!-- PERSISTENT URGENT / OVERDUE / SCHEDULED ALERT MODAL -->
-<div id="persistentAlertModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
-  <div class="bg-slate-900/95 backdrop-blur-xl text-white rounded-3xl border border-rose-500/45 max-w-md w-full p-6 shadow-2xl">
+<div id="persistentAlertModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+  <div class="glass-panel rounded-3xl border border-rose-500/45 max-w-md w-full p-6 shadow-2xl">
     <div class="flex items-center justify-between gap-2 mb-2">
       <h3 id="alertModalTitle" class="font-extrabold text-lg text-rose-400"></h3>
       <span id="alertQueueBadge" class="hidden px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-bold"></span>
@@ -288,6 +178,34 @@
     <button onclick="acknowledgeAlert()" class="w-full min-h-[48px] py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-rose-600/25 transition">
       รับทราบและหยุดเสียงเตือน
     </button>
+  </div>
+</div>
+
+<!-- ONLINE USER QUICK ACTION MODAL -->
+<div id="onlineUserModal" onclick="if(event.target===this) closeModal('onlineUserModal')" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+  <div class="glass-panel rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+    <div class="flex items-center gap-3.5 mb-4">
+      <img id="onlineModalAvatar" src="" class="w-14 h-14 rounded-full object-cover border border-white/25" />
+      <div class="min-w-0">
+        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          กำลังออนไลน์อยู่ตอนนี้
+        </div>
+        <h3 id="onlineModalName" class="font-extrabold text-base truncate"></h3>
+        <p id="onlineModalRole" class="text-xs theme-muted truncate"></p>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 gap-2">
+      <button id="onlineModalFilterBtn" onclick="filterJobsByOnlineUser()" class="w-full py-2.5 px-4 rounded-2xl bg-white/12 hover:bg-white/20 border border-white/15 text-white text-xs font-bold transition">
+        กรองดูใบงานที่เกี่ยวข้องกับคนนี้
+      </button>
+      <button id="onlineModalChatBtn" onclick="mentionUserInTeamChat()" class="w-full py-2.5 px-4 rounded-2xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-bold transition">
+        เปิดแชททีมและแท็กชื่อทันที
+      </button>
+      <button onclick="closeModal('onlineUserModal')" class="w-full py-2 px-4 rounded-2xl glass-sub text-xs font-medium">
+        ปิดหน้าต่าง
+      </button>
+    </div>
   </div>
 </div>
 
@@ -304,7 +222,7 @@
 </div>
 
 <!-- LINE MULTI-PHOTO SHARE HELPER MODAL -->
-<div id="lineShareModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+<div id="lineShareModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between mb-2">
       <h3 class="font-bold text-lg text-[#06c755]">แชร์ใบงานพร้อมรูปภาพ (<span id="lineShareImgTotal">0</span> รูป)</h3>
@@ -326,7 +244,7 @@
 </div>
 
 <!-- SUPABASE API KEY SETUP MODAL -->
-<div id="keySetupModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+<div id="keySetupModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg mb-1">ตั้งค่าการเชื่อมต่อ Supabase</h3>
     <p class="text-xs theme-muted mb-3">วาง Project URL และ Publishable Key (anon public) จากหน้าตั้งค่า API ของ Supabase</p>
@@ -351,7 +269,7 @@
 <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
   <div class="w-full max-w-md glass-panel rounded-3xl p-6 sm:p-7">
     <div class="flex items-center gap-3.5 mb-5">
-      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500/30 to-purple-500/20 border border-white/15 text-white flex items-center justify-center font-extrabold text-lg tracking-tight">JT</div>
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500/35 to-purple-500/25 border border-white/15 text-white flex items-center justify-center font-extrabold text-lg tracking-tight">JT</div>
       <div>
         <h1 class="text-xl font-extrabold tracking-tight">Glassy Dashboard</h1>
         <p id="loginConnStatus" class="text-xs font-medium text-amber-300/90 mt-0.5">กำลังเชื่อมต่อระบบเรียลไทม์...</p>
@@ -451,12 +369,12 @@
           <span id="chatUnreadBadge" class="hidden -top-1 -right-1 absolute bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
         </button>
         <button onclick="openSettingsModal()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl glass-sub hover:opacity-85 text-xs font-medium transition">
-          ธีม / เสียง / กรอบ
+          เสียง / กรอบ
         </button>
         <button onclick="toggleFullscreen()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl glass-sub hover:opacity-85 text-xs font-medium transition">
           เต็มจอ
         </button>
-        <button id="btnResetJobs" onclick="openResetModal()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl glass-sub hover:border-rose-400/50 text-xs font-medium transition">
+        <button id="btnResetJobs" onclick="openResetModal()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
           รีเซ็ตนับ 1
         </button>
         <button onclick="handleLogout()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white text-xs font-semibold ml-auto transition">
@@ -467,7 +385,7 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-4">
-    <!-- GLASSY DASHBOARD OVERVIEW CARDS (MATCHING REFERENCE IMAGE) -->
+    <!-- GLASSY DASHBOARD OVERVIEW CARDS -->
     <section id="glassyStatsSection" class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
       <div id="glassyKpiGrid" class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
       <div id="glassyProgressCard" class="lg:col-span-4 glass-panel rounded-3xl p-4 flex flex-col justify-between"></div>
@@ -543,7 +461,7 @@
       </div>
     </section>
 
-    <!-- Glassy Category Filter Grid -->
+    <!-- Glassy Category Filter Grid (10 หมวดกล่อง) -->
     <section>
       <div id="categoryCards" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2"></div>
     </section>
@@ -566,7 +484,7 @@
 </div>
 
 <!-- EDIT JOB MODAL -->
-<div id="editJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+<div id="editJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between mb-3">
       <h3 class="font-bold text-lg">แก้ไขข้อมูลใบงาน</h3>
@@ -630,7 +548,7 @@
 </div>
 
 <!-- CANCEL JOB MODAL -->
-<div id="cancelJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+<div id="cancelJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg text-rose-400 mb-1">ยืนยันการยกเลิกใบงาน</h3>
     <p id="cancelJobLabel" class="text-xs theme-muted mb-3"></p>
@@ -648,44 +566,44 @@
   </div>
 </div>
 
-<!-- FLOATING LINE-STYLE GROUP CHAT WIDGET -->
-<div id="lineChatWidget" class="hidden fixed inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-4 sm:right-4 z-40 sm:w-[370px] shadow-2xl rounded-3xl overflow-hidden border border-white/15 flex flex-col">
-  <div onclick="toggleLineChat()" class="cursor-pointer bg-slate-950/95 backdrop-blur-md text-white px-4 py-3 flex items-center justify-between select-none">
+<!-- FLOATING GLASSY GROUP CHAT WIDGET -->
+<div id="lineChatWidget" class="hidden fixed inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-4 sm:right-4 z-40 sm:w-[370px] shadow-2xl rounded-3xl overflow-hidden border border-white/15 flex flex-col glass-panel">
+  <div onclick="toggleLineChat()" class="cursor-pointer bg-slate-950/90 backdrop-blur-md text-white px-4 py-3 flex items-center justify-between select-none border-b border-white/10">
     <div class="flex items-center gap-2">
       <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
       <div>
         <div class="font-bold text-xs sm:text-sm leading-tight">แชททีมแบบเสี้ยววินาที</div>
-        <div class="text-[10px] text-slate-400">Counter & Electrical</div>
+        <div class="text-[10px] text-slate-400">Counter & Electrical • Glassy Chat</div>
       </div>
     </div>
     <div class="flex items-center gap-2">
       <span id="widgetUnreadBadge" class="hidden bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
-      <span id="chatToggleIcon" class="text-xs bg-white/15 px-2.5 py-1 rounded-lg">▼ ย่อ</span>
+      <span id="chatToggleIcon" class="text-xs bg-white/12 hover:bg-white/20 px-2.5 py-1 rounded-lg border border-white/10">▼ ย่อ</span>
     </div>
   </div>
 
-  <div id="lineChatBody" class="flex flex-col h-[340px] sm:h-[380px] bg-white">
-    <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-3 space-y-3 line-chat-bg"></div>
+  <div id="lineChatBody" class="flex flex-col h-[340px] sm:h-[380px] glass-chat-surface">
+    <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
 
-    <div id="chatImgPreviewBar" class="hidden px-3 py-1.5 bg-slate-100 border-t flex items-center justify-between">
+    <div id="chatImgPreviewBar" class="hidden px-3 py-1.5 bg-slate-900/90 border-t border-white/10 flex items-center justify-between">
       <div class="flex items-center gap-2">
-        <img id="chatPendingImg" src="" class="w-10 h-10 object-cover rounded-lg border" />
-        <span class="text-xs text-slate-700">พร้อมส่งรูปภาพ</span>
+        <img id="chatPendingImg" src="" class="w-10 h-10 object-cover rounded-lg border border-white/20" />
+        <span class="text-xs text-slate-200">พร้อมส่งรูปภาพ</span>
       </div>
-      <button onclick="clearChatPendingImage()" class="text-xs text-rose-600 font-bold">✕ ยกเลิก</button>
+      <button onclick="clearChatPendingImage()" class="text-xs text-rose-400 font-bold">✕ ยกเลิก</button>
     </div>
 
-    <div class="p-2 bg-white border-t flex items-center gap-1.5">
-      <label class="cursor-pointer p-2 rounded-xl hover:bg-slate-100 text-slate-600 text-base" title="ถ่ายรูปส่งแชท">
+    <div class="p-2 bg-slate-950/85 backdrop-blur-md border-t border-white/10 flex items-center gap-1.5">
+      <label class="cursor-pointer p-2 rounded-xl hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งแชท">
         📸
         <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleChatImage(event)" />
       </label>
-      <label class="cursor-pointer p-2 rounded-xl hover:bg-slate-100 text-slate-600 text-base" title="เลือกรูปส่งแชท">
+      <label class="cursor-pointer p-2 rounded-xl hover:bg-white/10 text-slate-200 text-base" title="เลือกรูปส่งแชท">
         🖼️
         <input type="file" accept="image/*" class="hidden" onchange="handleChatImage(event)" />
       </label>
-      <input id="chatInput" type="text" onpaste="handleChatPaste(event)" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 px-3.5 py-2 rounded-full bg-slate-100 text-base sm:text-sm text-slate-900 outline-none focus:ring-2 focus:ring-[#06c755]" />
-      <button onclick="sendChatMessage()" class="px-4 py-2 bg-[#06c755] hover:bg-[#05b34c] active:scale-95 text-white font-bold rounded-full text-xs shadow-sm transition">
+      <input id="chatInput" type="text" onpaste="handleChatPaste(event)" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 px-3.5 py-2 rounded-full glass-input text-base sm:text-sm outline-none focus:ring-2 focus:ring-rose-500/40" />
+      <button onclick="sendChatMessage()" class="px-4 py-2 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 active:scale-95 text-white font-bold rounded-full text-xs shadow-sm transition">
         ส่ง
       </button>
     </div>
@@ -693,7 +611,7 @@
 </div>
 
 <!-- CLOSE JOB MODAL -->
-<div id="closeJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+<div id="closeJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg mb-1">ปิดใบงาน</h3>
     <p id="closeJobLabel" class="text-xs theme-muted mb-3"></p>
@@ -724,7 +642,7 @@
 </div>
 
 <!-- DETAILED SUMMARY MODAL -->
-<div id="summaryModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+<div id="summaryModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
   <div class="glass-panel rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col p-4 sm:p-6 shadow-2xl">
     <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
       <div>
@@ -750,53 +668,40 @@
   </div>
 </div>
 
-<!-- SETTINGS MODAL -->
-<div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+<!-- SETTINGS MODAL (THEME SELECTOR REMOVED; IOS SOUNDS ADDED) -->
+<div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-    <h3 class="font-bold text-lg mb-3">ตั้งค่าธีม เสียง และขอบใบงาน</h3>
+    <h3 class="font-bold text-lg mb-3">ตั้งค่าเสียง iOS และขอบใบงาน</h3>
     <div class="space-y-4 text-sm">
-      <div>
-        <label class="block font-semibold mb-1.5">1. เลือกธีมสีกระจก (Glassy Theme)</label>
-        <div class="grid grid-cols-4 gap-1.5">
-          <button onclick="setTheme('dark')" class="p-2.5 rounded-xl border border-rose-400/40 bg-slate-900 text-white text-xs font-bold">Glassy มืด</button>
-          <button onclick="setTheme('light')" class="p-2.5 rounded-xl border bg-white text-slate-900 text-xs font-bold">สว่าง</button>
-          <button onclick="setTheme('green')" class="p-2.5 rounded-xl border border-emerald-400/30 bg-emerald-950 text-emerald-200 text-xs font-bold">เขียว</button>
-          <button onclick="setTheme('blue')" class="p-2.5 rounded-xl border border-sky-400/30 bg-sky-950 text-sky-200 text-xs font-bold">ฟ้า</button>
-          <button onclick="setTheme('orange')" class="p-2.5 rounded-xl border border-orange-400/30 bg-orange-950 text-orange-200 text-xs font-bold">ส้ม</button>
-          <button onclick="setTheme('purple')" class="p-2.5 rounded-xl border border-purple-400/30 bg-purple-950 text-purple-200 text-xs font-bold">ม่วง</button>
-          <button onclick="setTheme('pink')" class="p-2.5 rounded-xl border border-pink-400/30 bg-pink-950 text-pink-200 text-xs font-bold">ชมพู</button>
-        </div>
-      </div>
-
       <div class="p-3.5 rounded-2xl glass-sub space-y-2">
         <label class="flex items-center justify-between font-semibold">
-          <span>2. เสียงแจ้งเตือนใบงาน / แชท</span>
+          <span>1. เสียงแจ้งเตือนใบงาน / แชท (สไตล์ iOS)</span>
           <input id="optSound" type="checkbox" checked onchange="savePreferences()" class="w-5 h-5 accent-rose-600" />
         </label>
         <div class="flex gap-2 items-center">
           <select id="optSoundType" onchange="savePreferences()" class="flex-1 p-2.5 rounded-xl glass-input text-xs">
-            <option value="chime">เสียงติ๊งหน่อง (Chime นุ่มนวล)</option>
-            <option value="siren">เสียงไซเรนเตือนด่วน (Siren)</option>
-            <option value="beep">เสียงบี๊บมาตรฐาน (Beep)</option>
+            <option value="tritone">iOS Tri-tone (3 โน้ตใสสไตล์ iPhone)</option>
+            <option value="note">iOS Note (2 โน้ตนุ่มนวลสไตล์ iOS)</option>
+            <option value="reflection">iOS Reflection (3 โน้ตละมุนสไตล์ iOS)</option>
           </select>
-          <button onclick="testSelectedSound()" class="px-3.5 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold">ทดสอบ</button>
+          <button onclick="testSelectedSound()" class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">ทดสอบ</button>
         </div>
       </div>
 
       <div class="p-3.5 rounded-2xl glass-sub space-y-2">
         <label class="flex items-center justify-between font-semibold">
-          <span>3. เสียงแจ้งเตือนคนเข้า-ออกระบบ</span>
+          <span>2. เสียงแจ้งเตือนคนเข้า-ออกระบบ (โทน iOS)</span>
           <input id="optPresenceSound" type="checkbox" checked onchange="savePreferences()" class="w-5 h-5 accent-rose-600" />
         </label>
         <div class="grid grid-cols-2 gap-2">
-          <button onclick="playPresenceSound('join', true)" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">เสียงเข้าสู่ระบบ</button>
-          <button onclick="playPresenceSound('leave', true)" class="py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">เสียงออกจากระบบ</button>
+          <button onclick="playPresenceSound('join', true)" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">ทดสอบเข้าสู่ระบบ</button>
+          <button onclick="playPresenceSound('leave', true)" class="py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">ทดสอบออกจากระบบ</button>
         </div>
       </div>
 
       <div class="p-3.5 rounded-2xl glass-sub space-y-2">
         <label class="flex items-center justify-between font-semibold">
-          <span>4. อ่านออกเสียงแจ้งเตือนภาษาไทย</span>
+          <span>3. อ่านออกเสียงแจ้งเตือนภาษาไทย</span>
           <input id="optVoice" type="checkbox" onchange="savePreferences()" class="w-5 h-5 accent-rose-600" />
         </label>
         <button onclick="testVoiceAlert()" class="w-full py-2 rounded-xl bg-white/12 hover:bg-white/20 text-white text-xs font-semibold">
@@ -806,7 +711,7 @@
 
       <div class="p-3.5 rounded-2xl glass-sub space-y-2">
         <label class="flex items-center justify-between font-semibold">
-          <span>5. จังหวะขอบใบงานตามสีหมวด</span>
+          <span>4. จังหวะขอบใบงานตามสีหมวด</span>
           <input id="optBlink" type="checkbox" checked onchange="savePreferences(); renderJobs();" class="w-5 h-5 accent-rose-600" />
         </label>
         <select id="optBlinkStyle" onchange="savePreferences(); renderJobs();" class="w-full p-2.5 rounded-xl glass-input text-xs">
@@ -822,7 +727,7 @@
 </div>
 
 <!-- PROTECTED RESET MODAL -->
-<div id="resetModal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+<div id="resetModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-sm w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg text-rose-400 mb-1">รีเซ็ตระบบทั้งหมด</h3>
     <p class="text-xs theme-muted mb-3">กรอกรหัสยืนยัน <b>9999</b> เพื่อล้างใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Supabase และคืนพื้นที่ Disk ทันที</p>
@@ -848,6 +753,7 @@
   let reconnectBackoffMs = 1200;
   let isConnected = false;
   let currentUser = null;
+  let selectedOnlineUser = null;
   let jobs = [];
   let presenceUsers = [];
   let dbOnlineUsers = [];
@@ -876,9 +782,11 @@
   let resetLockUntil = 0;
   let lastResetEpoch = Number(localStorage.getItem('jt_reset_epoch') || 0);
   let activeCompressions = 0;
+  let compressionQueue = Promise.resolve();
   let lastChatSentAt = 0;
   let lastJobsFingerprint = '';
   let lastChatFingerprint = '';
+  let lastOnlineFingerprint = '';
   let lastOverdueSignature = '';
   let seenAlertIds = new Set();
   let alertQueue = [];
@@ -918,7 +826,7 @@
     return DEFAULT_AVATAR_SVG;
   }
 
-  function acquireActionLock(ms = 450) {
+  function acquireActionLock(ms = 400) {
     if (isActionLocked) return false;
     isActionLocked = true;
     setTimeout(() => { isActionLocked = false; }, ms);
@@ -950,6 +858,11 @@
   function computeChatFingerprint(list) {
     if (!Array.isArray(list)) return 'empty';
     return list.map(m => `${m.id}|${m.timestamp}|${m.image ? 1 : 0}`).join(';;');
+  }
+
+  function computeOnlineFingerprint(list) {
+    if (!Array.isArray(list)) return 'empty';
+    return list.map(u => `${(u.name || '').trim().toLowerCase()}|${u.role || ''}|${u.avatar === DEFAULT_AVATAR_SVG ? 'def' : 'img'}`).join(';;');
   }
 
   function makeLightweightJobForBroadcast(job) {
@@ -1133,7 +1046,7 @@
     } catch (e) {}
   }
 
-  // ==================== PRE-WARMED AUDIO CONTEXT & SLEEP RECOVERY ====================
+  // ==================== PRE-WARMED AUDIO CONTEXT & IOS CHIMES ====================
   let sharedAudioCtx = null;
   function getFreshAudioContext() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -1179,30 +1092,67 @@
     } catch (e) {}
   }
 
+  function scheduleIosTone(ctx, freq, startTime, duration, peakGain = 0.16, wave = 'sine') {
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const overGain = ctx.createGain();
+
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 2, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    overGain.gain.setValueAtTime(0.0001, startTime);
+    overGain.gain.linearRampToValueAtTime(peakGain * 0.22, startTime + 0.01);
+    overGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.65);
+
+    osc.connect(gain);
+    overtone.connect(overGain);
+    gain.connect(ctx.destination);
+    overGain.connect(ctx.destination);
+
+    osc.start(startTime);
+    overtone.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+    overtone.stop(startTime + duration + 0.03);
+  }
+
+  function playConfiguredSound(forcePlay = false) {
+    if (!forcePlay && !(document.getElementById('optSound')?.checked ?? true)) return;
+    const type = document.getElementById('optSoundType')?.value || 'tritone';
+    runWithActiveAudio((ctx) => {
+      const t0 = ctx.currentTime + 0.01;
+      if (type === 'note') {
+        scheduleIosTone(ctx, 783.99, t0, 0.22, 0.16);
+        scheduleIosTone(ctx, 1046.50, t0 + 0.14, 0.42, 0.18);
+      } else if (type === 'reflection') {
+        scheduleIosTone(ctx, 587.33, t0, 0.24, 0.14);
+        scheduleIosTone(ctx, 880.00, t0 + 0.15, 0.26, 0.15);
+        scheduleIosTone(ctx, 1479.98, t0 + 0.30, 0.52, 0.17);
+      } else {
+        scheduleIosTone(ctx, 1046.50, t0, 0.17, 0.16);
+        scheduleIosTone(ctx, 1318.51, t0 + 0.12, 0.17, 0.16);
+        scheduleIosTone(ctx, 1760.00, t0 + 0.24, 0.44, 0.18);
+      }
+    });
+  }
+
   function playPresenceSound(type = 'join', forcePlay = false) {
     if (!forcePlay && !(document.getElementById('optPresenceSound')?.checked ?? true)) return;
     runWithActiveAudio((ctx) => {
-      const now = ctx.currentTime;
-      const playTone = (freq, startOffset, duration, peakGain = 0.14) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + startOffset);
-        gain.gain.setValueAtTime(0.001, now + startOffset);
-        gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + startOffset);
-        osc.stop(now + startOffset + duration + 0.02);
-      };
-
+      const t0 = ctx.currentTime + 0.01;
       if (type === 'join') {
-        playTone(523.25, 0, 0.16, 0.15);
-        playTone(783.99, 0.11, 0.24, 0.16);
+        scheduleIosTone(ctx, 987.77, t0, 0.16, 0.14);
+        scheduleIosTone(ctx, 1479.98, t0 + 0.11, 0.32, 0.15);
       } else {
-        playTone(783.99, 0, 0.16, 0.14);
-        playTone(523.25, 0.11, 0.24, 0.14);
+        scheduleIosTone(ctx, 1479.98, t0, 0.16, 0.13);
+        scheduleIosTone(ctx, 987.77, t0 + 0.11, 0.32, 0.13);
       }
     });
   }
@@ -1858,7 +1808,7 @@
       const list = [];
       data.forEach(row => {
         const u = { id: row.id, ...row.data };
-        if (u.name && (now - (u.lastSeen || 0) < 55000)) {
+        if (u.name && (now - (u.lastSeen || 0) < 60000)) {
           list.push(u);
         }
       });
@@ -1932,7 +1882,7 @@
     renderChatMessages();
   }
 
-  // ==================== GLASSY OVERVIEW CARDS (REFERENCE STYLE) ====================
+  // ==================== GLASSY OVERVIEW CARDS ====================
   function renderGlassyStats() {
     const kpiGrid = document.getElementById('glassyKpiGrid');
     const progCard = document.getElementById('glassyProgressCard');
@@ -2054,6 +2004,12 @@
       if (saved) {
         saved.avatar = base64;
         try { localStorage.setItem('jt_saved_profile', JSON.stringify(saved)); } catch (err) {}
+      }
+      if (currentUser) {
+        currentUser.avatar = base64;
+        document.getElementById('headerUserAvatar').src = base64;
+        try { localStorage.setItem('jt_active_session', JSON.stringify(currentUser)); } catch (err) {}
+        announcePresenceJoin(false);
       }
       showToast('อัปเดตรูปโปรไฟล์แล้ว', 'รูปถูกย่อขนาดและบันทึกในเครื่องอัตโนมัติ');
     });
@@ -2205,6 +2161,8 @@
     jobWriteQueues.clear();
     followUpCooldowns.clear();
     lastOverdueSignature = '';
+    lastOnlineFingerprint = '';
+    selectedOnlineUser = null;
     document.getElementById('persistentAlertModal').classList.add('hidden');
     playPresenceSound('leave');
     immediateDeletePresence(true);
@@ -2246,7 +2204,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      ['lightboxModal', 'lineShareModal', 'keySetupModal', 'editJobModal', 'cancelJobModal', 'closeJobModal', 'summaryModal', 'settingsModal', 'resetModal'].forEach(id => {
+      ['onlineUserModal', 'lightboxModal', 'lineShareModal', 'keySetupModal', 'editJobModal', 'cancelJobModal', 'closeJobModal', 'summaryModal', 'settingsModal', 'resetModal'].forEach(id => {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) closeModal(id);
       });
@@ -2264,14 +2222,56 @@
 
   function renderOnlineUsers() {
     document.getElementById('onlineCount').textContent = onlineUsers.length;
+    const nextFp = computeOnlineFingerprint(onlineUsers);
+    if (nextFp === lastOnlineFingerprint) return;
+    lastOnlineFingerprint = nextFp;
+
     const container = document.getElementById('onlineUsersList');
-    container.innerHTML = onlineUsers.map(u => `
-      <div class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-sub text-xs">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-        <img src="${safeImgSrc(u.avatar)}" class="w-4 h-4 rounded-full object-cover" />
-        <span class="font-semibold">${escapeHtml(u.name)}</span>
-      </div>
-    `).join('');
+    container.innerHTML = onlineUsers.map((u, idx) => {
+      const isSelf = currentUser && u.name?.trim().toLowerCase() === currentUser.name?.trim().toLowerCase();
+      return `
+        <button type="button" onclick="openOnlineUserModal(${idx})"
+                class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-sub hover:bg-white/15 active:scale-95 text-xs transition ${isSelf ? 'ring-1 ring-emerald-400/50' : ''}"
+                title="${escapeHtml(u.name)} (${escapeHtml(u.role || '')})">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <img src="${safeImgSrc(u.avatar)}" class="w-4 h-4 rounded-full object-cover shrink-0" />
+          <span class="font-semibold max-w-[90px] truncate">${escapeHtml(u.name)}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function openOnlineUserModal(idx) {
+    const u = onlineUsers[idx];
+    if (!u) return;
+    selectedOnlineUser = u;
+    document.getElementById('onlineModalAvatar').src = safeImgSrc(u.avatar);
+    document.getElementById('onlineModalName').textContent = u.name || '-';
+    document.getElementById('onlineModalRole').textContent = u.role || 'ผู้ใช้งาน';
+    document.getElementById('onlineUserModal').classList.remove('hidden');
+  }
+
+  function filterJobsByOnlineUser() {
+    if (!selectedOnlineUser?.name) return;
+    const searchEl = document.getElementById('searchInput');
+    searchEl.value = selectedOnlineUser.name;
+    closeModal('onlineUserModal');
+    renderJobs();
+    searchEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast(`กรองใบงานของ ${selectedOnlineUser.name}`, 'แสดงเฉพาะรายการที่เกี่ยวข้องในช่องค้นหาแล้ว');
+  }
+
+  function mentionUserInTeamChat() {
+    if (!selectedOnlineUser?.name) return;
+    const name = selectedOnlineUser.name;
+    closeModal('onlineUserModal');
+    toggleLineChat(true);
+    const chatInput = document.getElementById('chatInput');
+    if (chatInput) {
+      const cur = chatInput.value.trim();
+      chatInput.value = cur ? `${cur} @${name} ` : `@${name} `;
+      chatInput.focus();
+    }
   }
 
   // ==================== CATEGORY PILLS & DRAFT FORM ====================
@@ -2581,7 +2581,7 @@
     }
 
     isSubmittingJob = true;
-    setTimeout(() => { isSubmittingJob = false; }, 400);
+    setTimeout(() => { isSubmittingJob = false; }, 350);
 
     const mode = currentJobMode;
     const seqNumber = getNextJobNumber(mode);
@@ -2851,7 +2851,7 @@
     showToast('กู้คืนใบงานแล้ว', `${job.jobLabel} กลับมาอยู่ในคิวงานปกติ`);
   }
 
-  // ==================== JOB ACTIONS & PER-TICKET CHAT ====================
+  // ==================== JOB ACTIONS & PER-TICKET GLASSY CHAT ====================
   function acceptJob(jobId) {
     if (!acquireActionLock()) return;
     optimisticUpdateJob(jobId, (data) => {
@@ -3207,7 +3207,7 @@
       return {
         badgeBg: base.badgeBg,
         leftBarBg: '#e11d48',
-        surfaceBg: 'linear-gradient(135deg, rgba(225, 29, 72, 0.14), var(--card) 62%)',
+        surfaceBg: 'linear-gradient(135deg, rgba(225, 29, 72, 0.15), var(--card) 62%)',
         accentRgb1: '225, 29, 72',
         accentRgb2: '148, 163, 184'
       };
@@ -3217,7 +3217,7 @@
       return {
         badgeBg: base.badgeBg,
         leftBarBg: '#10b981',
-        surfaceBg: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14), var(--card) 62%)',
+        surfaceBg: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), var(--card) 62%)',
         accentRgb1: '16, 185, 129',
         accentRgb2: '16, 185, 129'
       };
@@ -3225,7 +3225,7 @@
 
     if (isJobOverdue(job)) {
       const purpleHex = '#9333ea';
-      const purpleTint = 'rgba(147, 51, 234, 0.16)';
+      const purpleTint = 'rgba(147, 51, 234, 0.17)';
       const purpleRgb = '168, 85, 247';
       return {
         badgeBg: base.badgeBg,
@@ -3248,24 +3248,26 @@
   function renderCategoryCards() {
     const isActive = (j) => j.status !== 'งานเสร็จแล้ว' && j.status !== 'ยกเลิกใบงาน';
     const categories = [
-      { name: 'งานทั้งหมด', count: jobs.length, bg: 'bg-slate-800/90 text-white border border-white/15' },
-      { name: 'รอรับใบงาน', count: jobs.filter(j => j.status === 'รอรับใบงาน').length, bg: 'bg-orange-600/90 text-white' },
-      { name: 'กำลังทำ', count: jobs.filter(j => j.status === 'กำลังทำ').length, bg: 'bg-amber-600/90 text-white' },
-      { name: 'งานเร่งด่วน', count: jobs.filter(j => j.category === 'งานเร่งด่วน' && isActive(j)).length, bg: 'bg-red-600/90 text-white' },
-      { name: 'งานเพิ่มเติม', count: jobs.filter(j => j.category === 'งานเพิ่มเติม' && isActive(j)).length, bg: 'bg-cyan-600/90 text-white' },
-      { name: 'งานแก้ไข', count: jobs.filter(j => j.category === 'งานแก้ไข' && isActive(j)).length, bg: 'bg-blue-600/90 text-white' },
-      { name: 'งานนัดหมาย', count: jobs.filter(j => j.category === 'งานนัดหมาย' && isActive(j)).length, bg: 'bg-yellow-400 text-slate-950' },
-      { name: 'ล่าช้าเกิน 30 นาที', count: jobs.filter(j => isJobOverdue(j)).length, bg: 'bg-purple-600/90 text-white' },
-      { name: 'งานเสร็จแล้ว', count: jobs.filter(j => j.status === 'งานเสร็จแล้ว').length, bg: 'bg-emerald-600/90 text-white' },
-      { name: 'ใบงานที่ถูกยกเลิก', count: jobs.filter(j => j.status === 'ยกเลิกใบงาน').length, bg: 'bg-rose-700/90 text-white' }
+      { name: 'งานทั้งหมด', count: jobs.length, glow: 'rgba(148, 163, 184, 0.22)', numColor: 'text-white' },
+      { name: 'รอรับใบงาน', count: jobs.filter(j => j.status === 'รอรับใบงาน').length, glow: 'rgba(249, 115, 22, 0.24)', numColor: 'text-orange-300' },
+      { name: 'กำลังทำ', count: jobs.filter(j => j.status === 'กำลังทำ').length, glow: 'rgba(245, 158, 11, 0.24)', numColor: 'text-amber-300' },
+      { name: 'งานเร่งด่วน', count: jobs.filter(j => j.category === 'งานเร่งด่วน' && isActive(j)).length, glow: 'rgba(239, 68, 68, 0.26)', numColor: 'text-rose-300' },
+      { name: 'งานเพิ่มเติม', count: jobs.filter(j => j.category === 'งานเพิ่มเติม' && isActive(j)).length, glow: 'rgba(6, 182, 212, 0.24)', numColor: 'text-cyan-300' },
+      { name: 'งานแก้ไข', count: jobs.filter(j => j.category === 'งานแก้ไข' && isActive(j)).length, glow: 'rgba(59, 130, 246, 0.24)', numColor: 'text-sky-300' },
+      { name: 'งานนัดหมาย', count: jobs.filter(j => j.category === 'งานนัดหมาย' && isActive(j)).length, glow: 'rgba(234, 179, 8, 0.24)', numColor: 'text-yellow-300' },
+      { name: 'ล่าช้าเกิน 30 นาที', count: jobs.filter(j => isJobOverdue(j)).length, glow: 'rgba(168, 85, 247, 0.26)', numColor: 'text-purple-300' },
+      { name: 'งานเสร็จแล้ว', count: jobs.filter(j => j.status === 'งานเสร็จแล้ว').length, glow: 'rgba(16, 185, 129, 0.24)', numColor: 'text-emerald-300' },
+      { name: 'ใบงานที่ถูกยกเลิก', count: jobs.filter(j => j.status === 'ยกเลิกใบงาน').length, glow: 'rgba(225, 29, 72, 0.26)', numColor: 'text-rose-400' }
     ];
 
     document.getElementById('categoryCards').innerHTML = categories.map(c => {
       const isSelected = selectedFilter === c.name;
       return `
-        <button onclick="selectCategory('${c.name}')" class="${c.bg} p-2.5 rounded-2xl text-left transition active:scale-95 ${isSelected ? 'ring-2 ring-white shadow-lg' : 'opacity-90 hover:opacity-100 shadow-sm'}">
-          <div class="text-[11px] font-semibold truncate opacity-95">${c.name}</div>
-          <div class="text-xl font-extrabold tabular-nums mt-0.5">${c.count}</div>
+        <button onclick="selectCategory('${c.name}')"
+                class="glass-category-tile p-2.5 text-left active:scale-95 ${isSelected ? 'ring-2 ring-rose-400/80 border-white/25' : 'hover:border-white/20'}"
+                style="background-image: radial-gradient(circle at 88% 18%, ${c.glow}, transparent 68%);">
+          <div class="text-[11px] font-semibold truncate theme-muted">${c.name}</div>
+          <div class="text-xl font-extrabold tabular-nums mt-0.5 ${c.numColor}">${c.count}</div>
         </button>
       `;
     }).join('');
@@ -3280,7 +3282,7 @@
 
   function debouncedRenderJobs() {
     clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = setTimeout(renderJobs, 50);
+    searchDebounceTimer = setTimeout(renderJobs, 45);
   }
 
   function renderJobs() {
@@ -3320,7 +3322,8 @@
         (j.booth || '').toLowerCase().includes(q) ||
         (j.details || '').toLowerCase().includes(q) ||
         (j.createdBy || '').toLowerCase().includes(q) ||
-        (j.acceptedBy || '').toLowerCase().includes(q)
+        (j.acceptedBy || '').toLowerCase().includes(q) ||
+        (j.completedBy || '').toLowerCase().includes(q)
       );
     }
 
@@ -3353,33 +3356,33 @@
       const notesChatHtml = (j.notes || []).map(n => {
         const isMe = n.sender === currentUser?.name;
         const avatarSrc = safeImgSrc(n.avatar);
-        const noteImgHtml = n.image ? `<img src="${n.image}" data-caption="รูปในแชทใบงาน ${escapeHtml(j.jobLabel)} จาก ${escapeHtml(n.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[160px] rounded-xl mt-1 cursor-pointer border" />` : '';
+        const noteImgHtml = n.image ? `<img src="${n.image}" data-caption="รูปในแชทใบงาน ${escapeHtml(j.jobLabel)} จาก ${escapeHtml(n.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[160px] rounded-xl mt-1 cursor-pointer border border-white/20" />` : '';
 
         if (isMe) {
           return `
             <div class="flex flex-col items-end">
-              <span class="text-[10px] text-slate-900 font-semibold mb-0.5">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
+              <span class="text-[10px] text-slate-300 font-medium mb-0.5">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
               <div class="flex items-end gap-1.5 max-w-[88%]">
-                <span class="text-[10px] text-slate-900">${n.time}</span>
-                <div class="px-3 py-1.5 rounded-2xl rounded-tr-none text-xs shadow bg-[#8de055] text-slate-950">
+                <span class="text-[10px] text-slate-400">${n.time}</span>
+                <div class="px-3 py-1.5 rounded-2xl rounded-tr-none text-xs shadow bg-emerald-500/25 border border-emerald-400/35 backdrop-blur-md text-emerald-50">
                   ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
                   ${noteImgHtml}
                 </div>
-                <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white" />
+                <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white/25" />
               </div>
             </div>
           `;
         } else {
           return `
             <div class="flex flex-col items-start">
-              <span class="text-[10px] text-slate-900 font-semibold mb-0.5 ml-7">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
+              <span class="text-[10px] text-slate-300 font-medium mb-0.5 ml-7">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
               <div class="flex items-end gap-1.5 max-w-[88%]">
-                <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white" />
-                <div class="px-3 py-1.5 rounded-2xl rounded-tl-none text-xs shadow bg-white text-slate-900">
+                <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white/25" />
+                <div class="px-3 py-1.5 rounded-2xl rounded-tl-none text-xs shadow bg-white/12 border border-white/15 backdrop-blur-md text-slate-100">
                   ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
                   ${noteImgHtml}
                 </div>
-                <span class="text-[10px] text-slate-900">${n.time}</span>
+                <span class="text-[10px] text-slate-400">${n.time}</span>
               </div>
             </div>
           `;
@@ -3454,33 +3457,33 @@
             </div>
           ` : ''}
 
-          <!-- Per-Ticket LINE-Style Chat Box -->
-          <div class="mt-2 rounded-2xl overflow-hidden border border-white/15">
-            <div class="bg-slate-950/90 text-white px-3 py-1.5 text-[11px] font-medium flex justify-between">
+          <!-- Glassy Per-Ticket Chat Box -->
+          <div class="mt-2 rounded-2xl overflow-hidden border border-white/12 glass-chat-surface">
+            <div class="bg-white/[0.04] text-slate-200 px-3 py-1.5 text-[11px] font-medium flex justify-between border-b border-white/10">
               <span>แชทในใบงานนี้ (${(j.notes || []).length})</span>
             </div>
-            ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${j.id}" class="max-h-48 overflow-y-auto p-2.5 space-y-2 line-chat-bg">${notesChatHtml}</div>` : ''}
+            ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${j.id}" class="max-h-48 overflow-y-auto p-2.5 space-y-2">${notesChatHtml}</div>` : ''}
             ${pendingNoteImg ? `
-              <div class="px-2.5 py-1.5 bg-slate-100 border-t flex items-center justify-between">
+              <div class="px-2.5 py-1.5 bg-white/10 border-t border-white/10 flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                  <img src="${pendingNoteImg}" class="w-9 h-9 object-cover rounded-lg border" />
-                  <span class="text-[11px] text-slate-700 font-medium">แนบรูปในแชทใบงานนี้แล้ว</span>
+                  <img src="${pendingNoteImg}" class="w-9 h-9 object-cover rounded-lg border border-white/20" />
+                  <span class="text-[11px] text-slate-200 font-medium">แนบรูปในแชทใบงานนี้แล้ว</span>
                 </div>
-                <button onclick="clearNotePendingImage('${j.id}')" class="text-xs text-rose-600 font-bold">✕ ลบรูป</button>
+                <button onclick="clearNotePendingImage('${j.id}')" class="text-xs text-rose-400 font-bold">✕ ลบรูป</button>
               </div>
             ` : ''}
             ${currentUser.role !== 'ผู้เยี่ยมชม' ? `
-              <div class="p-1.5 bg-white flex items-center gap-1">
-                <label class="cursor-pointer p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 text-base" title="ถ่ายรูปส่งในใบงาน">
+              <div class="p-1.5 bg-white/[0.04] border-t border-white/10 flex items-center gap-1">
+                <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งในใบงาน">
                   📸
                   <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleNoteImageSelect(event, '${j.id}')" />
                 </label>
-                <label class="cursor-pointer p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 text-base" title="เลือกรูปส่งในใบงาน">
+                <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="เลือกรูปส่งในใบงาน">
                   🖼️
                   <input type="file" accept="image/*" class="hidden" onchange="handleNoteImageSelect(event, '${j.id}')" />
                 </label>
-                <input id="noteInput_${j.id}" type="text" onpaste="handleNotePaste(event, '${j.id}')" onkeydown="if(event.key==='Enter') addPostSubmitNote('${j.id}')" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 px-3 py-1.5 rounded-full bg-slate-100 text-base sm:text-xs text-slate-900 outline-none focus:ring-2 focus:ring-[#06c755]" />
-                <button onclick="addPostSubmitNote('${j.id}')" class="px-3.5 py-1.5 rounded-full bg-[#06c755] hover:bg-[#05b34c] active:scale-95 text-white text-xs font-bold transition">ส่ง</button>
+                <input id="noteInput_${j.id}" type="text" onpaste="handleNotePaste(event, '${j.id}')" onkeydown="if(event.key==='Enter') addPostSubmitNote('${j.id}')" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 px-3 py-1.5 rounded-full glass-input text-base sm:text-xs outline-none focus:ring-2 focus:ring-rose-500/40" />
+                <button onclick="addPostSubmitNote('${j.id}')" class="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 active:scale-95 text-white text-xs font-bold transition">ส่ง</button>
               </div>
             ` : ''}
           </div>
@@ -3512,7 +3515,7 @@
     }
   }
 
-  // ==================== LINE-STYLE FLOATING GROUP CHAT (<50ms) ====================
+  // ==================== GLASSY FLOATING GROUP CHAT (<50ms) ====================
   function toggleLineChat(forceOpen = null) {
     const body = document.getElementById('lineChatBody');
     const icon = document.getElementById('chatToggleIcon');
@@ -3571,7 +3574,7 @@
   function sendChatMessage() {
     if (!sb) return alert('ยังไม่เชื่อมต่อ Supabase');
     if (isResettingInProgress) return;
-    if (Date.now() - lastChatSentAt < 250) return;
+    if (Date.now() - lastChatSentAt < 200) return;
     const input = document.getElementById('chatInput');
     const text = input.value.trim();
     if (!text && !pendingChatImage) return;
@@ -3621,33 +3624,33 @@
     box.innerHTML = chatMessages.map(m => {
       const isMe = m.sender === currentUser?.name;
       const t = new Date(m.timestamp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-      const imgTag = m.image ? `<img src="${m.image}" data-caption="รูปภาพจาก ${escapeHtml(m.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[180px] rounded-xl mt-1 cursor-pointer border" />` : '';
+      const imgTag = m.image ? `<img src="${m.image}" data-caption="รูปภาพจาก ${escapeHtml(m.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[180px] rounded-xl mt-1 cursor-pointer border border-white/20" />` : '';
 
       if (isMe) {
         return `
           <div class="flex flex-col items-end">
-            <span class="text-[10px] text-slate-900 font-medium mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
+            <span class="text-[10px] text-slate-300 font-medium mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
-              <span class="text-[10px] text-slate-900">${t}</span>
-              <div class="px-3 py-2 rounded-2xl rounded-tr-none text-xs sm:text-sm shadow bg-[#8de055] text-slate-950">
+              <span class="text-[10px] text-slate-400">${t}</span>
+              <div class="px-3 py-2 rounded-2xl rounded-tr-none text-xs sm:text-sm shadow bg-emerald-500/25 border border-emerald-400/35 backdrop-blur-md text-emerald-50">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
               </div>
-              <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white shadow-sm" />
+              <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white/25 shadow-sm" />
             </div>
           </div>
         `;
       } else {
         return `
           <div class="flex flex-col items-start">
-            <span class="text-[10px] text-slate-900 font-medium mb-0.5 ml-9">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
+            <span class="text-[10px] text-slate-300 font-medium mb-0.5 ml-9">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
-              <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white shadow-sm" />
-              <div class="px-3 py-2 rounded-2xl rounded-tl-none text-xs sm:text-sm shadow bg-white text-slate-900">
+              <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white/25 shadow-sm" />
+              <div class="px-3 py-2 rounded-2xl rounded-tl-none text-xs sm:text-sm shadow bg-white/12 border border-white/15 backdrop-blur-md text-slate-100">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
               </div>
-              <span class="text-[10px] text-slate-900">${t}</span>
+              <span class="text-[10px] text-slate-400">${t}</span>
             </div>
           </div>
         `;
@@ -3977,7 +3980,7 @@
     }
   }
 
-  // ==================== ALERTS (WITH QUEUE), SOUND & IMAGE OPTIMIZATION ====================
+  // ==================== ALERTS (WITH QUEUE), IOS SOUND & SERIAL IMAGE OPTIMIZATION ====================
   function checkOverdueAndScheduledJobs() {
     if (!currentUser || currentUser.role !== 'Electrical' || isResettingInProgress) return;
     const now = Date.now();
@@ -4066,41 +4069,10 @@
   function showToast(title, msg) {
     const container = document.getElementById('toastContainer');
     const div = document.createElement('div');
-    div.className = "pointer-events-auto bg-slate-900/90 backdrop-blur-xl text-white p-3.5 rounded-2xl shadow-xl border border-white/15 transition-opacity duration-300";
+    div.className = "pointer-events-auto glass-panel text-white p-3.5 rounded-2xl shadow-xl border border-white/15 transition-opacity duration-300";
     div.innerHTML = `<div class="font-bold text-xs text-rose-300">${escapeHtml(title)}</div><div class="text-xs mt-0.5 text-slate-200">${escapeHtml(msg)}</div>`;
     container.appendChild(div);
     setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 350); }, 4200);
-  }
-
-  function playConfiguredSound(forcePlay = false) {
-    if (!forcePlay && !(document.getElementById('optSound')?.checked ?? true)) return;
-    const type = document.getElementById('optSoundType')?.value || 'chime';
-    runWithActiveAudio((ctx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      if (type === 'chime') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.14);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.34);
-      } else if (type === 'siren') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(650, ctx.currentTime);
-        osc.frequency.linearRampToValueAtTime(980, ctx.currentTime + 0.25);
-        osc.frequency.linearRampToValueAtTime(650, ctx.currentTime + 0.5);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.52);
-      } else {
-        osc.type = 'triangle';
-        osc.frequency.value = 780;
-        osc.start();
-        osc.stop(ctx.currentTime + 0.22);
-      }
-    });
   }
 
   function testSelectedSound() { playConfiguredSound(true); }
@@ -4126,58 +4098,65 @@
     }
   }
 
-  async function compressImage(file, maxWidth, quality, callback) {
+  function compressImage(file, maxWidth, quality, callback) {
     updateCompressionState(1);
-    let done = false;
-    const finish = (result) => {
-      if (done) return;
-      done = true;
-      updateCompressionState(-1);
-      if (result) callback(result);
-    };
-
-    try {
-      if (typeof createImageBitmap === 'function') {
-        const bitmap = await createImageBitmap(file);
-        const scale = Math.min(1, maxWidth / bitmap.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close();
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        canvas.width = 0;
-        canvas.height = 0;
-        finish(dataUrl);
-        return;
-      }
-    } catch (e) {}
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const scale = Math.min(1, maxWidth / img.width);
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        canvas.width = 0;
-        canvas.height = 0;
-        finish(dataUrl);
+    compressionQueue = compressionQueue.then(async () => {
+      let done = false;
+      const finish = (result) => {
+        if (done) return;
+        done = true;
+        updateCompressionState(-1);
+        if (result) callback(result);
       };
-      img.onerror = () => {
-        finish(null);
-        showToast('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้', 'กรุณาลองเลือกไฟล์รูปภาพอื่น');
-      };
-      img.src = e.target.result;
-    };
-    reader.onerror = () => {
-      finish(null);
-      showToast('โหลดไฟล์รูปภาพไม่สำเร็จ', 'กรุณาลองใหม่อีกครั้ง');
-    };
-    reader.readAsDataURL(file);
+
+      try {
+        if (typeof createImageBitmap === 'function') {
+          const bitmap = await createImageBitmap(file);
+          const scale = Math.min(1, maxWidth / bitmap.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(bitmap.width * scale);
+          canvas.height = Math.round(bitmap.height * scale);
+          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          bitmap.close();
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          canvas.width = 0;
+          canvas.height = 0;
+          finish(dataUrl);
+          return;
+        }
+      } catch (e) {}
+
+      await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, maxWidth / img.width);
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            canvas.width = 0;
+            canvas.height = 0;
+            finish(dataUrl);
+            resolve();
+          };
+          img.onerror = () => {
+            finish(null);
+            showToast('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้', 'กรุณาลองเลือกไฟล์รูปภาพอื่น');
+            resolve();
+          };
+          img.src = e.target.result;
+        };
+        reader.onerror = () => {
+          finish(null);
+          showToast('โหลดไฟล์รูปภาพไม่สำเร็จ', 'กรุณาลองใหม่อีกครั้ง');
+          resolve();
+        };
+        reader.readAsDataURL(file);
+      });
+    }).catch(() => {});
   }
 
   function openKeyModal() {
@@ -4200,12 +4179,14 @@
 
   function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
   function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-  function setTheme(theme) { document.body.setAttribute('data-theme', theme); localStorage.setItem('jt_theme', theme); }
 
   function savePreferences() {
+    const validSounds = ['tritone', 'note', 'reflection'];
+    const rawSound = document.getElementById('optSoundType').value;
+    const soundType = validSounds.includes(rawSound) ? rawSound : 'tritone';
     localStorage.setItem('jt_prefs', JSON.stringify({
       sound: document.getElementById('optSound').checked,
-      soundType: document.getElementById('optSoundType').value,
+      soundType,
       presenceSound: document.getElementById('optPresenceSound').checked,
       voice: document.getElementById('optVoice').checked,
       blink: document.getElementById('optBlink').checked,
@@ -4216,8 +4197,9 @@
   function loadPreferences() {
     const prefs = JSON.parse(localStorage.getItem('jt_prefs') || 'null');
     if (!prefs) return;
+    const validSounds = ['tritone', 'note', 'reflection'];
     document.getElementById('optSound').checked = prefs.sound ?? true;
-    document.getElementById('optSoundType').value = prefs.soundType || 'chime';
+    document.getElementById('optSoundType').value = validSounds.includes(prefs.soundType) ? prefs.soundType : 'tritone';
     document.getElementById('optPresenceSound').checked = prefs.presenceSound ?? true;
     document.getElementById('optVoice').checked = prefs.voice ?? false;
     document.getElementById('optBlink').checked = prefs.blink ?? true;
@@ -4233,10 +4215,9 @@
     return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
-  // ==================== BOOTSTRAP (DEFAULT DARK GLASSY DASHBOARD) ====================
+  // ==================== BOOTSTRAP ====================
   window.addEventListener('DOMContentLoaded', () => {
-    const savedTheme = localStorage.getItem('jt_theme') || 'dark';
-    setTheme(savedTheme);
+    document.body.removeAttribute('data-theme');
     loadPreferences();
     loadSavedDeviceProfile();
 
