@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ระบบรับ-ปิดใบงาน</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -168,6 +168,22 @@
     .blink-fast {
       animation: urgentGlassEdge 1.15s infinite ease-in-out;
       will-change: border-color;
+    }
+
+    /* ใบงานที่อยู่นอกจอไม่ต้องวาดใหม่ ช่วยให้รายการยาวๆ เลื่อนลื่น */
+    .glass-ticket-card {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 320px;
+    }
+
+    /* เว้นที่ด้านล่างเมื่อกล่องแชททีมเปิดอยู่ ไม่ให้บังปุ่มและใบงานท้ายรายการ */
+    body.chat-open #appScreen main {
+      padding-bottom: 430px;
+    }
+    @media (min-width: 640px) {
+      body.chat-open #appScreen main {
+        padding-bottom: 470px;
+      }
     }
   </style>
 </head>
@@ -828,6 +844,8 @@
   const pendingChatOps = new Map();
   const jobWriteQueues = new Map();
   const followUpCooldowns = new Map();
+  const incompleteJobIds = new Set();   // ใบงานที่ในเครื่องยังไม่มีรูปครบ (รับมาแบบย่อ) ต้องโหลดเต็มอีกครั้ง
+  const incompleteChatIds = new Set();  // ข้อความแชทที่ยังไม่มีรูป ต้องโหลดเต็มอีกครั้ง
   let lastLocalPresenceJoinAt = 0;
 
   function classifyRefreshRate(rawFps) {
@@ -917,10 +935,26 @@
     return JSON.parse(JSON.stringify(obj));
   }
 
+  // รับเฉพาะรูปแบบ data:image/... หรือ https:// ที่ไม่มีอักขระที่หลุดออกจาก attribute ได้ (กันโค้ดแฝงจากฐานข้อมูล)
+  function isSafeImgSrc(s) {
+    return (s.startsWith('data:image/') || s.startsWith('https://')) && !/["<>`]/.test(s);
+  }
+
   function safeImgSrc(src) {
     const s = String(src || '').trim();
-    if (s.startsWith('data:image/') || s.startsWith('https://')) return s;
-    return DEFAULT_AVATAR_SVG;
+    return isSafeImgSrc(s) ? s : DEFAULT_AVATAR_SVG;
+  }
+
+  // สำหรับรูปใบงาน/แชท: ถ้าข้อมูลรูปไม่ปลอดภัยให้แสดงเป็นรูปว่างแทน
+  const BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  function safeMediaSrc(src) {
+    const s = String(src || '').trim();
+    return isSafeImgSrc(s) ? s : BLANK_IMG;
+  }
+
+  // ใช้ใส่ค่าในวงเล็บของ onclick="fn('...')" ให้ปลอดภัย
+  function jsArg(val) {
+    return escapeHtml(JSON.stringify(String(val ?? '')));
   }
 
   function acquireActionLock(ms = 260) {
@@ -1092,6 +1126,7 @@
       if (Array.isArray(cached) && cached.length > 0 && jobs.length === 0) {
         const valid = cached.filter(j => !isRecordBeforeReset(j));
         if (valid.length > 0) {
+          valid.forEach(j => incompleteJobIds.add(j.id)); // สำรองแบบย่อไม่มีรูป
           jobs = valid;
           lastJobsFingerprint = computeJobsFingerprint(jobs);
           renderGlassyStats();
@@ -1130,6 +1165,7 @@
       if (Array.isArray(cached) && cached.length > 0 && chatMessages.length === 0) {
         const valid = cached.filter(m => !isRecordBeforeReset(m));
         if (valid.length > 0) {
+          valid.forEach(m => incompleteChatIds.add(m.id)); // สำรองแบบย่อไม่มีรูป
           chatMessages = valid;
           lastChatFingerprint = computeChatFingerprint(chatMessages);
           renderChatMessages();
@@ -1207,7 +1243,7 @@
     osc.connect(gain);
     overtone.connect(overGain);
     gain.connect(ctx.destination);
-    overtone.connect(ctx.destination);
+    overGain.connect(ctx.destination);
 
     osc.start(startTime);
     overtone.start(startTime);
@@ -1442,7 +1478,19 @@
       return false;
     }
 
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      isConnected = false;
+      updateLiveBadge('error', 'โหลดระบบเชื่อมต่อไม่สำเร็จ (ตรวจสอบอินเทอร์เน็ต) กำลังลองใหม่...');
+      scheduleConnectionRetry(() => { if (!sb) initSupabase(); });
+      return false;
+    }
+
     try {
+      if (sb) {
+        try { sb.removeAllChannels(); } catch (e) {}
+        liveBusChannel = null;
+        realtimeChannel = null;
+      }
       sb = window.supabase.createClient(url, key, {
         realtime: {
           params: { eventsPerSecond: 40 },
@@ -1465,14 +1513,36 @@
     }
   }
 
+  let connectionRetryTimer = null;
+  let connectionRetryDelayMs = 2000;
+
+  function scheduleConnectionRetry(fn) {
+    if (connectionRetryTimer) return;
+    const delay = connectionRetryDelayMs;
+    connectionRetryDelayMs = Math.min(connectionRetryDelayMs * 2, 30000);
+    connectionRetryTimer = setTimeout(() => {
+      connectionRetryTimer = null;
+      fn();
+    }, delay);
+  }
+
   async function testAndLoadInitialData() {
-    const { error } = await sb.from('jobs').select('id').limit(1);
+    if (!sb) return;
+    let error = null;
+    try {
+      ({ error } = await sb.from('jobs').select('id').limit(1));
+    } catch (e) {
+      error = e;
+    }
     if (error) {
       isConnected = false;
-      updateLiveBadge('error', `เชื่อมต่อไม่ผ่าน (${error.message})`);
+      updateLiveBadge('error', `เชื่อมต่อไม่ผ่าน (${error.message || 'เครือข่ายขัดข้อง'}) กำลังลองใหม่...`);
+      // ลองเชื่อมต่อใหม่อัตโนมัติ (เช่น เปิดเว็บตอนเน็ตยังไม่มา)
+      scheduleConnectionRetry(() => testAndLoadInitialData());
       return;
     }
 
+    connectionRetryDelayMs = 2000;
     isConnected = true;
     reconnectBackoffMs = 1000;
     updateLiveBadge('live');
@@ -1516,12 +1586,62 @@
   }
 
   // ==================== DUAL-CHANNEL REALTIME (<50ms BROADCAST + PRESENCE + WAL) ====================
+  // ทุกเครื่องต้องอยู่ "ช่องเดียวกัน" ถึงจะได้รับ broadcast / presence ของกันและกัน จึงใช้ชื่อช่องคงที่
+  const BUS_TOPIC = 'jt-instant-bus';
+  let channelSetupChain = Promise.resolve();
+  let busSubscribedAt = 0;
+
+  function forceDetachChannel(ch) {
+    if (!ch || !sb) return;
+    try { if (typeof ch.teardown === 'function') ch.teardown(); } catch (e) {}
+    try {
+      if (sb.realtime && typeof sb.realtime._remove === 'function') sb.realtime._remove(ch);
+    } catch (e) {}
+  }
+
+  async function detachChannel(ch) {
+    if (!ch || !sb) return;
+    try {
+      await Promise.race([
+        sb.removeChannel(ch).catch(() => {}),
+        new Promise(r => setTimeout(r, 1500))
+      ]);
+    } catch (e) {}
+    try {
+      if (sb.getChannels().includes(ch)) forceDetachChannel(ch);
+    } catch (e) {}
+  }
+
+  function isRealtimeSocketUsable() {
+    try {
+      const rt = sb?.realtime;
+      if (!rt) return false;
+      if (typeof rt.isConnected === 'function') {
+        if (rt.isConnected()) return true;
+        return typeof rt.isConnecting === 'function' && rt.isConnecting();
+      }
+      const st = rt.conn?.readyState;
+      return typeof st !== 'number' || st === WebSocket.OPEN || st === WebSocket.CONNECTING;
+    } catch (e) {
+      return true;
+    }
+  }
+
   function setupRealtimeChannels(forceRecreate = false) {
     if (!sb) return;
     if (isSettingUpChannels && !forceRecreate) return;
     isSettingUpChannels = true;
     channelEpoch++;
     const myEpoch = channelEpoch;
+    // ทำทีละรอบตามลำดับ: ถอดช่องเก่าออกให้เสร็จก่อนค่อยสร้างช่องใหม่ (ชื่อช่องเดียวกันจะได้ไม่ชนกัน)
+    channelSetupChain = channelSetupChain
+      .then(() => buildRealtimeChannels(myEpoch))
+      .catch((err) => { console.error('realtime setup error', err); });
+    return channelSetupChain;
+  }
+
+  async function buildRealtimeChannels(myEpoch) {
+    if (!sb || myEpoch !== channelEpoch) return;
 
     const oldBus = liveBusChannel;
     const oldDb = realtimeChannel;
@@ -1530,12 +1650,17 @@
     isBusSubscribed = false;
     isDbSyncSubscribed = false;
 
-    if (oldBus) { try { sb.removeChannel(oldBus); } catch (e) {} }
-    if (oldDb) { try { sb.removeChannel(oldDb); } catch (e) {} }
+    await Promise.all([detachChannel(oldBus), detachChannel(oldDb)]);
+    if (!sb || myEpoch !== channelEpoch) return;
+    try {
+      sb.getChannels()
+        .filter(c => c.topic === `realtime:${BUS_TOPIC}`)
+        .forEach(forceDetachChannel);
+    } catch (e) {}
 
     const presenceKey = `${currentUser?.id || 'guest'}_${myEpoch}`;
 
-    const busCh = sb.channel(`jt-instant-bus-${myEpoch}`, {
+    const busCh = sb.channel(BUS_TOPIC, {
       config: {
         broadcast: { self: false, ack: false },
         presence: { key: presenceKey }
@@ -1551,6 +1676,11 @@
       .on('presence', { event: 'join' }, ({ newPresences }) => {
         if (myEpoch !== channelEpoch) return;
         markRealtimeAlive();
+        // รายชื่อชุดแรกหลังเพิ่งเชื่อมต่อ คือคนที่ออนไลน์อยู่ก่อนแล้ว ไม่ต้องแจ้งว่า "เข้าสู่ระบบ"
+        if (Date.now() - busSubscribedAt < 3000) {
+          refreshPresenceStateFromChannel(busCh);
+          return;
+        }
         (newPresences || []).forEach(p => {
           if (p && p.name) handleUserJoinNotification(p, false);
         });
@@ -1583,6 +1713,7 @@
         if (!incoming || !incoming.id || Date.now() < resetLockUntil || isResettingInProgress || isRecordBeforeReset(incoming)) return;
         const hasHeavy = Boolean(incoming._hasHeavyImages);
         delete incoming._hasHeavyImages;
+        if (hasHeavy) incompleteJobIds.add(incoming.id);
         if (!jobs.some(j => j.id === incoming.id)) {
           jobs.unshift(incoming);
           lastJobsFingerprint = computeJobsFingerprint(jobs);
@@ -1608,6 +1739,7 @@
         if (!updated || !updated.id || Date.now() < resetLockUntil || isResettingInProgress || isRecordBeforeReset(updated)) return;
         const hasHeavy = Boolean(updated._hasHeavyImages);
         delete updated._hasHeavyImages;
+        if (hasHeavy) incompleteJobIds.add(updated.id);
         const idx = jobs.findIndex(j => j.id === updated.id);
         const oldJob = idx !== -1 ? jobs[idx] : null;
         if (idx !== -1) {
@@ -1688,6 +1820,7 @@
         if (!m || !m.id || Date.now() < resetLockUntil || isResettingInProgress || isRecordBeforeReset(m)) return;
         const hasHeavy = Boolean(m._hasHeavyImage);
         delete m._hasHeavyImage;
+        if (hasHeavy) incompleteChatIds.add(m.id);
         if (!chatMessages.some(x => x.id === m.id)) {
           chatMessages.push(m);
           lastChatFingerprint = computeChatFingerprint(chatMessages);
@@ -1727,6 +1860,7 @@
         isSettingUpChannels = false;
         if (status === 'SUBSCRIBED') {
           isBusSubscribed = true;
+          busSubscribedAt = Date.now();
           markRealtimeAlive();
           reconnectBackoffMs = 1000;
           if (isConnected) updateLiveBadge('live');
@@ -1752,12 +1886,19 @@
         markRealtimeAlive();
         const recordId = payload.new?.id || payload.old?.id;
         if (recordId && pendingWriteOps.has(recordId) && (Date.now() - pendingWriteOps.get(recordId) < 1500)) {
-          return;
+          // ระหว่างที่เครื่องนี้กำลังบันทึก ข้ามเฉพาะข้อมูลที่ไม่ใหม่กว่าในเครื่อง (เสียงสะท้อนของตัวเอง)
+          // แต่ถ้าเป็นการแก้ไขที่ใหม่กว่าจากเครื่องอื่น ให้รับมาแสดงทันที
+          const local = jobs.find(j => j.id === recordId);
+          const incomingRev = Number(payload.new?.data?.updatedAt || 0);
+          if (payload.eventType !== 'UPDATE' || !local || incomingRev <= Number(local.updatedAt || 0)) {
+            return;
+          }
         }
 
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incoming = { id: payload.new.id, ...payload.new.data };
           if (isRecordBeforeReset(incoming)) return;
+          incompleteJobIds.delete(incoming.id);
           if (!jobs.some(j => j.id === incoming.id)) {
             jobs.unshift(incoming);
             lastJobsFingerprint = computeJobsFingerprint(jobs);
@@ -1773,6 +1914,7 @@
         } else if (payload.eventType === 'UPDATE' && payload.new?.data) {
           const updated = { id: payload.new.id, ...payload.new.data };
           if (isRecordBeforeReset(updated)) return;
+          incompleteJobIds.delete(updated.id);
           const idx = jobs.findIndex(j => j.id === updated.id);
           if (idx !== -1) jobs[idx] = updated;
           else jobs.unshift(updated);
@@ -1788,10 +1930,11 @@
           await fetchJobs(true, true);
         }
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'online_users' }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'online_users' }, (payload) => {
         if (myEpoch !== channelEpoch) return;
         markRealtimeAlive();
-        fetchOnlineUsers();
+        // ใช้ข้อมูลที่มากับ event ได้เลย ไม่ต้องดึงรายชื่อ (พร้อมรูปโปรไฟล์ทุกคน) ใหม่ทุกครั้งที่มีคนส่ง heartbeat
+        applyOnlineUserChange(payload);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, (payload) => {
         if (myEpoch !== channelEpoch || Date.now() < resetLockUntil || isResettingInProgress) return;
@@ -1799,6 +1942,7 @@
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incomingMsg = { id: payload.new.id, ...payload.new.data };
           if (isRecordBeforeReset(incomingMsg)) return;
+          incompleteChatIds.delete(incomingMsg.id);
           const existingIdx = chatMessages.findIndex(m => m.id === incomingMsg.id);
           if (existingIdx === -1) {
             chatMessages.push(incomingMsg);
@@ -1939,6 +2083,7 @@
     const { data, error } = await sb.from('jobs').select('id, data').eq('id', jobId).single();
     if (error || !data?.data) return;
     const fullJob = { id: data.id, ...data.data };
+    incompleteJobIds.delete(jobId);
     if (isRecordBeforeReset(fullJob)) return;
     const idx = jobs.findIndex(j => j.id === jobId);
     if (idx !== -1) jobs[idx] = fullJob;
@@ -1955,6 +2100,7 @@
     const { data, error } = await sb.from('chat_messages').select('id, data').eq('id', msgId).single();
     if (error || !data?.data) return;
     const fullMsg = { id: data.id, ...data.data };
+    incompleteChatIds.delete(msgId);
     if (isRecordBeforeReset(fullMsg)) return;
     const idx = chatMessages.findIndex(m => m.id === msgId);
     if (idx !== -1) chatMessages[idx] = fullMsg;
@@ -1964,14 +2110,68 @@
     renderChatMessages();
   }
 
+  // ดึงข้อมูลเต็ม (รวมรูป) ทีละชุด เฉพาะ id ที่ต้องการ
+  async function fetchFullRowsByIds(table, ids, chunkSize = 40) {
+    const out = new Map();
+    if (!sb || ids.length === 0) return { rows: out, error: null };
+    let firstError = null;
+    const chunks = [];
+    for (let i = 0; i < ids.length; i += chunkSize) chunks.push(ids.slice(i, i + chunkSize));
+    await Promise.all(chunks.map(async (chunk) => {
+      const { data, error } = await sb.from(table).select('id, data').in('id', chunk);
+      if (error || !Array.isArray(data)) { firstError = firstError || error || new Error('fetch failed'); return; }
+      data.forEach(row => { if (row?.id && row.data) out.set(row.id, row.data); });
+    }));
+    return { rows: out, error: firstError };
+  }
+
+  // ลายเซ็นเวอร์ชันของใบงาน ใช้เทียบว่าบนเซิร์ฟเวอร์เปลี่ยนไปจากในเครื่องหรือยัง
+  function jobRevFromLocal(j) {
+    return [j.updatedAt, j.status, j.editedAt, j.followUpCount, j.acceptedBy]
+      .map(v => (v === undefined || v === null || v === '') ? '' : String(v)).join('|');
+  }
+
+  function jobRevFromHead(h) {
+    return [h.u, h.st, h.ea, h.fu, h.ab]
+      .map(v => (v === undefined || v === null || v === '') ? '' : String(v)).join('|');
+  }
+
   async function fetchJobs(allowEmptyFromDelete = false, forceRender = false) {
     if (!sb || Date.now() < resetLockUntil || isResettingInProgress) return;
-    const { data, error } = await sb.from('jobs').select('id, data, created_at').order('created_at', { ascending: false }).limit(500);
-    if (error || !Array.isArray(data)) return;
+    // รอบตรวจ: ดึงแค่หัวรายการ (ไม่มีรูป) แล้วโหลดเต็มเฉพาะใบที่ใหม่หรือเปลี่ยนไป
+    const { data: heads, error } = await sb
+      .from('jobs')
+      .select('id, created_at, u:data->>updatedAt, st:data->>status, ea:data->>editedAt, fu:data->>followUpCount, ab:data->>acceptedBy, ca:data->>createdAt')
+      .order('created_at', { ascending: false })
+      .limit(500);
+    if (error || !Array.isArray(heads)) return;
+    if (Date.now() < resetLockUntil || isResettingInProgress) return;
 
-    const mapped = data
-      .map(row => ({ id: row.id, ...row.data }))
-      .filter(j => !isRecordBeforeReset(j));
+    const validHeads = heads.filter(h => !isRecordBeforeReset({ createdAt: Number(h.ca || 0) }));
+    const localById = new Map(jobs.map(j => [j.id, j]));
+    const needIds = validHeads
+      .filter(h => {
+        const local = localById.get(h.id);
+        if (!local || incompleteJobIds.has(h.id)) return true;
+        if (pendingWriteOps.has(h.id)) return false;
+        return jobRevFromHead(h) !== jobRevFromLocal(local);
+      })
+      .map(h => h.id);
+
+    const { rows: fullRows } = await fetchFullRowsByIds('jobs', needIds);
+    if (Date.now() < resetLockUntil || isResettingInProgress) return;
+    fullRows.forEach((_, id) => incompleteJobIds.delete(id));
+
+    const latestById = new Map(jobs.map(j => [j.id, j]));
+    const headIds = new Set(validHeads.map(h => h.id));
+    const inFlight = jobs.filter(j => !headIds.has(j.id) && pendingWriteOps.has(j.id));
+    const mapped = [
+      ...inFlight,
+      ...validHeads.map(h => {
+        if (fullRows.has(h.id)) return { id: h.id, ...fullRows.get(h.id) };
+        return latestById.get(h.id) || null;
+      }).filter(Boolean)
+    ].filter(j => !isRecordBeforeReset(j));
 
     const nextFp = computeJobsFingerprint(mapped);
     if (!forceRender && nextFp === lastJobsFingerprint && mapped.length === jobs.length) {
@@ -1986,26 +2186,54 @@
     scheduleRenderJobs(true);
   }
 
+  // เก็บรูปโปรไฟล์ไว้ในเครื่อง: รอบตรวจรายชื่อจะดึงแค่ชื่อ/สถานะ ดึงรูปเฉพาะคนที่ยังไม่มีรูปในเครื่อง
+  const onlineAvatarCache = new Map();
+
   async function fetchOnlineUsers() {
     if (!sb) return;
-    const { data, error } = await sb.from('online_users').select('id, data');
-    if (!error && Array.isArray(data)) {
-      const now = Date.now();
-      const list = [];
-      data.forEach(row => {
-        const u = { id: row.id, ...row.data };
-        if (u.name && (now - (u.lastSeen || 0) < 75000)) {
-          list.push(u);
-        }
-      });
-      dbOnlineUsers = list;
-      syncMergedOnlineUsers();
+    const { data, error } = await sb
+      .from('online_users')
+      .select('id, name:data->>name, role:data->>role, lastSeen:data->lastSeen');
+    if (error || !Array.isArray(data)) return;
+    const now = Date.now();
+    const fresh = data.filter(r => r.name && (now - Number(r.lastSeen || 0) < 75000));
+    const missingIds = fresh.filter(r => !onlineAvatarCache.has(r.id)).map(r => r.id);
+    if (missingIds.length > 0) {
+      const { data: fullRows } = await sb.from('online_users').select('id, data').in('id', missingIds);
+      (fullRows || []).forEach(row => onlineAvatarCache.set(row.id, row.data?.avatar || ''));
     }
+    dbOnlineUsers = fresh.map(r => ({
+      id: r.id,
+      name: r.name,
+      role: r.role,
+      lastSeen: Number(r.lastSeen || 0),
+      avatar: onlineAvatarCache.get(r.id) || DEFAULT_AVATAR_SVG
+    }));
+    syncMergedOnlineUsers();
+  }
+
+  function applyOnlineUserChange(payload) {
+    if (!payload) return;
+    if (payload.eventType === 'DELETE') {
+      const goneId = payload.old?.id;
+      if (!goneId) { fetchOnlineUsers(); return; }
+      dbOnlineUsers = dbOnlineUsers.filter(u => u.id !== goneId);
+      syncMergedOnlineUsers();
+      return;
+    }
+    const row = payload.new;
+    if (!row?.id || !row.data) { fetchOnlineUsers(); return; }
+    const u = { id: row.id, ...row.data };
+    if (u.avatar) onlineAvatarCache.set(u.id, u.avatar);
+    const rest = dbOnlineUsers.filter(x => x.id !== u.id);
+    dbOnlineUsers = (u.name && (Date.now() - (u.lastSeen || 0) < 75000)) ? [...rest, u] : rest;
+    syncMergedOnlineUsers();
   }
 
   function syncMergedOnlineUsers() {
     const now = Date.now();
     pruneMapEntries(recentlyLeftUsers, 12000, 100);
+    dbOnlineUsers = dbOnlineUsers.filter(u => now - (u.lastSeen || 0) < 75000);
     const mapByName = new Map();
 
     if (currentUser && currentUser.name) {
@@ -2032,15 +2260,26 @@
 
   async function fetchChatMessages(allowEmptyFromReset = false, forceRender = false) {
     if (!sb || Date.now() < resetLockUntil || isResettingInProgress) return;
-    const { data, error } = await sb
+    // ข้อความแชทไม่ถูกแก้ไขหลังส่ง: ดึงแค่ id ก่อน แล้วโหลดเต็มเฉพาะข้อความที่เครื่องนี้ยังไม่มี
+    const { data: heads, error } = await sb
       .from('chat_messages')
-      .select('id, data, created_at')
+      .select('id, created_at, ts:data->timestamp')
       .order('created_at', { ascending: false })
       .limit(180);
-    if (error || !Array.isArray(data)) return;
+    if (error || !Array.isArray(heads)) return;
+    if (Date.now() < resetLockUntil || isResettingInProgress) return;
 
-    const serverMsgs = data
-      .map(row => ({ id: row.id, ...row.data }))
+    const validHeads = heads.filter(h => !isRecordBeforeReset({ timestamp: Number(h.ts || 0) }));
+    const localMsgById = new Map(chatMessages.map(m => [m.id, m]));
+    const needIds = validHeads.filter(h => !localMsgById.has(h.id) || incompleteChatIds.has(h.id)).map(h => h.id);
+    const { rows: fullRows } = await fetchFullRowsByIds('chat_messages', needIds);
+    if (Date.now() < resetLockUntil || isResettingInProgress) return;
+    fullRows.forEach((_, id) => incompleteChatIds.delete(id));
+
+    const latestMsgById = new Map(chatMessages.map(m => [m.id, m]));
+    const serverMsgs = validHeads
+      .map(h => fullRows.has(h.id) ? { id: h.id, ...fullRows.get(h.id) } : (latestMsgById.get(h.id) || null))
+      .filter(Boolean)
       .filter(m => !isRecordBeforeReset(m));
 
     const now = Date.now();
@@ -2263,8 +2502,7 @@
     healthWatchdogTimer = setInterval(() => {
       if (!currentUser || !sb || !navigator.onLine || document.hidden || isResettingInProgress) return;
       const idleMs = Date.now() - lastRealtimeActivityAt;
-      const socketState = sb.realtime?.conn?.readyState;
-      const socketBroken = typeof socketState === 'number' && socketState !== WebSocket.OPEN;
+      const socketBroken = !isRealtimeSocketUsable();
 
       if (!isBusSubscribed || !isDbSyncSubscribed || socketBroken || idleMs > 28000) {
         try {
@@ -2293,6 +2531,9 @@
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('appScreen').classList.remove('hidden');
     document.getElementById('lineChatWidget').classList.remove('hidden');
+    // จำว่าผู้ใช้เปิดหรือย่อแชทไว้ ถ้ายังไม่เคยเลือก: มือถือเริ่มแบบย่อ (จอเล็ก) คอมพิวเตอร์เริ่มแบบเปิด
+    const savedChatPref = localStorage.getItem('jt_chat_expanded');
+    toggleLineChat(savedChatPref !== null ? savedChatPref === '1' : window.innerWidth >= 640);
     document.getElementById('headerUserAvatar').src = safeImgSrc(currentUser.avatar);
     document.getElementById('currentUserDisplay').textContent = `${currentUser.name} • ${currentUser.role}`;
 
@@ -2395,32 +2636,45 @@
     playPresenceSound('leave');
     immediateDeletePresence(true);
     if (sb && currentUser) {
-      sb.from('online_users').delete().eq('id', currentUser.id);
+      sb.from('online_users').delete().eq('id', currentUser.id).then(() => {}, () => {});
     }
     localStorage.removeItem('jt_active_session');
     currentUser = null;
     document.getElementById('appScreen').classList.add('hidden');
     document.getElementById('lineChatWidget').classList.add('hidden');
+    syncChatOpenSpacing();
     loadSavedDeviceProfile();
     document.getElementById('loginScreen').classList.remove('hidden');
   }
 
-  function handleAppResume() {
-    if (!currentUser || !sb || isResettingInProgress) return;
-    markRealtimeAlive();
+  let hiddenSinceAt = 0;
+
+  function handleAppResume(forceRecreate = false) {
+    if (!sb) return;
+    if (!isConnected) testAndLoadInitialData();
+    if (!currentUser || isResettingInProgress) return;
     startContinuousRefreshRateMonitor();
     try {
       if (sb.realtime && typeof sb.realtime.connect === 'function') sb.realtime.connect();
     } catch (e) {}
-    setupRealtimeChannels(true);
+    // ช่องที่ยังเชื่อมต่อดีอยู่ไม่ต้องรื้อสร้างใหม่ (กลับเข้าแอปได้ทันที ไม่เด้งออก-เข้าระบบให้คนอื่นเห็น)
+    const unhealthy = !isBusSubscribed || !isDbSyncSubscribed || !isRealtimeSocketUsable();
+    if (forceRecreate || unhealthy) {
+      setupRealtimeChannels(true);
+    }
+    markRealtimeAlive();
     announcePresenceJoin(false);
     loadAllData();
   }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      handleAppResume();
+      const awayMs = hiddenSinceAt ? Date.now() - hiddenSinceAt : 0;
+      hiddenSinceAt = 0;
+      // อยู่เบื้องหลังนาน (มือถือมักตัดการเชื่อมต่อแบบเงียบๆ) ให้สร้างช่องใหม่เพื่อความชัวร์
+      handleAppResume(awayMs > 60000);
     } else {
+      hiddenSinceAt = Date.now();
       updateHzBadgeUI(detectedHz, detectedHz);
       if (hzRafId) {
         cancelAnimationFrame(hzRafId);
@@ -2430,12 +2684,12 @@
   });
 
   window.addEventListener('pageshow', (e) => {
-    if (e.persisted) handleAppResume();
+    if (e.persisted) handleAppResume(true);
   });
 
   window.addEventListener('online', () => {
     if (isConnected) updateLiveBadge('live');
-    handleAppResume();
+    handleAppResume(true);
   });
 
   window.addEventListener('offline', () => {
@@ -2451,8 +2705,11 @@
     }
   });
 
-  window.addEventListener('beforeunload', (e) => {
+  window.addEventListener('pagehide', () => {
     immediateDeletePresence(false);
+  });
+
+  window.addEventListener('beforeunload', (e) => {
     const draftText = document.getElementById('jobDetails')?.value.trim();
     if (currentUser && (draftText || pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress)) {
       e.preventDefault();
@@ -2465,6 +2722,7 @@
     const nextFp = computeOnlineFingerprint(onlineUsers);
     if (nextFp === lastOnlineFingerprint) return;
     lastOnlineFingerprint = nextFp;
+    if (currentUser) renderGlassyStats();
 
     const container = document.getElementById('onlineUsersList');
     container.innerHTML = onlineUsers.map((u, idx) => {
@@ -2646,6 +2904,11 @@
     }
   }
 
+  function isValidYmd(y, m, d) {
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
   function parseThaiDate(text) {
     const now = new Date();
     if (/พรุ่งนี้/.test(text)) {
@@ -2667,13 +2930,14 @@
         if (yNum > 2400) yNum -= 543;
         yyyy = yNum;
       }
-      return `${yyyy}-${mm}-${dd}`;
+      // ข้ามตัวเลขที่ไม่ใช่วันที่จริง (เช่น 2/30 หรือ 15/20) เพื่อไม่ให้ช่องวันที่ว่างเปล่า
+      if (isValidYmd(yyyy, parseInt(mm, 10), parseInt(dd, 10))) return `${yyyy}-${mm}-${dd}`;
     }
     const dayWordMatch = text.match(/วันที่\s*(\d{1,2})\b/);
     if (dayWordMatch) {
       const dd = dayWordMatch[1].padStart(2, '0');
       const mm = String(now.getMonth() + 1).padStart(2, '0');
-      return `${now.getFullYear()}-${mm}-${dd}`;
+      if (isValidYmd(now.getFullYear(), now.getMonth() + 1, parseInt(dd, 10))) return `${now.getFullYear()}-${mm}-${dd}`;
     }
     return null;
   }
@@ -2769,7 +3033,7 @@
     }
     container.innerHTML = arr.map((src, idx) => `
       <div class="relative w-16 h-16 rounded-xl overflow-hidden border border-white/15 shadow-sm">
-        <img src="${src}" data-caption="รูปแนบที่ ${idx + 1}" decoding="async" onclick="openLightboxFromEl(this)" class="w-full h-full object-cover cursor-pointer" />
+        <img src="${safeMediaSrc(src)}" data-caption="รูปแนบที่ ${idx + 1}" decoding="async" onclick="openLightboxFromEl(this)" class="w-full h-full object-cover cursor-pointer" />
         <button type="button" onclick="removeAttachedImage('${target}', ${idx})" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] px-1.5 rounded-bl-lg">✕</button>
       </div>
     `).join('');
@@ -2850,6 +3114,7 @@
       notes: [],
       followUpCount: 0
     };
+    jobData.updatedAt = jobData.createdAt;
 
     const fullJob = { id: jobId, ...jobData };
 
@@ -2890,14 +3155,26 @@
   }
 
   // ==================== SEQUENTIAL QUEUED OPTIMISTIC UPDATE ====================
+  let conditionalWriteDisabled = false;
+
   function optimisticUpdateJob(jobId, mutatorFn, actionType = '') {
     if (isResettingInProgress) return null;
     const idx = jobs.findIndex(j => j.id === jobId);
     if (idx === -1) return null;
 
     pendingWriteOps.set(jobId, Date.now());
+    const stampedMutator = (d) => {
+      const r = mutatorFn(d);
+      if (!r) return null; // ตัวแก้ไขบอกว่าไม่ต้องเปลี่ยนอะไร (เช่น มีคนรับงานไปแล้ว)
+      r.updatedAt = Date.now();
+      return r;
+    };
     const localClone = deepClone(jobs[idx]);
-    const updatedLocal = mutatorFn(localClone);
+    const updatedLocal = stampedMutator(localClone);
+    if (!updatedLocal) {
+      pendingWriteOps.delete(jobId);
+      return null;
+    }
     const hasHeavyMedia = (updatedLocal.images?.length || 0) + (updatedLocal.closeImages?.length || 0) > 0 ||
       (Array.isArray(updatedLocal.notes) && updatedLocal.notes.some(n => Boolean(n && n.image)));
 
@@ -2922,24 +3199,99 @@
         if (Date.now() < resetLockUntil || isResettingInProgress) return;
         pendingWriteOps.set(jobId, Date.now());
         try {
-          const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).single();
+          // อ่านข้อมูลล่าสุดบนเซิร์ฟเวอร์ ใส่การเปลี่ยนแปลงของเรา แล้วบันทึกแบบมีเงื่อนไข:
+          // ถ้าระหว่างนั้นมีเครื่องอื่นแก้ใบงานนี้ไปก่อน จะอ่านใหม่แล้วลองอีกครั้ง (ข้อความ/การรับงานจะไม่ทับกันหาย)
+          let merged = null;
+          let readOk = false;
+          let skipped = false;
+          let writeErr = null;
+          for (let attempt = 0; attempt < 4; attempt++) {
+            const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).single();
+            if (Date.now() < resetLockUntil || isResettingInProgress) return;
+            if (readErr || !row?.data) {
+              merged = deepClone(updatedLocal);
+              const payload = deepClone(merged);
+              delete payload.id;
+              ({ error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId)));
+              break;
+            }
+            readOk = true;
+            const candidate = stampedMutator(deepClone({ id: jobId, ...row.data }));
+            if (!candidate) {
+              merged = { id: jobId, ...row.data };
+              skipped = true;
+              break;
+            }
+            const payload = deepClone(candidate);
+            delete payload.id;
+            merged = candidate;
+            if (conditionalWriteDisabled) {
+              ({ error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId)));
+              break;
+            }
+            const prevRev = row.data.updatedAt;
+            let q = sb.from('jobs').update({ data: payload }).eq('id', jobId);
+            q = (prevRev === undefined || prevRev === null)
+              ? q.is('data->>updatedAt', null)
+              : q.eq('data->>updatedAt', String(prevRev));
+            const casRes = await q.select('id');
+            if (casRes.error) {
+              // เซิร์ฟเวอร์ไม่รองรับการบันทึกแบบมีเงื่อนไข: กลับไปใช้วิธีบันทึกปกติ
+              console.warn('Conditional update unavailable, falling back:', casRes.error.message);
+              conditionalWriteDisabled = true;
+              ({ error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId)));
+              break;
+            }
+            if (Array.isArray(casRes.data) && casRes.data.length > 0) {
+              writeErr = null;
+              break;
+            }
+            if (attempt === 3) writeErr = new Error('มีการแก้ไขใบงานนี้พร้อมกันหลายเครื่อง');
+            await new Promise(r => setTimeout(r, 60 + Math.random() * 120));
+          }
           if (Date.now() < resetLockUntil || isResettingInProgress) return;
-          const merged = (!readErr && row?.data)
-            ? mutatorFn(deepClone({ id: jobId, ...row.data }))
-            : deepClone(updatedLocal);
-          const payload = deepClone(merged);
-          delete payload.id;
-          const { error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId));
-          if (!writeErr && Date.now() >= resetLockUntil && !isResettingInProgress) {
+          if (skipped) {
             const curIdx = jobs.findIndex(j => j.id === jobId);
             if (curIdx !== -1) {
               jobs[curIdx] = merged;
               lastJobsFingerprint = computeJobsFingerprint(jobs);
+              renderGlassyStats();
+              renderCategoryCards();
+              scheduleRenderJobs(true);
               saveJobsBackupToLocal();
+            }
+            // แจ้งเครื่องอื่นให้กลับไปใช้ข้อมูลจริง (แทนข้อมูลชั่วคราวที่ส่งไปก่อนหน้า)
+            broadcastEvent('job_updated', { job: makeLightweightJobForBroadcast(merged), actor: currentUser?.name || '', actionType: 'sync', evtId: `sync_${jobId}_${Date.now()}` });
+            if (actionType === 'accept' && merged.acceptedBy && merged.acceptedBy !== currentUser?.name) {
+              showToast(`${merged.jobLabel || 'ใบงานนี้'} มีผู้รับงานแล้ว`, `รับงานไปก่อนโดย: ${merged.acceptedBy}`);
+            }
+            return;
+          }
+          if (!writeErr) {
+            if (readOk) incompleteJobIds.delete(jobId);
+            const curIdx = jobs.findIndex(j => j.id === jobId);
+            // ถ้าในเครื่องได้รับเวอร์ชันที่ใหม่กว่าจากเครื่องอื่นมาแล้ว ไม่เอาเวอร์ชันของเราไปทับ
+            if (curIdx !== -1 && Number(jobs[curIdx].updatedAt || 0) <= Number(merged.updatedAt || 0)) {
+              jobs[curIdx] = merged;
+              const nextFp = computeJobsFingerprint(jobs);
+              if (nextFp !== lastJobsFingerprint) {
+                lastJobsFingerprint = nextFp;
+                renderGlassyStats();
+                renderCategoryCards();
+                scheduleRenderJobs(true);
+              }
+              saveJobsBackupToLocal();
+            }
+            if (actionType === 'accept' && merged.acceptedBy && merged.acceptedBy !== currentUser?.name) {
+              showToast(`${merged.jobLabel || 'ใบงานนี้'} มีผู้รับงานแล้ว`, `รับงานไปก่อนโดย: ${merged.acceptedBy}`);
             }
             if (hasHeavyMedia) {
               broadcastEvent('job_media_ready', { jobId });
             }
+          } else {
+            console.error('Job update error:', writeErr);
+            showToast('บันทึกการเปลี่ยนแปลงไม่สำเร็จ', `สาเหตุ: ${writeErr.message || 'เชื่อมต่อฐานข้อมูลไม่ได้'} (กำลังโหลดข้อมูลล่าสุดกลับมา)`);
+            setTimeout(() => fetchSingleJob(jobId), 1500);
           }
         } finally {
           setTimeout(() => pendingWriteOps.delete(jobId), 1400);
@@ -3094,13 +3446,22 @@
   // ==================== JOB ACTIONS & PER-TICKET GLASSY CHAT ====================
   function acceptJob(jobId) {
     if (!acquireActionLock()) return;
-    optimisticUpdateJob(jobId, (data) => {
+    const me = currentUser.name;
+    const res = optimisticUpdateJob(jobId, (data) => {
+      // ถ้ามีช่างคนอื่นรับงานนี้ไปก่อนแล้ว (หรือปิด/ยกเลิกไปแล้ว) ไม่เขียนทับ
+      if (data.status === 'งานเสร็จแล้ว' || data.status === 'ยกเลิกใบงาน') return null;
+      if (data.acceptedBy && data.acceptedBy !== me) return null;
       data.status = 'กำลังทำ';
-      data.acceptedBy = currentUser.name;
+      data.acceptedBy = me;
       data.acceptedAt = Date.now();
       return data;
     }, 'accept');
-    showToast('รับใบงานแล้ว', 'เริ่มดำเนินการได้ทันที');
+    if (res) {
+      showToast('รับใบงานแล้ว', 'เริ่มดำเนินการได้ทันที');
+    } else {
+      const j = jobs.find(x => x.id === jobId);
+      if (j?.acceptedBy && j.acceptedBy !== me) showToast(`${j.jobLabel} มีผู้รับงานแล้ว`, `รับงานไปก่อนโดย: ${j.acceptedBy}`);
+    }
   }
 
   function handleNoteImageSelect(e, jobId) {
@@ -3338,9 +3699,7 @@
     const photos = collectAllJobPhotos(job);
     currentLineShareContext = { job, photos, textLines };
 
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(textLines).catch(() => {});
-    }
+    copyTextToClipboard(textLines);
 
     if (photos.length === 0) {
       window.open(`https://line.me/R/msg/text/?${encodeURIComponent(textLines)}`, '_blank', 'noopener,noreferrer');
@@ -3391,14 +3750,14 @@
     document.getElementById('lineShareImagesBox').innerHTML = photos.map((p, i) => `
       <div class="flex flex-col items-center gap-1.5 border p-2 rounded-2xl glass-sub">
         <div class="relative w-full h-24 rounded-xl overflow-hidden border border-white/15 bg-black/20">
-          <img src="${p.src}" data-caption="${escapeHtml(job.jobLabel)} - ${escapeHtml(p.tag)}" onclick="openLightboxFromEl(this)" class="w-full h-full object-cover cursor-pointer" />
+          <img src="${safeMediaSrc(p.src)}" data-caption="${escapeHtml(job.jobLabel)} - ${escapeHtml(p.tag)}" onclick="openLightboxFromEl(this)" class="w-full h-full object-cover cursor-pointer" />
           <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold">${i + 1}/${photos.length}</span>
         </div>
         <span class="text-[11px] font-medium theme-muted truncate max-w-full">${escapeHtml(p.tag)}</span>
         <button type="button" onclick="copyShareModalPhoto(${i}, this)" class="w-full py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm transition">
           คัดลอกรูปนี้
         </button>
-        <a href="${p.src}" download="${escapeHtml(job.jobLabel)}_รูปที่_${i + 1}.jpg" class="text-[11px] text-sky-300 font-semibold underline">โหลดแยก</a>
+        <a href="${safeMediaSrc(p.src)}" download="${escapeHtml(job.jobLabel)}_รูปที่_${i + 1}.jpg" class="text-[11px] text-sky-300 font-semibold underline">โหลดแยก</a>
       </div>
     `).join('');
 
@@ -3416,9 +3775,33 @@
     }
   }
 
-  function copyLineShareText() {
-    navigator.clipboard.writeText(document.getElementById('lineShareTextPreview').value);
-    showToast('คัดลอกข้อความแล้ว', 'นำข้อความไปวางใน LINE ได้เลย');
+  async function copyTextToClipboard(text) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function copyLineShareText() {
+    const ok = await copyTextToClipboard(document.getElementById('lineShareTextPreview').value);
+    if (ok) showToast('คัดลอกข้อความแล้ว', 'นำข้อความไปวางใน LINE ได้เลย');
+    else showToast('คัดลอกไม่สำเร็จ', 'กดค้างที่ช่องข้อความแล้วเลือกคัดลอกแทน');
   }
 
   // ==================== CATEGORY COLORS & 50/50 TWO-COLOR OVERDUE SPLIT ====================
@@ -3538,14 +3921,36 @@
     });
   }
 
-  function renderJobs() {
-    const scrollPositions = {};
-    const wasAtBottom = {};
-    document.querySelectorAll('[data-ticket-chat-id]').forEach(el => {
-      const id = el.getAttribute('data-ticket-chat-id');
-      scrollPositions[id] = el.scrollTop;
-      wasAtBottom[id] = (el.scrollHeight - el.scrollTop - el.clientHeight) < 36;
+  // ลายเซ็นเนื้อหาใบงาน (ไม่คัดลอกรูปทั้งก้อน ใช้แค่ความยาว) ใช้ตัดสินว่าต้องวาดการ์ดใบนี้ใหม่หรือไม่
+  function jobContentSig(j) {
+    const imgSig = (arr) => (Array.isArray(arr) ? arr : []).map(x => (x ? String(x).length : 0)).join(',');
+    const notesSig = (Array.isArray(j.notes) ? j.notes : []).map(n => n
+      ? [n.sender, n.role, n.time, n.text || '', n.image ? String(n.image).length : 0, n.avatar ? String(n.avatar).length : 0].join('|')
+      : '').join('~');
+    return [
+      j.id, j.jobLabel, j.jobMode, j.booth, j.category, j.details, j.status, j.scheduledDate, j.scheduledTime,
+      j.createdBy, j.createdAt, j.acceptedBy, j.completedBy, j.closeNote, j.cancelledBy, j.cancelledTimeStr,
+      j.cancelReason, j.editedBy, j.editedTimeStr, j.followUpCount, j.updatedAt,
+      imgSig(j.images), imgSig(j.closeImages), notesSig
+    ].map(v => (v === undefined || v === null) ? '' : String(v)).join('\u0001');
+  }
+
+  function refreshTimerBadges(now = Date.now()) {
+    document.querySelectorAll('[data-timer-base]').forEach(el => {
+      const baseEpoch = Number(el.getAttribute('data-timer-base') || 0);
+      const isSched = el.getAttribute('data-timer-is-sched') === '1';
+      if (baseEpoch > 0) {
+        const nextText = formatJobElapsedBadge(isSched, baseEpoch, now);
+        if (el.textContent !== nextText) el.textContent = nextText;
+      }
     });
+  }
+
+  function renderJobs() {
+    if (!currentUser) return;
+    const container = document.getElementById('jobsList');
+    if (!container) return;
+
     const activeEl = document.activeElement;
     const activeInputId = activeEl?.id?.startsWith('noteInput_') ? activeEl.id : null;
     const activeInputVal = activeInputId ? activeEl.value : '';
@@ -3583,180 +3988,67 @@
     const countBadge = document.getElementById('filteredCountBadge');
     if (countBadge) countBadge.textContent = filtered.length;
 
-    const container = document.getElementById('jobsList');
     if (filtered.length === 0) {
       container.innerHTML = `<div class="p-8 text-center theme-muted border border-dashed rounded-2xl" style="border-color: var(--border);">ไม่พบรายการใบงานในหมวดนี้</div>`;
       return;
     }
 
-    container.innerHTML = filtered.map(j => {
-      const isCancelled = j.status === 'ยกเลิกใบงาน';
-      const isDone = j.status === 'งานเสร็จแล้ว';
-      const isOpen = !isCancelled && !isDone;
-      const overdue = isJobOverdue(j);
-      const catStyle = getCategoryColorStyle(j);
-      const blinkClass = (blinkEnabled && isOpen) ? blinkStyleClass : '';
-      const timeStr = new Date(j.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-      const schedDisplay = formatThaiSchedule(j.scheduledDate, j.scheduledTime);
-      const isSched = j.category === 'งานนัดหมาย' && getScheduledEpoch(j) !== null;
-      const timerBaseEpoch = getJobTimerBaseEpoch(j);
-      const timerBadgeText = formatJobElapsedBadge(isSched, timerBaseEpoch, now);
-      const totalPhotosCount = collectAllJobPhotos(j).length;
-
-      const imgsHtml = (j.images || []).map((src, idx) => `<img src="${src}" data-caption="${escapeHtml(j.jobLabel)} - รูปที่ ${idx + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-16 h-16 object-cover rounded-xl border border-white/15 cursor-pointer hover:opacity-85 transition" />`).join('');
-      const closeImgsHtml = (j.closeImages || []).map((src, idx) => `<img src="${src}" data-caption="${escapeHtml(j.jobLabel)} - รูปปิดงานที่ ${idx + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-16 h-16 object-cover rounded-xl border-2 border-emerald-400 cursor-pointer hover:opacity-85 transition" />`).join('');
-
-      const notesChatHtml = (j.notes || []).map(n => {
-        const isMe = n.sender === currentUser?.name;
-        const avatarSrc = safeImgSrc(n.avatar);
-        const noteImgHtml = n.image ? `<img src="${n.image}" data-caption="รูปในแชทใบงาน ${escapeHtml(j.jobLabel)} จาก ${escapeHtml(n.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[160px] rounded-xl mt-1 cursor-pointer border border-white/20" />` : '';
-
-        if (isMe) {
-          return `
-            <div class="flex flex-col items-end">
-              <span class="text-[10px] text-slate-300 font-medium mb-0.5">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
-              <div class="flex items-end gap-1.5 max-w-[88%]">
-                <span class="text-[10px] text-slate-400">${n.time}</span>
-                <div class="px-3 py-1.5 rounded-2xl rounded-tr-none text-xs shadow bg-emerald-500/20 border border-emerald-400/30 text-emerald-50">
-                  ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
-                  ${noteImgHtml}
-                </div>
-                <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white/25" />
-              </div>
-            </div>
-          `;
-        } else {
-          return `
-            <div class="flex flex-col items-start">
-              <span class="text-[10px] text-slate-300 font-medium mb-0.5 ml-7">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
-              <div class="flex items-end gap-1.5 max-w-[88%]">
-                <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white/25" />
-                <div class="px-3 py-1.5 rounded-2xl rounded-tl-none text-xs shadow bg-white/10 border border-white/15 text-slate-100">
-                  ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
-                  ${noteImgHtml}
-                </div>
-                <span class="text-[10px] text-slate-400">${n.time}</span>
-              </div>
-            </div>
-          `;
-        }
-      }).join('');
-
-      const pendingNoteImg = notePendingImages[j.id];
-
-      let actionsHtml = '';
-      if (currentUser.role === 'กลุ่ม Counter' && isOpen) {
-        actionsHtml += `<button onclick="openEditJobModal('${j.id}')" class="min-h-[34px] px-3 py-1.5 rounded-xl glass-sub hover:opacity-85 text-xs font-semibold transition">แก้ไข</button>`;
-        actionsHtml += `<button onclick="sendFollowUpAlert('${j.id}')" class="min-h-[34px] px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">ตามงาน (${j.followUpCount || 0})</button>`;
-        actionsHtml += `<button onclick="openCancelJobModal('${j.id}')" class="min-h-[34px] px-3 py-1.5 rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white text-xs font-semibold transition">ยกเลิกใบงาน</button>`;
-      }
-      if (currentUser.role === 'กลุ่ม Counter' && isCancelled) {
-        actionsHtml += `<button onclick="restoreCancelledJob('${j.id}')" class="min-h-[34px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">กู้คืนใบงาน</button>`;
-      }
-      if (currentUser.role === 'Electrical' && isOpen) {
-        if (j.status === 'รอรับใบงาน') {
-          actionsHtml += `<button onclick="acceptJob('${j.id}')" class="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-sm transition">รับใบงาน</button>`;
-        }
-        actionsHtml += `<button onclick="openCloseJobModal('${j.id}')" class="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition">ปิดงาน</button>`;
-      }
-      const lineBtnLabel = totalPhotosCount > 0 ? `แชร์รูปเข้า LINE (${totalPhotosCount} รูป)` : `แชร์ LINE`;
-      actionsHtml += `<button onclick="shareJobToLine('${j.id}')" class="min-h-[34px] px-3 py-1.5 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-semibold transition">${lineBtnLabel}</button>`;
-
-      const statusBadgeClass = isDone
-        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
-        : isCancelled
-        ? 'bg-rose-500/15 text-rose-300 border border-rose-500/25'
-        : j.status === 'กำลังทำ'
-        ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25'
-        : 'bg-orange-500/15 text-orange-300 border border-orange-500/25';
-
-      return `
-        <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4 ${blinkClass} ${isCancelled ? 'opacity-80' : ''}"
-             style="--accent-rgb: ${catStyle.accentRgb1}; --accent-rgb-2: ${catStyle.accentRgb2}; background-image: ${catStyle.surfaceBg};">
-          <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background: ${catStyle.leftBarBg};"></div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="font-extrabold text-sm tracking-tight ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.jobLabel)}</span>
-              ${j.booth ? `<span class="px-2.5 py-0.5 rounded-lg bg-white/12 border border-white/15 text-white text-xs font-bold">บูธ ${escapeHtml(j.booth)}</span>` : ''}
-              <span class="px-2.5 py-0.5 rounded-full ${catStyle.badgeBg} text-xs font-semibold">${escapeHtml(j.category)}</span>
-              <span class="px-2.5 py-0.5 rounded-lg ${statusBadgeClass} text-xs font-semibold">${escapeHtml(j.status)}</span>
-              ${overdue ? `<span class="px-2.5 py-0.5 rounded-lg bg-purple-600 text-white text-xs font-semibold">ล่าช้าเกิน 30 นาที</span>` : ''}
-              ${schedDisplay ? `<span class="px-2.5 py-0.5 rounded-lg bg-amber-300/90 text-amber-950 text-xs font-semibold">นัด ${escapeHtml(schedDisplay)}</span>` : ''}
-              ${j.editedBy ? `<span class="px-2 py-0.5 rounded-lg glass-sub text-[11px] font-medium">แก้ไขโดย ${escapeHtml(j.editedBy)} (${escapeHtml(j.editedTimeStr || '')})</span>` : ''}
-            </div>
-            <div class="text-xs theme-muted flex items-center gap-2">
-              <span>แจ้งโดย <b>${escapeHtml(j.createdBy)}</b> • ${timeStr} น.</span>
-              ${isOpen ? `<span data-timer-base="${timerBaseEpoch}" data-timer-is-sched="${isSched ? '1' : '0'}" class="px-2 py-0.5 rounded-md glass-sub text-[11px] font-medium tabular-nums">${timerBadgeText}</span>` : ''}
-            </div>
-          </div>
-
-          <p class="text-sm sm:text-[15px] mb-2.5 whitespace-pre-line font-normal leading-relaxed ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.details)}</p>
-          ${imgsHtml ? `<div class="flex flex-wrap gap-2 mb-2.5">${imgsHtml}</div>` : ''}
-
-          ${isCancelled ? `
-            <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs mb-2.5">
-              <div class="font-bold text-rose-300">ยกเลิกใบงานโดย: ${escapeHtml(j.cancelledBy)} (${escapeHtml(j.cancelledTimeStr || '')} น.)</div>
-              <div class="mt-0.5 theme-muted">เหตุผลการยกเลิก: <b>${escapeHtml(j.cancelReason || '-')}</b></div>
-            </div>
-          ` : ''}
-
-          ${j.acceptedBy && !isCancelled ? `<p class="text-xs text-amber-300 font-semibold mb-2">ผู้รับงาน: ${escapeHtml(j.acceptedBy)}</p>` : ''}
-          ${isDone ? `
-            <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-xs mb-2.5">
-              <div class="font-bold text-emerald-300">ปิดงานโดย: ${escapeHtml(j.completedBy)}</div>
-              <div class="mt-0.5 theme-muted">หมายเหตุ: ${escapeHtml(j.closeNote || '-')}</div>
-              ${closeImgsHtml ? `<div class="flex flex-wrap gap-2 mt-2">${closeImgsHtml}</div>` : ''}
-            </div>
-          ` : ''}
-
-          <!-- Glassy Per-Ticket Chat Box -->
-          <div class="mt-2 rounded-2xl overflow-hidden border border-white/12 glass-chat-surface">
-            <div class="bg-white/[0.04] text-slate-200 px-3 py-1.5 text-[11px] font-medium flex justify-between border-b border-white/10">
-              <span>แชทในใบงานนี้ (${(j.notes || []).length})</span>
-            </div>
-            ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${j.id}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>` : ''}
-            ${pendingNoteImg ? `
-              <div class="px-2.5 py-1.5 bg-white/10 border-t border-white/10 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <img src="${pendingNoteImg}" class="w-9 h-9 object-cover rounded-lg border border-white/20" />
-                  <span class="text-[11px] text-slate-200 font-medium">แนบรูปในแชทใบงานนี้แล้ว</span>
-                </div>
-                <button onclick="clearNotePendingImage('${j.id}')" class="text-xs text-rose-400 font-bold">✕ ลบรูป</button>
-              </div>
-            ` : ''}
-            ${currentUser.role !== 'ผู้เยี่ยมชม' ? `
-              <div class="p-1.5 bg-white/[0.03] border-t border-white/10 flex items-center gap-1">
-                <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งในใบงาน">
-                  📸
-                  <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleNoteImageSelect(event, '${j.id}')" />
-                </label>
-                <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="เลือกรูปส่งในใบงาน">
-                  🖼️
-                  <input type="file" accept="image/*" class="hidden" onchange="handleNoteImageSelect(event, '${j.id}')" />
-                </label>
-                <input id="noteInput_${j.id}" type="text" onpaste="handleNotePaste(event, '${j.id}')" onkeydown="if(event.key==='Enter') addPostSubmitNote('${j.id}')" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 px-3 py-1.5 rounded-full glass-input text-base sm:text-xs outline-none focus:ring-2 focus:ring-rose-500/40" />
-                <button onclick="addPostSubmitNote('${j.id}')" class="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 active:scale-95 text-white text-xs font-bold transition">ส่ง</button>
-              </div>
-            ` : ''}
-          </div>
-
-          <div class="flex flex-wrap gap-2 justify-end pt-2.5 mt-2.5 border-t" style="border-color: var(--border);">
-            ${actionsHtml}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    document.querySelectorAll('[data-ticket-chat-id]').forEach(el => {
-      const id = el.getAttribute('data-ticket-chat-id');
-      if (wasAtBottom[id] === false && scrollPositions[id] !== undefined) {
-        el.scrollTop = scrollPositions[id];
-      } else {
-        el.scrollTop = el.scrollHeight;
-      }
+    // วาดใหม่เฉพาะการ์ดที่ข้อมูลเปลี่ยน การ์ดที่เหมือนเดิมใช้ของเดิม (เร็วขึ้นมาก และช่องพิมพ์/การเลื่อนไม่หลุด)
+    const ctx = { blinkEnabled, blinkStyleClass, now };
+    const prevNodes = new Map();
+    Array.from(container.children).forEach(el => {
+      const id = el.getAttribute('data-job-card');
+      if (id) prevNodes.set(id, el);
+      else el.remove();
     });
-    if (activeInputId && activeInputVal.length > 0) {
+
+    const replaced = [];
+    const nextNodes = filtered.map(j => {
+      const pendingNoteImg = notePendingImages[j.id] || '';
+      const key = [
+        jobContentSig(j), currentUser.role, currentUser.name, blinkEnabled ? 1 : 0, blinkStyleClass,
+        isJobOverdue(j) ? 1 : 0, pendingNoteImg ? pendingNoteImg.length : 0
+      ].join('\u0002');
+      const existing = prevNodes.get(String(j.id));
+      if (existing && existing.__renderKey === key) {
+        prevNodes.delete(String(j.id));
+        return existing;
+      }
+      const tpl = document.createElement('template');
+      tpl.innerHTML = buildJobCardHtml(j, ctx).trim();
+      const el = tpl.content.firstElementChild;
+      el.setAttribute('data-job-card', String(j.id));
+      el.__renderKey = key;
+      if (existing) {
+        const oldChat = existing.querySelector('[data-ticket-chat-id]');
+        replaced.push({
+          el,
+          scrollTop: oldChat ? oldChat.scrollTop : null,
+          atBottom: oldChat ? (oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight) < 36 : true
+        });
+      } else {
+        replaced.push({ el, scrollTop: null, atBottom: true });
+      }
+      return el;
+    });
+
+    prevNodes.forEach(el => el.remove());
+    nextNodes.forEach((el, i) => {
+      const cur = container.children[i];
+      if (cur !== el) container.insertBefore(el, cur || null);
+    });
+    while (container.children.length > nextNodes.length) container.lastElementChild.remove();
+
+    replaced.forEach(({ el, scrollTop, atBottom }) => {
+      const chat = el.querySelector('[data-ticket-chat-id]');
+      if (!chat) return;
+      if (!atBottom && scrollTop !== null) chat.scrollTop = scrollTop;
+      else chat.scrollTop = chat.scrollHeight;
+    });
+
+    refreshTimerBadges(now);
+
+    if (activeInputId && document.activeElement !== activeEl) {
       const restoredInput = document.getElementById(activeInputId);
       if (restoredInput) {
         restoredInput.value = activeInputVal;
@@ -3768,6 +4060,166 @@
     }
   }
 
+  function buildJobCardHtml(j, ctx) {
+    const { blinkEnabled, blinkStyleClass, now } = ctx;
+    const isCancelled = j.status === 'ยกเลิกใบงาน';
+    const isDone = j.status === 'งานเสร็จแล้ว';
+    const isOpen = !isCancelled && !isDone;
+    const overdue = isJobOverdue(j);
+    const catStyle = getCategoryColorStyle(j);
+    const blinkClass = (blinkEnabled && isOpen) ? blinkStyleClass : '';
+    const timeStr = new Date(j.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    const schedDisplay = formatThaiSchedule(j.scheduledDate, j.scheduledTime);
+    const isSched = j.category === 'งานนัดหมาย' && getScheduledEpoch(j) !== null;
+    const timerBaseEpoch = getJobTimerBaseEpoch(j);
+    const timerBadgeText = formatJobElapsedBadge(isSched, timerBaseEpoch, now);
+    const totalPhotosCount = collectAllJobPhotos(j).length;
+
+    const imgsHtml = (j.images || []).map((src, idx) => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)} - รูปที่ ${idx + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-16 h-16 object-cover rounded-xl border border-white/15 cursor-pointer hover:opacity-85 transition" />`).join('');
+    const closeImgsHtml = (j.closeImages || []).map((src, idx) => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)} - รูปปิดงานที่ ${idx + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-16 h-16 object-cover rounded-xl border-2 border-emerald-400 cursor-pointer hover:opacity-85 transition" />`).join('');
+
+    const notesChatHtml = (j.notes || []).map(n => {
+      const isMe = n.sender === currentUser?.name;
+      const avatarSrc = safeImgSrc(n.avatar);
+      const noteImgHtml = n.image ? `<img src="${safeMediaSrc(n.image)}" data-caption="รูปในแชทใบงาน ${escapeHtml(j.jobLabel)} จาก ${escapeHtml(n.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[160px] rounded-xl mt-1 cursor-pointer border border-white/20" />` : '';
+
+      if (isMe) {
+        return `
+          <div class="flex flex-col items-end">
+            <span class="text-[10px] text-slate-300 font-medium mb-0.5">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
+            <div class="flex items-end gap-1.5 max-w-[88%]">
+              <span class="text-[10px] text-slate-400">${escapeHtml(n.time)}</span>
+              <div class="px-3 py-1.5 rounded-2xl rounded-tr-none text-xs shadow bg-emerald-500/20 border border-emerald-400/30 text-emerald-50">
+                ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
+                ${noteImgHtml}
+              </div>
+              <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white/25" />
+            </div>
+          </div>
+        `;
+      } else {
+        return `
+          <div class="flex flex-col items-start">
+            <span class="text-[10px] text-slate-300 font-medium mb-0.5 ml-7">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
+            <div class="flex items-end gap-1.5 max-w-[88%]">
+              <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white/25" />
+              <div class="px-3 py-1.5 rounded-2xl rounded-tl-none text-xs shadow bg-white/10 border border-white/15 text-slate-100">
+                ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
+                ${noteImgHtml}
+              </div>
+              <span class="text-[10px] text-slate-400">${escapeHtml(n.time)}</span>
+            </div>
+          </div>
+        `;
+      }
+    }).join('');
+
+    const pendingNoteImg = notePendingImages[j.id];
+
+    let actionsHtml = '';
+    if (currentUser.role === 'กลุ่ม Counter' && isOpen) {
+      actionsHtml += `<button onclick="openEditJobModal(${jsArg(j.id)})" class="min-h-[34px] px-3 py-1.5 rounded-xl glass-sub hover:opacity-85 text-xs font-semibold transition">แก้ไข</button>`;
+      actionsHtml += `<button onclick="sendFollowUpAlert(${jsArg(j.id)})" class="min-h-[34px] px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition">ตามงาน (${Number(j.followUpCount) || 0})</button>`;
+      actionsHtml += `<button onclick="openCancelJobModal(${jsArg(j.id)})" class="min-h-[34px] px-3 py-1.5 rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white text-xs font-semibold transition">ยกเลิกใบงาน</button>`;
+    }
+    if (currentUser.role === 'กลุ่ม Counter' && isCancelled) {
+      actionsHtml += `<button onclick="restoreCancelledJob(${jsArg(j.id)})" class="min-h-[34px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">กู้คืนใบงาน</button>`;
+    }
+    if (currentUser.role === 'Electrical' && isOpen) {
+      if (j.status === 'รอรับใบงาน') {
+        actionsHtml += `<button onclick="acceptJob(${jsArg(j.id)})" class="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-sm transition">รับใบงาน</button>`;
+      }
+      actionsHtml += `<button onclick="openCloseJobModal(${jsArg(j.id)})" class="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition">ปิดงาน</button>`;
+    }
+    const lineBtnLabel = totalPhotosCount > 0 ? `แชร์รูปเข้า LINE (${totalPhotosCount} รูป)` : `แชร์ LINE`;
+    actionsHtml += `<button onclick="shareJobToLine(${jsArg(j.id)})" class="min-h-[34px] px-3 py-1.5 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-semibold transition">${lineBtnLabel}</button>`;
+
+    const statusBadgeClass = isDone
+      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
+      : isCancelled
+      ? 'bg-rose-500/15 text-rose-300 border border-rose-500/25'
+      : j.status === 'กำลังทำ'
+      ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25'
+      : 'bg-orange-500/15 text-orange-300 border border-orange-500/25';
+
+    return `
+      <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4 ${blinkClass} ${isCancelled ? 'opacity-80' : ''}"
+           style="--accent-rgb: ${catStyle.accentRgb1}; --accent-rgb-2: ${catStyle.accentRgb2}; background-image: ${catStyle.surfaceBg};">
+        <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background: ${catStyle.leftBarBg};"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-extrabold text-sm tracking-tight ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.jobLabel)}</span>
+            ${j.booth ? `<span class="px-2.5 py-0.5 rounded-lg bg-white/12 border border-white/15 text-white text-xs font-bold">บูธ ${escapeHtml(j.booth)}</span>` : ''}
+            <span class="px-2.5 py-0.5 rounded-full ${catStyle.badgeBg} text-xs font-semibold">${escapeHtml(j.category)}</span>
+            <span class="px-2.5 py-0.5 rounded-lg ${statusBadgeClass} text-xs font-semibold">${escapeHtml(j.status)}</span>
+            ${overdue ? `<span class="px-2.5 py-0.5 rounded-lg bg-purple-600 text-white text-xs font-semibold">ล่าช้าเกิน 30 นาที</span>` : ''}
+            ${schedDisplay ? `<span class="px-2.5 py-0.5 rounded-lg bg-amber-300/90 text-amber-950 text-xs font-semibold">นัด ${escapeHtml(schedDisplay)}</span>` : ''}
+            ${j.editedBy ? `<span class="px-2 py-0.5 rounded-lg glass-sub text-[11px] font-medium">แก้ไขโดย ${escapeHtml(j.editedBy)} (${escapeHtml(j.editedTimeStr || '')})</span>` : ''}
+          </div>
+          <div class="text-xs theme-muted flex items-center gap-2">
+            <span>แจ้งโดย <b>${escapeHtml(j.createdBy)}</b> • ${timeStr} น.</span>
+            ${isOpen ? `<span data-timer-base="${Number(timerBaseEpoch) || 0}" data-timer-is-sched="${isSched ? '1' : '0'}" class="px-2 py-0.5 rounded-md glass-sub text-[11px] font-medium tabular-nums">${timerBadgeText}</span>` : ''}
+          </div>
+        </div>
+
+        <p class="text-sm sm:text-[15px] mb-2.5 whitespace-pre-line font-normal leading-relaxed ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.details)}</p>
+        ${imgsHtml ? `<div class="flex flex-wrap gap-2 mb-2.5">${imgsHtml}</div>` : ''}
+
+        ${isCancelled ? `
+          <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs mb-2.5">
+            <div class="font-bold text-rose-300">ยกเลิกใบงานโดย: ${escapeHtml(j.cancelledBy)} (${escapeHtml(j.cancelledTimeStr || '')} น.)</div>
+            <div class="mt-0.5 theme-muted">เหตุผลการยกเลิก: <b>${escapeHtml(j.cancelReason || '-')}</b></div>
+          </div>
+        ` : ''}
+
+        ${j.acceptedBy && !isCancelled ? `<p class="text-xs text-amber-300 font-semibold mb-2">ผู้รับงาน: ${escapeHtml(j.acceptedBy)}</p>` : ''}
+        ${isDone ? `
+          <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-xs mb-2.5">
+            <div class="font-bold text-emerald-300">ปิดงานโดย: ${escapeHtml(j.completedBy)}</div>
+            <div class="mt-0.5 theme-muted">หมายเหตุ: ${escapeHtml(j.closeNote || '-')}</div>
+            ${closeImgsHtml ? `<div class="flex flex-wrap gap-2 mt-2">${closeImgsHtml}</div>` : ''}
+          </div>
+        ` : ''}
+
+        <!-- Glassy Per-Ticket Chat Box -->
+        <div class="mt-2 rounded-2xl overflow-hidden border border-white/12 glass-chat-surface">
+          <div class="bg-white/[0.04] text-slate-200 px-3 py-1.5 text-[11px] font-medium flex justify-between border-b border-white/10">
+            <span>แชทในใบงานนี้ (${(j.notes || []).length})</span>
+          </div>
+          ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${escapeHtml(j.id)}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>` : ''}
+          ${pendingNoteImg ? `
+            <div class="px-2.5 py-1.5 bg-white/10 border-t border-white/10 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <img src="${safeMediaSrc(pendingNoteImg)}" class="w-9 h-9 object-cover rounded-lg border border-white/20" />
+                <span class="text-[11px] text-slate-200 font-medium">แนบรูปในแชทใบงานนี้แล้ว</span>
+              </div>
+              <button onclick="clearNotePendingImage(${jsArg(j.id)})" class="text-xs text-rose-400 font-bold">✕ ลบรูป</button>
+            </div>
+          ` : ''}
+          ${currentUser.role !== 'ผู้เยี่ยมชม' ? `
+            <div class="p-1.5 bg-white/[0.03] border-t border-white/10 flex items-center gap-1">
+              <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งในใบงาน">
+                📸
+                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleNoteImageSelect(event, ${jsArg(j.id)})" />
+              </label>
+              <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="เลือกรูปส่งในใบงาน">
+                🖼️
+                <input type="file" accept="image/*" class="hidden" onchange="handleNoteImageSelect(event, ${jsArg(j.id)})" />
+              </label>
+              <input id="noteInput_${escapeHtml(j.id)}" type="text" onpaste="handleNotePaste(event, ${jsArg(j.id)})" onkeydown="if(event.key==='Enter') addPostSubmitNote(${jsArg(j.id)})" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 px-3 py-1.5 rounded-full glass-input text-base sm:text-xs outline-none focus:ring-2 focus:ring-rose-500/40" />
+              <button onclick="addPostSubmitNote(${jsArg(j.id)})" class="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 active:scale-95 text-white text-xs font-bold transition">ส่ง</button>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="flex flex-wrap gap-2 justify-end pt-2.5 mt-2.5 border-t" style="border-color: var(--border);">
+          ${actionsHtml}
+        </div>
+      </div>
+    `;
+  }
+
   // ==================== GLASSY FLOATING GROUP CHAT (<50ms) ====================
   function toggleLineChat(forceOpen = null) {
     const body = document.getElementById('lineChatBody');
@@ -3776,12 +4228,19 @@
 
     body.classList.toggle('hidden', !isChatExpanded);
     icon.textContent = isChatExpanded ? '▼ ย่อ' : '▲ เปิด';
+    try { localStorage.setItem('jt_chat_expanded', isChatExpanded ? '1' : '0'); } catch (e) {}
+    syncChatOpenSpacing();
 
     if (isChatExpanded) {
       unreadChatCount = 0;
       updateChatBadge();
       renderChatMessages(true);
     }
+  }
+
+  function syncChatOpenSpacing() {
+    const widgetVisible = !document.getElementById('lineChatWidget').classList.contains('hidden');
+    document.body.classList.toggle('chat-open', widgetVisible && isChatExpanded);
   }
 
   function updateChatBadge() {
@@ -3881,7 +4340,7 @@
     box.innerHTML = chatMessages.map(m => {
       const isMe = m.sender === currentUser?.name;
       const t = new Date(m.timestamp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-      const imgTag = m.image ? `<img src="${m.image}" data-caption="รูปภาพจาก ${escapeHtml(m.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[180px] rounded-xl mt-1 cursor-pointer border border-white/20" />` : '';
+      const imgTag = m.image ? `<img src="${safeMediaSrc(m.image)}" data-caption="รูปภาพจาก ${escapeHtml(m.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[180px] rounded-xl mt-1 cursor-pointer border border-white/20" />` : '';
 
       if (isMe) {
         return `
@@ -3983,7 +4442,7 @@
       } else if (schedEpoch !== null && Date.now() < schedEpoch) {
         durationMins = 'รอถึงเวลานัดหมาย';
       }
-      const thumbs = [...(j.images || []), ...(j.closeImages || [])].map(src => `<img src="${src}" data-caption="${escapeHtml(j.jobLabel)}" decoding="async" onclick="openLightboxFromEl(this)" class="w-9 h-9 object-cover rounded-lg border cursor-pointer inline-block mr-1" />`).join('');
+      const thumbs = [...(j.images || []), ...(j.closeImages || [])].map(src => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)}" decoding="async" onclick="openLightboxFromEl(this)" class="w-9 h-9 object-cover rounded-lg border cursor-pointer inline-block mr-1" />`).join('');
 
       return `
         <tr class="border-b hover:bg-white/[0.03] align-top" style="border-color: var(--border);">
@@ -4067,8 +4526,10 @@
         ].filter(Boolean).join('\n');
       })
     ];
-    navigator.clipboard.writeText(lines.join('\n'));
-    showToast('คัดลอกสำเร็จ', 'คัดลอกสรุปใบงานแบบละเอียดลงคลิปบอร์ดสำหรับวางใน LINE แล้ว');
+    copyTextToClipboard(lines.join('\n')).then(ok => {
+      if (ok) showToast('คัดลอกสำเร็จ', 'คัดลอกสรุปใบงานแบบละเอียดลงคลิปบอร์ดสำหรับวางใน LINE แล้ว');
+      else showToast('คัดลอกไม่สำเร็จ', 'เบราว์เซอร์ไม่อนุญาตให้คัดลอก ลองใช้ปุ่มบันทึก PDF หรือ CSV แทน');
+    });
   }
 
   function exportJobsPDF() {
@@ -4147,6 +4608,8 @@
     pendingWriteOps.clear();
     jobWriteQueues.clear();
     followUpCooldowns.clear();
+    incompleteJobIds.clear();
+    incompleteChatIds.clear();
     await Promise.all([
       idbSet('jt_jobs_cache', []),
       idbSet('jt_chat_backup', [])
@@ -4464,8 +4927,23 @@
   }
 
   function toggleFullscreen() {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
-    else document.exitFullscreen().catch(() => {});
+    const el = document.documentElement;
+    const isFull = document.fullscreenElement || document.webkitFullscreenElement;
+    try {
+      if (!isFull) {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!req) {
+          showToast('อุปกรณ์นี้ไม่รองรับโหมดเต็มจอ', 'บน iPhone ให้กดแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" เพื่อเปิดแบบเต็มจอ');
+          return;
+        }
+        const r = req.call(el);
+        if (r && typeof r.catch === 'function') r.catch(() => {});
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        const r = exit && exit.call(document);
+        if (r && typeof r.catch === 'function') r.catch(() => {});
+      }
+    } catch (e) {}
   }
 
   function escapeHtml(str) {
