@@ -153,6 +153,18 @@
         padding-bottom: 470px;
       }
     }
+
+    /* หน้าต่างป๊อปอัป: ถ้าสูงกว่าจอ (มือถือจอเล็ก/ตะแคงจอ) เลื่อนดูได้ครบทุกปุ่ม ไม่โดนตัดหัวท้าย */
+    [id$="Modal"].fixed {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    [id$="Modal"].fixed > * {
+      margin-top: auto;
+      margin-bottom: auto;
+      flex-shrink: 0;
+    }
   </style>
   <!-- สไตล์ Tailwind สร้างไว้ล่วงหน้า (เล็กและเร็วกว่าตัวแปลงสดจาก CDN): ต้องอยู่ท้าย head ให้ลำดับเหมือนเดิม
        ถ้าโหลดไฟล์ไม่ได้ จะใช้ตัวแปลงสดจาก CDN แทนอัตโนมัติ -->
@@ -338,7 +350,8 @@
 <!-- MAIN APP SCREEN -->
 <div id="appScreen" class="hidden">
   <!-- Frosted Glass Header -->
-  <header class="sticky top-0 z-30 glass-header">
+  <!-- มือถือ: หัวเว็บเลื่อนตามหน้า (ไม่ค้างกินพื้นที่จอ) / จอใหญ่: ค้างอยู่ด้านบนเหมือนเดิม -->
+  <header class="relative sm:sticky top-0 z-30 glass-header">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3">
       <div class="flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex items-center gap-3">
@@ -365,24 +378,25 @@
       </div>
 
       <!-- Glassy Toolbar -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar smooth-scroll-box mt-2.5 pt-2.5 border-t" style="border-color: var(--border);">
-        <button onclick="openSummaryModal()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/10 text-white text-xs font-semibold transition">
+      <!-- มือถือ: ปุ่มเรียง 3 ช่องเห็นครบทุกปุ่ม (รวมออกจากระบบ) / จอใหญ่: เรียงแถวเดียวเหมือนเดิม -->
+      <div class="grid grid-cols-3 gap-1.5 sm:flex sm:items-center sm:overflow-x-auto no-scrollbar smooth-scroll-box mt-2.5 pt-2.5 border-t" style="border-color: var(--border);">
+        <button onclick="openSummaryModal()" class="shrink-0 w-full sm:w-auto min-h-[42px] sm:min-h-[34px] px-2 sm:px-3 py-1.5 whitespace-nowrap rounded-xl bg-white/12 hover:bg-white/20 border border-white/10 text-white text-xs font-semibold transition">
           สรุปใบงาน
         </button>
-        <button onclick="toggleLineChat(true)" class="relative shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-semibold transition">
+        <button onclick="toggleLineChat(true)" class="relative shrink-0 w-full sm:w-auto min-h-[42px] sm:min-h-[34px] px-2 sm:px-3 py-1.5 whitespace-nowrap rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-semibold transition">
           แชททีม
           <span id="chatUnreadBadge" class="hidden -top-1 -right-1 absolute bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
         </button>
-        <button onclick="openSettingsModal()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl glass-sub hover:opacity-85 text-xs font-medium transition">
+        <button onclick="openSettingsModal()" class="shrink-0 w-full sm:w-auto min-h-[42px] sm:min-h-[34px] px-2 sm:px-3 py-1.5 whitespace-nowrap rounded-xl glass-sub hover:opacity-85 text-xs font-medium transition">
           เสียง / กรอบ
         </button>
-        <button onclick="toggleFullscreen()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl glass-sub hover:opacity-85 text-xs font-medium transition">
+        <button onclick="toggleFullscreen()" class="shrink-0 w-full sm:w-auto min-h-[42px] sm:min-h-[34px] px-2 sm:px-3 py-1.5 whitespace-nowrap rounded-xl glass-sub hover:opacity-85 text-xs font-medium transition">
           เต็มจอ
         </button>
-        <button id="btnResetJobs" onclick="openResetModal()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
+        <button id="btnResetJobs" onclick="openResetModal()" class="shrink-0 w-full sm:w-auto min-h-[42px] sm:min-h-[34px] px-2 sm:px-3 py-1.5 whitespace-nowrap rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
           รีเซ็ตนับ 1
         </button>
-        <button onclick="handleLogout()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white text-xs font-semibold ml-auto transition">
+        <button onclick="handleLogout()" class="shrink-0 w-full sm:w-auto min-h-[42px] sm:min-h-[34px] px-2 sm:px-3 py-1.5 whitespace-nowrap rounded-xl bg-rose-600/85 hover:bg-rose-600 text-white text-xs font-semibold sm:ml-auto transition">
           ออกจากระบบ
         </button>
       </div>
@@ -572,7 +586,7 @@
 </div>
 
 <!-- FLOATING GLASSY GROUP CHAT WIDGET -->
-<div id="lineChatWidget" class="hidden fixed inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-4 sm:right-4 z-40 sm:w-[370px] shadow-2xl rounded-3xl overflow-hidden border border-white/15 flex flex-col glass-panel">
+<div id="lineChatWidget" class="hidden fixed inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-4 sm:right-4 z-[35] sm:w-[370px] shadow-2xl rounded-3xl overflow-hidden border border-white/15 flex flex-col glass-panel">
   <div onclick="toggleLineChat()" class="cursor-pointer bg-slate-950/90 text-white px-4 py-3 flex items-center justify-between select-none border-b border-white/10">
     <div class="flex items-center gap-2">
       <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -599,16 +613,16 @@
     </div>
 
     <div class="p-2 bg-slate-950/85 border-t border-white/10 flex items-center gap-1.5">
-      <label class="cursor-pointer p-2 rounded-xl hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งแชท">
+      <label class="shrink-0 cursor-pointer p-2 rounded-xl hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งแชท">
         📸
         <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleChatImage(event)" />
       </label>
-      <label class="cursor-pointer p-2 rounded-xl hover:bg-white/10 text-slate-200 text-base" title="เลือกรูปส่งแชท">
+      <label class="shrink-0 cursor-pointer p-2 rounded-xl hover:bg-white/10 text-slate-200 text-base" title="เลือกรูปส่งแชท">
         🖼️
         <input type="file" accept="image/*" class="hidden" onchange="handleChatImage(event)" />
       </label>
-      <input id="chatInput" type="text" onpaste="handleChatPaste(event)" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 px-3.5 py-2 rounded-full glass-input text-base sm:text-sm outline-none focus:ring-2 focus:ring-rose-500/40" />
-      <button onclick="sendChatMessage()" class="px-4 py-2 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 active:scale-95 text-white font-bold rounded-full text-xs shadow-sm transition">
+      <input id="chatInput" type="text" onpaste="handleChatPaste(event)" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 min-w-0 px-3.5 py-2 rounded-full glass-input text-base sm:text-sm outline-none focus:ring-2 focus:ring-rose-500/40" />
+      <button onclick="sendChatMessage()" class="shrink-0 px-4 py-2 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 active:scale-95 text-white font-bold rounded-full text-xs shadow-sm transition">
         ส่ง
       </button>
     </div>
@@ -684,7 +698,7 @@
           <input id="optSound" type="checkbox" checked onchange="savePreferences()" class="w-5 h-5 accent-rose-600" />
         </label>
         <div class="flex gap-2 items-center">
-          <select id="optSoundType" onchange="savePreferences()" class="flex-1 p-2.5 rounded-xl glass-input text-xs">
+          <select id="optSoundType" onchange="savePreferences()" class="flex-1 min-w-0 p-2.5 rounded-xl glass-input text-xs">
             <option value="tritone">iOS Tri-tone (3 โน้ตใสสไตล์ iPhone)</option>
             <option value="note">iOS Note (2 โน้ตนุ่มนวลสไตล์ iOS)</option>
             <option value="reflection">iOS Reflection (3 โน้ตละมุนสไตล์ iOS)</option>
@@ -2781,7 +2795,7 @@
 
     const canCreate = currentUser.role === 'กลุ่ม Counter';
     document.getElementById('createJobSection').style.display = canCreate ? 'block' : 'none';
-    document.getElementById('btnResetJobs').style.display = canCreate ? 'inline-block' : 'none';
+    document.getElementById('btnResetJobs').style.display = canCreate ? '' : 'none';
 
     startContinuousRefreshRateMonitor();
     restoreJobsBackupFromLocal();
@@ -4524,16 +4538,16 @@
           ` : ''}
           ${currentUser.role !== 'ผู้เยี่ยมชม' ? `
             <div class="p-1.5 bg-white/[0.03] border-t border-white/10 flex items-center gap-1">
-              <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งในใบงาน">
+              <label class="shrink-0 cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งในใบงาน">
                 📸
                 <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleNoteImageSelect(event, ${jsArg(j.id)})" />
               </label>
-              <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="เลือกรูปส่งในใบงาน">
+              <label class="shrink-0 cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="เลือกรูปส่งในใบงาน">
                 🖼️
                 <input type="file" accept="image/*" class="hidden" onchange="handleNoteImageSelect(event, ${jsArg(j.id)})" />
               </label>
-              <input id="noteInput_${escapeHtml(j.id)}" type="text" onpaste="handleNotePaste(event, ${jsArg(j.id)})" onkeydown="if(event.key==='Enter') addPostSubmitNote(${jsArg(j.id)})" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 px-3 py-1.5 rounded-full glass-input text-base sm:text-xs outline-none focus:ring-2 focus:ring-rose-500/40" />
-              <button onclick="addPostSubmitNote(${jsArg(j.id)})" class="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 active:scale-95 text-white text-xs font-bold transition">ส่ง</button>
+              <input id="noteInput_${escapeHtml(j.id)}" type="text" onpaste="handleNotePaste(event, ${jsArg(j.id)})" onkeydown="if(event.key==='Enter') addPostSubmitNote(${jsArg(j.id)})" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 min-w-0 px-3 py-1.5 rounded-full glass-input text-base sm:text-xs outline-none focus:ring-2 focus:ring-rose-500/40" />
+              <button onclick="addPostSubmitNote(${jsArg(j.id)})" class="shrink-0 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 active:scale-95 text-white text-xs font-bold transition">ส่ง</button>
             </div>
           ` : ''}
         </div>
