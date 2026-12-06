@@ -513,7 +513,7 @@
           <button onclick="document.getElementById('searchInput').value=''; scheduleRenderJobs(true);" class="absolute right-3 top-2.5 text-xs theme-muted hover:text-white">✕</button>
         </div>
       </div>
-      <div id="jobsList" class="space-y-3.5"></div>
+      <div id="jobsList" class="flex flex-col gap-3.5"></div>
     </section>
   </main>
 </div>
@@ -1066,112 +1066,195 @@
     return idbPromise;
   }
 
-  async function idbSet(key, val) {
-    const db = await openOfflineDB();
-    if (!db) return false;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(val, key);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-      } catch (e) {
-        resolve(false);
-      }
-    });
-  }
+  // สำรองข้อมูลลงเครื่องแบบทีละรายการ: เขียนเฉพาะใบงาน/ข้อความที่เปลี่ยน และรวมการบันทึกเป็นชุด
+  // (เดิมคัดลอกใบงานทั้งหมดพร้อมรูปใหม่ทั้งก้อนทุกครั้งที่มีอะไรเปลี่ยน ทำให้เครื่องค้างเมื่อใบงานเยอะ)
+  function createLocalBackup({ prefix, indexKey, legacyKey, limit, pick, sig, lightweight, lsLimit }) {
+    const savedSigs = new Map();
+    let timer = null;
+    let flushing = null;
 
-  async function idbGet(key) {
-    const db = await openOfflineDB();
-    if (!db) return null;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = () => resolve(req.result ?? null);
-        req.onerror = () => resolve(null);
-      } catch (e) {
-        resolve(null);
-      }
-    });
-  }
-
-  async function saveJobsBackupToLocal() {
-    const slice = jobs.slice(0, 150);
-    const saved = await idbSet('jt_jobs_cache', slice);
-    if (!saved) {
-      try {
-        const lightweight = slice.slice(0, 50).map(j => ({ ...j, images: [], closeImages: [] }));
-        localStorage.setItem('jt_jobs_cache', JSON.stringify(lightweight));
-      } catch (e) {}
+    async function flush() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (flushing) { await flushing; }
+      flushing = (async () => {
+        const list = pick().slice(0, limit);
+        const db = await openOfflineDB();
+        if (!db) {
+          try { localStorage.setItem(legacyKey, JSON.stringify(list.slice(0, lsLimit).map(lightweight))); } catch (e) {}
+          return;
+        }
+        const ids = list.map(x => x.id);
+        const idSet = new Set(ids);
+        const changed = [];
+        list.forEach(x => {
+          const sg = sig(x);
+          if (savedSigs.get(x.id) !== sg) changed.push([x, sg]);
+        });
+        const removed = [...savedSigs.keys()].filter(id => !idSet.has(id));
+        await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            const store = tx.objectStore(IDB_STORE);
+            changed.forEach(([x]) => store.put(x, prefix + x.id));
+            removed.forEach(id => store.delete(prefix + id));
+            store.put(ids, indexKey);
+            tx.oncomplete = () => {
+              changed.forEach(([x, sg]) => savedSigs.set(x.id, sg));
+              removed.forEach(id => savedSigs.delete(id));
+              resolve();
+            };
+            tx.onerror = tx.onabort = () => resolve();
+          } catch (e) { resolve(); }
+        });
+      })();
+      try { await flushing; } finally { flushing = null; }
     }
+
+    return {
+      // เรียกได้ถี่ ๆ: รวมเป็นการบันทึกครั้งเดียวหลังข้อมูลนิ่ง
+      schedule() {
+        if (timer) return;
+        timer = setTimeout(() => { timer = null; flush(); }, 1200);
+      },
+      flush,
+      async restore() {
+        const db = await openOfflineDB();
+        if (!db) {
+          try {
+            const cached = JSON.parse(localStorage.getItem(legacyKey) || '[]');
+            return { list: Array.isArray(cached) ? cached : [], lightweight: true };
+          } catch (e) { return { list: [], lightweight: true }; }
+        }
+        const result = await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const store = tx.objectStore(IDB_STORE);
+            const out = { ids: null, items: new Map(), legacy: null, keys: [] };
+            const idxReq = store.get(indexKey);
+            idxReq.onsuccess = () => {
+              out.ids = Array.isArray(idxReq.result) ? idxReq.result : null;
+              if (out.ids) {
+                out.ids.forEach(id => {
+                  const r = store.get(prefix + id);
+                  r.onsuccess = () => { if (r.result) out.items.set(id, r.result); };
+                });
+              } else {
+                const lr = store.get(legacyKey); // ข้อมูลสำรองรูปแบบเดิม (ก่อนอัปเดต)
+                lr.onsuccess = () => { out.legacy = Array.isArray(lr.result) ? lr.result : null; };
+              }
+            };
+            if (store.getAllKeys) {
+              const kr = store.getAllKeys();
+              kr.onsuccess = () => { out.keys = kr.result || []; };
+            }
+            tx.oncomplete = () => resolve(out);
+            tx.onerror = tx.onabort = () => resolve(out);
+          } catch (e) { resolve({ ids: null, items: new Map(), legacy: null, keys: [] }); }
+        });
+        let list;
+        if (result.ids) {
+          list = result.ids.map(id => result.items.get(id)).filter(Boolean);
+          list.forEach(x => savedSigs.set(x.id, sig(x)));
+        } else {
+          list = result.legacy || [];
+        }
+        // เก็บกวาด: รายการที่ค้างอยู่แต่ไม่อยู่ในดัชนี และข้อมูลสำรองรูปแบบเดิม
+        const keep = new Set((result.ids || []).map(id => prefix + id));
+        const stale = result.keys.filter(k => typeof k === 'string' && k.startsWith(prefix) && !keep.has(k));
+        if (stale.length || result.legacy) {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            const store = tx.objectStore(IDB_STORE);
+            stale.forEach(k => store.delete(k));
+            if (result.legacy) store.delete(legacyKey);
+          } catch (e) {}
+        }
+        return { list, lightweight: false };
+      },
+      async clear() {
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (flushing) { try { await flushing; } catch (e) {} }
+        try { localStorage.removeItem(legacyKey); } catch (e) {}
+        const db = await openOfflineDB();
+        if (!db) { savedSigs.clear(); return; }
+        await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            const store = tx.objectStore(IDB_STORE);
+            const done = () => resolve();
+            tx.oncomplete = done;
+            tx.onerror = tx.onabort = done;
+            store.delete(indexKey);
+            store.delete(legacyKey);
+            if (store.getAllKeys) {
+              const kr = store.getAllKeys();
+              kr.onsuccess = () => (kr.result || []).forEach(k => {
+                if (typeof k === 'string' && k.startsWith(prefix)) store.delete(k);
+              });
+            } else {
+              [...savedSigs.keys()].forEach(id => store.delete(prefix + id));
+            }
+          } catch (e) { resolve(); }
+        });
+        savedSigs.clear();
+      }
+    };
+  }
+
+  const jobsBackup = createLocalBackup({
+    prefix: 'jt_job:',
+    indexKey: 'jt_jobs_index',
+    legacyKey: 'jt_jobs_cache',
+    limit: 150,
+    pick: () => jobs,
+    sig: (j) => jobContentSig(j),
+    lightweight: (j) => ({ ...j, images: [], closeImages: [] }),
+    lsLimit: 50
+  });
+
+  const chatBackup = createLocalBackup({
+    prefix: 'jt_msg:',
+    indexKey: 'jt_chat_index',
+    legacyKey: 'jt_chat_backup',
+    limit: 150,
+    pick: () => chatMessages.slice(-150),
+    sig: (m) => `${m.id}|${m.image ? String(m.image).length : 0}|${m.avatar ? String(m.avatar).length : 0}`,
+    lightweight: (m) => ({ ...m, image: '' }),
+    lsLimit: 60
+  });
+
+  function saveJobsBackupToLocal() {
+    jobsBackup.schedule();
+  }
+
+  function saveChatBackupToLocal() {
+    chatBackup.schedule();
   }
 
   async function restoreJobsBackupFromLocal() {
     if (Date.now() < resetLockUntil || isResettingInProgress) return;
-    const idbCached = await idbGet('jt_jobs_cache');
-    if (Array.isArray(idbCached) && idbCached.length > 0 && jobs.length === 0) {
-      const valid = idbCached.filter(j => !isRecordBeforeReset(j));
-      if (valid.length > 0) {
-        jobs = valid;
-        lastJobsFingerprint = computeJobsFingerprint(jobs);
-        renderGlassyStats();
-        renderCategoryCards();
-        scheduleRenderJobs(true);
-      }
-      return;
-    }
-    try {
-      const cached = JSON.parse(localStorage.getItem('jt_jobs_cache') || '[]');
-      if (Array.isArray(cached) && cached.length > 0 && jobs.length === 0) {
-        const valid = cached.filter(j => !isRecordBeforeReset(j));
-        if (valid.length > 0) {
-          valid.forEach(j => incompleteJobIds.add(j.id)); // สำรองแบบย่อไม่มีรูป
-          jobs = valid;
-          lastJobsFingerprint = computeJobsFingerprint(jobs);
-          renderGlassyStats();
-          renderCategoryCards();
-          scheduleRenderJobs(true);
-        }
-      }
-    } catch (e) {}
-  }
-
-  async function saveChatBackupToLocal() {
-    const slice = chatMessages.slice(-150);
-    const saved = await idbSet('jt_chat_backup', slice);
-    if (!saved) {
-      try {
-        const lightweight = slice.slice(-60).map(m => ({ ...m, image: '' }));
-        localStorage.setItem('jt_chat_backup', JSON.stringify(lightweight));
-      } catch (e) {}
-    }
+    const { list, lightweight } = await jobsBackup.restore();
+    if (!Array.isArray(list) || list.length === 0 || jobs.length > 0) return;
+    const valid = list.filter(j => j && j.id && !isRecordBeforeReset(j));
+    if (valid.length === 0) return;
+    if (lightweight) valid.forEach(j => incompleteJobIds.add(j.id)); // สำรองแบบย่อไม่มีรูป
+    jobs = valid;
+    lastJobsFingerprint = computeJobsFingerprint(jobs);
+    renderGlassyStats();
+    renderCategoryCards();
+    scheduleRenderJobs(true);
   }
 
   async function restoreChatBackupFromLocal() {
     if (Date.now() < resetLockUntil || isResettingInProgress) return;
-    const idbCached = await idbGet('jt_chat_backup');
-    if (Array.isArray(idbCached) && idbCached.length > 0 && chatMessages.length === 0) {
-      const valid = idbCached.filter(m => !isRecordBeforeReset(m));
-      if (valid.length > 0) {
-        chatMessages = valid;
-        lastChatFingerprint = computeChatFingerprint(chatMessages);
-        renderChatMessages();
-      }
-      return;
-    }
-    try {
-      const cached = JSON.parse(localStorage.getItem('jt_chat_backup') || '[]');
-      if (Array.isArray(cached) && cached.length > 0 && chatMessages.length === 0) {
-        const valid = cached.filter(m => !isRecordBeforeReset(m));
-        if (valid.length > 0) {
-          valid.forEach(m => incompleteChatIds.add(m.id)); // สำรองแบบย่อไม่มีรูป
-          chatMessages = valid;
-          lastChatFingerprint = computeChatFingerprint(chatMessages);
-          renderChatMessages();
-        }
-      }
-    } catch (e) {}
+    const { list, lightweight } = await chatBackup.restore();
+    if (!Array.isArray(list) || list.length === 0 || chatMessages.length > 0) return;
+    const valid = list.filter(m => m && m.id && !isRecordBeforeReset(m));
+    if (valid.length === 0) return;
+    if (lightweight) valid.forEach(m => incompleteChatIds.add(m.id)); // สำรองแบบย่อไม่มีรูป
+    chatMessages = valid;
+    lastChatFingerprint = computeChatFingerprint(chatMessages);
+    renderChatMessages();
   }
 
   // ==================== PRE-WARMED AUDIO CONTEXT & IOS CHIMES ====================
@@ -1728,8 +1811,8 @@
           }
         }
         if (hasHeavy) {
-          setTimeout(() => fetchSingleJob(incoming.id), 450);
-          setTimeout(() => fetchSingleJob(incoming.id), 2000);
+          setTimeout(() => { if (incompleteJobIds.has(incoming.id)) fetchSingleJob(incoming.id); }, 450);
+          setTimeout(() => { if (incompleteJobIds.has(incoming.id)) fetchSingleJob(incoming.id); }, 2000);
         }
       })
       .on('broadcast', { event: 'job_updated' }, ({ payload }) => {
@@ -1763,8 +1846,8 @@
         renderCategoryCards();
         scheduleRenderJobs(true);
         if (hasHeavy) {
-          setTimeout(() => fetchSingleJob(updated.id), 450);
-          setTimeout(() => fetchSingleJob(updated.id), 2000);
+          setTimeout(() => { if (incompleteJobIds.has(updated.id)) fetchSingleJob(updated.id); }, 450);
+          setTimeout(() => { if (incompleteJobIds.has(updated.id)) fetchSingleJob(updated.id); }, 2000);
         }
 
         const actor = payload?.actor || '';
@@ -1802,7 +1885,7 @@
       .on('broadcast', { event: 'job_media_ready' }, ({ payload }) => {
         if (myEpoch !== channelEpoch) return;
         markRealtimeAlive();
-        if (payload?.jobId && Date.now() >= resetLockUntil && !isResettingInProgress) fetchSingleJob(payload.jobId);
+        if (payload?.jobId && Date.now() >= resetLockUntil && !isResettingInProgress && incompleteJobIds.has(payload.jobId)) fetchSingleJob(payload.jobId);
       })
       .on('broadcast', { event: 'jobs_reset' }, async ({ payload }) => {
         if (myEpoch !== channelEpoch) return;
@@ -1836,14 +1919,14 @@
           }
         }
         if (hasHeavy) {
-          setTimeout(() => fetchSingleChatMsg(m.id), 450);
-          setTimeout(() => fetchSingleChatMsg(m.id), 2000);
+          setTimeout(() => { if (incompleteChatIds.has(m.id)) fetchSingleChatMsg(m.id); }, 450);
+          setTimeout(() => { if (incompleteChatIds.has(m.id)) fetchSingleChatMsg(m.id); }, 2000);
         }
       })
       .on('broadcast', { event: 'chat_media_ready' }, ({ payload }) => {
         if (myEpoch !== channelEpoch) return;
         markRealtimeAlive();
-        if (payload?.msgId && Date.now() >= resetLockUntil && !isResettingInProgress) fetchSingleChatMsg(payload.msgId);
+        if (payload?.msgId && Date.now() >= resetLockUntil && !isResettingInProgress && incompleteChatIds.has(payload.msgId)) fetchSingleChatMsg(payload.msgId);
       })
       .on('broadcast', { event: 'urgent_alert' }, ({ payload }) => {
         if (myEpoch !== channelEpoch) return;
@@ -1898,8 +1981,20 @@
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incoming = { id: payload.new.id, ...payload.new.data };
           if (isRecordBeforeReset(incoming)) return;
+          const wasIncomplete = incompleteJobIds.has(incoming.id);
           incompleteJobIds.delete(incoming.id);
-          if (!jobs.some(j => j.id === incoming.id)) {
+          const existingIdx = jobs.findIndex(j => j.id === incoming.id);
+          if (existingIdx !== -1) {
+            // มีการ์ดจาก broadcast แบบย่ออยู่แล้ว: ใช้ข้อมูลเต็ม (มีรูป) จากฐานข้อมูลแทน
+            if (wasIncomplete || Number(incoming.updatedAt || 0) > Number(jobs[existingIdx].updatedAt || 0)) {
+              jobs[existingIdx] = incoming;
+              lastJobsFingerprint = computeJobsFingerprint(jobs);
+              saveJobsBackupToLocal();
+              renderGlassyStats();
+              renderCategoryCards();
+              scheduleRenderJobs(true);
+            }
+          } else {
             jobs.unshift(incoming);
             lastJobsFingerprint = computeJobsFingerprint(jobs);
             saveJobsBackupToLocal();
@@ -1927,7 +2022,17 @@
             scheduleRenderJobs(true);
           }
         } else if (payload.eventType === 'DELETE') {
-          await fetchJobs(true, true);
+          const goneId = payload.old?.id;
+          if (goneId && jobs.some(j => j.id === goneId)) {
+            jobs = jobs.filter(j => j.id !== goneId);
+            lastJobsFingerprint = computeJobsFingerprint(jobs);
+            saveJobsBackupToLocal();
+            renderGlassyStats();
+            renderCategoryCards();
+            scheduleRenderJobs(true);
+          }
+          clearTimeout(jobsDeleteRefetchTimer);
+          jobsDeleteRefetchTimer = setTimeout(() => fetchJobs(true, true), 600);
         }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'online_users' }, (payload) => {
@@ -2320,6 +2425,13 @@
   }
 
   // ==================== GLASSY OVERVIEW CARDS ====================
+  // เขียน HTML ใหม่เฉพาะเมื่อเนื้อหาเปลี่ยนจริง (ตัวเลขเท่าเดิมไม่ต้องสร้าง DOM ใหม่)
+  function setHtmlIfChanged(el, html) {
+    if (!el || el.__lastHtml === html) return;
+    el.__lastHtml = html;
+    el.innerHTML = html;
+  }
+
   function renderGlassyStats() {
     const kpiGrid = document.getElementById('glassyKpiGrid');
     const progCard = document.getElementById('glassyProgressCard');
@@ -2365,19 +2477,19 @@
       }
     ];
 
-    kpiGrid.innerHTML = cards.map(c => `
+    setHtmlIfChanged(kpiGrid, cards.map(c => `
       <div class="glass-panel rounded-3xl p-3.5 sm:p-4 flex flex-col justify-between" style="background-image: ${c.glow};">
         <div class="text-xs font-medium theme-muted">${c.label}</div>
         <div class="text-2xl sm:text-3xl font-extrabold tabular-nums my-1 ${c.accent}">${c.value}</div>
         <div class="text-[11px] theme-muted truncate">${c.sub}</div>
       </div>
-    `).join('');
+    `).join(''));
 
     const donePct = total > 0 ? Math.round((done / total) * 100) : 0;
     const openPct = total > 0 ? Math.round(((waiting + active) / total) * 100) : 0;
     const cancelPct = Math.max(0, 100 - donePct - openPct);
 
-    progCard.innerHTML = `
+    setHtmlIfChanged(progCard, `
       <div>
         <div class="flex items-center justify-between gap-2 mb-1.5">
           <span class="text-xs font-semibold theme-muted">สัดส่วนสถานะใบงาน</span>
@@ -2403,7 +2515,7 @@
           <div class="font-bold tabular-nums mt-0.5">${cancelled}</div>
         </div>
       </div>
-    `;
+    `);
   }
 
   // ==================== INSTANT 0ms SESSION PERSISTENCE & LOGIN ====================
@@ -2706,6 +2818,8 @@
   });
 
   window.addEventListener('pagehide', () => {
+    jobsBackup.flush();
+    chatBackup.flush();
     immediateDeletePresence(false);
   });
 
@@ -3156,6 +3270,7 @@
 
   // ==================== SEQUENTIAL QUEUED OPTIMISTIC UPDATE ====================
   let conditionalWriteDisabled = false;
+  let jobsDeleteRefetchTimer = null;
 
   function optimisticUpdateJob(jobId, mutatorFn, actionType = '') {
     if (isResettingInProgress) return null;
@@ -3886,7 +4001,7 @@
       { name: 'ใบงานที่ถูกยกเลิก', count: jobs.filter(j => j.status === 'ยกเลิกใบงาน').length, glow: 'rgba(225, 29, 72, 0.26)', numColor: 'text-rose-400' }
     ];
 
-    document.getElementById('categoryCards').innerHTML = categories.map(c => {
+    setHtmlIfChanged(document.getElementById('categoryCards'), categories.map(c => {
       const isSelected = selectedFilter === c.name;
       return `
         <button onclick="selectCategory('${c.name}')"
@@ -3896,7 +4011,7 @@
           <div class="text-xl font-extrabold tabular-nums mt-0.5 ${c.numColor}">${c.count}</div>
         </button>
       `;
-    }).join('');
+    }).join(''));
   }
 
   function selectCategory(name) {
@@ -3945,6 +4060,16 @@
       }
     });
   }
+
+  // กะพริบขอบเฉพาะการ์ดที่อยู่บนจอ (การ์ดนอกจอไม่ต้องคำนวณแอนิเมชันทุกเฟรม ช่วยให้ลื่นและไม่เปลืองแบต)
+  const blinkObserver = ('IntersectionObserver' in window)
+    ? new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+          const cls = e.target.getAttribute('data-blink');
+          if (cls) e.target.classList.toggle(cls, e.isIntersecting);
+        });
+      }, { rootMargin: '200px 0px' })
+    : null;
 
   function renderJobs() {
     if (!currentUser) return;
@@ -4019,6 +4144,7 @@
       const el = tpl.content.firstElementChild;
       el.setAttribute('data-job-card', String(j.id));
       el.__renderKey = key;
+      if (blinkObserver && el.hasAttribute('data-blink')) blinkObserver.observe(el);
       if (existing) {
         const oldChat = existing.querySelector('[data-ticket-chat-id]');
         replaced.push({
@@ -4032,7 +4158,10 @@
       return el;
     });
 
-    prevNodes.forEach(el => el.remove());
+    prevNodes.forEach(el => {
+      if (blinkObserver) blinkObserver.unobserve(el);
+      el.remove();
+    });
     nextNodes.forEach((el, i) => {
       const cur = container.children[i];
       if (cur !== el) container.insertBefore(el, cur || null);
@@ -4143,7 +4272,7 @@
       : 'bg-orange-500/15 text-orange-300 border border-orange-500/25';
 
     return `
-      <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4 ${blinkClass} ${isCancelled ? 'opacity-80' : ''}"
+      <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4 ${blinkObserver ? '' : blinkClass} ${isCancelled ? 'opacity-80' : ''}"${blinkClass ? ` data-blink="${escapeHtml(blinkClass)}"` : ''}
            style="--accent-rgb: ${catStyle.accentRgb1}; --accent-rgb-2: ${catStyle.accentRgb2}; background-image: ${catStyle.surfaceBg};">
         <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background: ${catStyle.leftBarBg};"></div>
 
@@ -4610,12 +4739,7 @@
     followUpCooldowns.clear();
     incompleteJobIds.clear();
     incompleteChatIds.clear();
-    await Promise.all([
-      idbSet('jt_jobs_cache', []),
-      idbSet('jt_chat_backup', [])
-    ]);
-    localStorage.removeItem('jt_jobs_cache');
-    localStorage.removeItem('jt_chat_backup');
+    await Promise.all([jobsBackup.clear(), chatBackup.clear()]);
     localStorage.removeItem('jt_draft_form');
     clearChatPendingImage();
     renderImagePreviews('new');
