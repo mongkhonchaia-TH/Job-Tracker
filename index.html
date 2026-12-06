@@ -130,46 +130,6 @@
       contain: layout style;
     }
 
-    @keyframes subtleGlassBreath {
-      0%, 100% {
-        border-color: rgba(var(--accent-rgb, 59, 130, 246), 0.30);
-      }
-      50% {
-        border-color: rgba(var(--accent-rgb-2, 59, 130, 246), 0.66);
-      }
-    }
-
-    @keyframes calmGlassWave {
-      0%, 100% {
-        opacity: 1;
-      }
-      50% {
-        opacity: 0.94;
-      }
-    }
-
-    @keyframes urgentGlassEdge {
-      0%, 100% {
-        border-color: rgba(var(--accent-rgb, 239, 68, 68), 0.36);
-      }
-      50% {
-        border-color: rgba(var(--accent-rgb-2, 168, 85, 247), 0.84);
-      }
-    }
-
-    .blink-neon {
-      animation: subtleGlassBreath 2.6s infinite ease-in-out;
-      will-change: border-color;
-    }
-    .blink-smooth {
-      animation: calmGlassWave 3.2s infinite ease-in-out;
-      will-change: opacity;
-    }
-    .blink-fast {
-      animation: urgentGlassEdge 1.15s infinite ease-in-out;
-      will-change: border-color;
-    }
-
     /* ใบงานที่อยู่นอกจอไม่ต้องวาดใหม่ ช่วยให้รายการยาวๆ เลื่อนลื่น */
     .glass-ticket-card {
       content-visibility: auto;
@@ -745,15 +705,7 @@
       </div>
 
       <div class="p-3.5 rounded-2xl glass-sub space-y-2">
-        <label class="flex items-center justify-between font-semibold">
-          <span>4. จังหวะขอบใบงานตามสีหมวด</span>
-          <input id="optBlink" type="checkbox" checked onchange="savePreferences(); scheduleRenderJobs(true);" class="w-5 h-5 accent-rose-600" />
-        </label>
-        <select id="optBlinkStyle" onchange="savePreferences(); scheduleRenderJobs(true);" class="w-full p-2.5 rounded-xl glass-input text-xs">
-          <option value="blink-neon">ขอบกระจกไล่จังหวะนุ่มนวล (Glassy Pulse)</option>
-          <option value="blink-smooth">จาง-ชัดนุ่มนวล (Calm Wave)</option>
-          <option value="blink-fast">ขอบเตือนจังหวะเร็วขึ้น (Urgent Edge)</option>
-        </select>
+        <div class="font-semibold">4. สีใบงานตามหมวด</div>
         <p class="text-[11px] theme-muted">เกิน 30 นาที: แบ่ง 2 สี 50/50 (สีหมวด + สีม่วง)</p>
       </div>
     </div>
@@ -4061,16 +4013,6 @@
     });
   }
 
-  // กะพริบขอบเฉพาะการ์ดที่อยู่บนจอ (การ์ดนอกจอไม่ต้องคำนวณแอนิเมชันทุกเฟรม ช่วยให้ลื่นและไม่เปลืองแบต)
-  const blinkObserver = ('IntersectionObserver' in window)
-    ? new IntersectionObserver((entries) => {
-        entries.forEach(e => {
-          const cls = e.target.getAttribute('data-blink');
-          if (cls) e.target.classList.toggle(cls, e.isIntersecting);
-        });
-      }, { rootMargin: '200px 0px' })
-    : null;
-
   function renderJobs() {
     if (!currentUser) return;
     const container = document.getElementById('jobsList');
@@ -4083,8 +4025,6 @@
     const activeSelEnd = activeInputId ? activeEl.selectionEnd : null;
 
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
-    const blinkEnabled = document.getElementById('optBlink')?.checked ?? true;
-    const blinkStyleClass = document.getElementById('optBlinkStyle')?.value || 'blink-neon';
     const now = Date.now();
 
     let filtered = jobs.filter(j => {
@@ -4119,7 +4059,7 @@
     }
 
     // วาดใหม่เฉพาะการ์ดที่ข้อมูลเปลี่ยน การ์ดที่เหมือนเดิมใช้ของเดิม (เร็วขึ้นมาก และช่องพิมพ์/การเลื่อนไม่หลุด)
-    const ctx = { blinkEnabled, blinkStyleClass, now };
+    const ctx = { now };
     const prevNodes = new Map();
     Array.from(container.children).forEach(el => {
       const id = el.getAttribute('data-job-card');
@@ -4131,7 +4071,7 @@
     const nextNodes = filtered.map(j => {
       const pendingNoteImg = notePendingImages[j.id] || '';
       const key = [
-        jobContentSig(j), currentUser.role, currentUser.name, blinkEnabled ? 1 : 0, blinkStyleClass,
+        jobContentSig(j), currentUser.role, currentUser.name,
         isJobOverdue(j) ? 1 : 0, pendingNoteImg ? pendingNoteImg.length : 0
       ].join('\u0002');
       const existing = prevNodes.get(String(j.id));
@@ -4144,7 +4084,6 @@
       const el = tpl.content.firstElementChild;
       el.setAttribute('data-job-card', String(j.id));
       el.__renderKey = key;
-      if (blinkObserver && el.hasAttribute('data-blink')) blinkObserver.observe(el);
       if (existing) {
         const oldChat = existing.querySelector('[data-ticket-chat-id]');
         replaced.push({
@@ -4158,10 +4097,7 @@
       return el;
     });
 
-    prevNodes.forEach(el => {
-      if (blinkObserver) blinkObserver.unobserve(el);
-      el.remove();
-    });
+    prevNodes.forEach(el => el.remove());
     nextNodes.forEach((el, i) => {
       const cur = container.children[i];
       if (cur !== el) container.insertBefore(el, cur || null);
@@ -4190,13 +4126,12 @@
   }
 
   function buildJobCardHtml(j, ctx) {
-    const { blinkEnabled, blinkStyleClass, now } = ctx;
+    const { now } = ctx;
     const isCancelled = j.status === 'ยกเลิกใบงาน';
     const isDone = j.status === 'งานเสร็จแล้ว';
     const isOpen = !isCancelled && !isDone;
     const overdue = isJobOverdue(j);
     const catStyle = getCategoryColorStyle(j);
-    const blinkClass = (blinkEnabled && isOpen) ? blinkStyleClass : '';
     const timeStr = new Date(j.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
     const schedDisplay = formatThaiSchedule(j.scheduledDate, j.scheduledTime);
     const isSched = j.category === 'งานนัดหมาย' && getScheduledEpoch(j) !== null;
@@ -4272,8 +4207,8 @@
       : 'bg-orange-500/15 text-orange-300 border border-orange-500/25';
 
     return `
-      <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4 ${blinkObserver ? '' : blinkClass} ${isCancelled ? 'opacity-80' : ''}"${blinkClass ? ` data-blink="${escapeHtml(blinkClass)}"` : ''}
-           style="--accent-rgb: ${catStyle.accentRgb1}; --accent-rgb-2: ${catStyle.accentRgb2}; background-image: ${catStyle.surfaceBg};">
+      <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4 ${isCancelled ? 'opacity-80' : ''}"
+           style="background-image: ${catStyle.surfaceBg};">
         <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background: ${catStyle.leftBarBg};"></div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -5036,9 +4971,7 @@
       sound: document.getElementById('optSound').checked,
       soundType,
       presenceSound: document.getElementById('optPresenceSound').checked,
-      voice: document.getElementById('optVoice').checked,
-      blink: document.getElementById('optBlink').checked,
-      blinkStyle: document.getElementById('optBlinkStyle').value
+      voice: document.getElementById('optVoice').checked
     }));
   }
 
@@ -5050,8 +4983,6 @@
     document.getElementById('optSoundType').value = validSounds.includes(prefs.soundType) ? prefs.soundType : 'tritone';
     document.getElementById('optPresenceSound').checked = prefs.presenceSound ?? true;
     document.getElementById('optVoice').checked = prefs.voice ?? false;
-    document.getElementById('optBlink').checked = prefs.blink ?? true;
-    document.getElementById('optBlinkStyle').value = prefs.blinkStyle || 'blink-neon';
   }
 
   function toggleFullscreen() {
