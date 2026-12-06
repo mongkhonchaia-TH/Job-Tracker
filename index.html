@@ -153,7 +153,6 @@
   // ==================== SUPABASE CONFIGURATION ====================
   const DEFAULT_SUPABASE_URL = "https://cptxntlllvexgywlteqi.supabase.co";
   const DEFAULT_SUPABASE_KEY = "sb_publishable_46JnAbnCe5czm0sq6ipKBQ_kmvlMxyT";
-  const RESET_SECURITY_PIN = "9999";
 </script>
 
 <!-- TOAST NOTIFICATION CONTAINER -->
@@ -717,8 +716,8 @@
 <div id="resetModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-sm w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg text-rose-400 mb-1">รีเซ็ตระบบทั้งหมด</h3>
-    <p class="text-xs theme-muted mb-3">กรอกรหัสยืนยัน <b>9999</b> เพื่อล้างใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Supabase และคืนพื้นที่ Disk ทันที</p>
-    <input id="resetPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="กรอกรหัส 9999" class="w-full p-3 rounded-xl glass-input text-center text-base font-bold tracking-widest mb-3" />
+    <p class="text-xs theme-muted mb-3">กรอกรหัสรีเซ็ตเพื่อล้างใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Supabase (ระบบเก็บสำเนาไว้ให้ 7 วัน)</p>
+    <input id="resetPinInput" type="password" autocomplete="off" maxlength="32" placeholder="กรอกรหัสรีเซ็ต" class="w-full p-3 rounded-xl glass-input text-center text-base font-bold tracking-widest mb-3" />
     <div class="space-y-2">
       <button onclick="executeResetJobs('pdf')" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs">พิมพ์ / บันทึก PDF แล้วล้างข้อมูลทั้งหมด</button>
       <button onclick="executeResetJobs('csv')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">ส่งออกไฟล์ Excel (CSV) แล้วล้างข้อมูลทั้งหมด</button>
@@ -1938,7 +1937,8 @@
           const existingIdx = jobs.findIndex(j => j.id === incoming.id);
           if (existingIdx !== -1) {
             // มีการ์ดจาก broadcast แบบย่ออยู่แล้ว: ใช้ข้อมูลเต็ม (มีรูป) จากฐานข้อมูลแทน
-            if (wasIncomplete || Number(incoming.updatedAt || 0) > Number(jobs[existingIdx].updatedAt || 0)) {
+            if (wasIncomplete || Number(incoming.updatedAt || 0) > Number(jobs[existingIdx].updatedAt || 0) ||
+                incoming.jobLabel !== jobs[existingIdx].jobLabel) {
               jobs[existingIdx] = incoming;
               lastJobsFingerprint = computeJobsFingerprint(jobs);
               saveJobsBackupToLocal();
@@ -3204,8 +3204,14 @@
     renderImagePreviews('new');
     showToast('ส่งใบงานถึงทุกเครื่องทันที', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
 
-    withDbRetry(() => sb.from('jobs').insert({ id: jobId, data: jobData })).then(({ error }) => {
+    withDbRetry(async () => {
+      const res = await sb.from('jobs').insert({ id: jobId, data: jobData }).select('data').single();
+      // ส่งซ้ำหลังเน็ตสะดุดแต่รอบแรกบันทึกสำเร็จไปแล้ว: ถือว่าสำเร็จ
+      if (res.error && res.error.code === '23505') return sb.from('jobs').select('data').eq('id', jobId).single();
+      return res;
+    }).then(({ data: saved, error }) => {
       setTimeout(() => pendingWriteOps.delete(jobId), 1500);
+      if (!error) adoptServerJobNumber(jobId, saved?.data);
       if (error) {
         jobs = jobs.filter(j => j.id !== jobId);
         lastJobsFingerprint = computeJobsFingerprint(jobs);
@@ -3218,6 +3224,19 @@
         broadcastEvent('job_media_ready', { jobId });
       }
     });
+  }
+
+  // ฐานข้อมูลเป็นผู้ออกเลขใบงาน (กันเลขซ้ำเมื่อหลายเครื่องส่งพร้อมกัน): ปรับเลขในเครื่องให้ตรง
+  function adoptServerJobNumber(jobId, serverData) {
+    if (!serverData || !serverData.jobLabel) return;
+    const idx = jobs.findIndex(j => j.id === jobId);
+    if (idx === -1) return;
+    const local = jobs[idx];
+    if (local.jobLabel === serverData.jobLabel && local.seqNumber === serverData.seqNumber) return;
+    jobs[idx] = { ...local, seqNumber: serverData.seqNumber, jobLabel: serverData.jobLabel };
+    lastJobsFingerprint = computeJobsFingerprint(jobs);
+    saveJobsBackupToLocal();
+    scheduleRenderJobs(true);
   }
 
   // ==================== SEQUENTIAL QUEUED OPTIMISTIC UPDATE ====================
@@ -4722,8 +4741,8 @@
   async function executeResetJobs(exportType) {
     if (isResettingInProgress) return;
     const pin = document.getElementById('resetPinInput').value.trim();
-    if (pin !== RESET_SECURITY_PIN) {
-      return alert('รหัสยืนยันไม่ถูกต้อง! กรุณากรอกรหัส 9999 เพื่อยืนยันการรีเซ็ต');
+    if (!pin) {
+      return alert('กรุณากรอกรหัสรีเซ็ต');
     }
     if (!sb) return;
     if (!navigator.onLine) return alert('เครื่องกำลังออฟไลน์ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนกดรีเซ็ตระบบ');
@@ -4743,22 +4762,25 @@
       // (ถ้าลบไม่สำเร็จ ข้อมูลยังอยู่ครบและยังแสดงตามปกติ ไม่ถูกซ่อนไปเฉยๆ)
       showToast('กำลังล้างข้อมูลบน Supabase...', 'ลบใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Disk');
 
-      const rpcRes = await sb.rpc('reset_all_workspace_data');
-
+      // ฐานข้อมูลตรวจรหัส เก็บสำเนา แล้วจึงลบ (หน้าเว็บไม่รู้รหัส)
+      const rpcRes = await sb.rpc('reset_all_workspace_data', { p_pin: pin });
       if (rpcRes.error) {
-        const [jobsRes, chatRes, alertsRes] = await Promise.all([
-          withDbRetry(() => sb.from('jobs').delete().neq('id', '__never_match__')),
-          withDbRetry(() => sb.from('chat_messages').delete().neq('id', '__never_match__')),
-          withDbRetry(() => sb.from('system_alerts').delete().neq('id', '__never_match__'))
-        ]);
-
-        if (jobsRes.error || chatRes.error || alertsRes.error) {
+        console.error('reset_all_workspace_data failed:', rpcRes.error);
+        if (rpcRes.error.code === 'PGRST202') {
+          alert('ฐานข้อมูลยังเป็นรุ่นเก่า กรุณารันไฟล์ supabase-setup.sql ล่าสุดใน Supabase SQL Editor แล้วกดรีเซ็ตอีกครั้ง\nข้อมูลยังอยู่ครบ ยังไม่ถูกลบ');
+        } else {
           const rpcErr = [rpcRes.error.code, rpcRes.error.message, rpcRes.error.hint].filter(Boolean).join(' ');
-          const errMsg = [jobsRes.error?.message, chatRes.error?.message, alertsRes.error?.message].filter(Boolean).join(' | ');
-          console.error('reset_all_workspace_data failed:', rpcRes.error);
-          alert('ล้างข้อมูลบน Supabase ไม่สำเร็จ\nฟังก์ชันรีเซ็ต: ' + (rpcErr || 'ไม่ทราบสาเหตุ') + '\nลบตรง: ' + errMsg + '\n\nข้อมูลยังอยู่ครบ ยังไม่ถูกลบ\nแนะนำ: รันไฟล์ supabase-setup.sql ใน Supabase SQL Editor แล้วกดรีเซ็ตอีกครั้ง');
-          return;
+          alert('ล้างข้อมูลบน Supabase ไม่สำเร็จ: ' + rpcErr + '\nข้อมูลยังอยู่ครบ ยังไม่ถูกลบ');
         }
+        return;
+      }
+      if (rpcRes.data === 'invalid_pin') {
+        alert('รหัสรีเซ็ตไม่ถูกต้อง ข้อมูลยังอยู่ครบ\n(ใส่ผิด 5 ครั้งใน 10 นาที ระบบจะล็อกการรีเซ็ต 10 นาที)');
+        return;
+      }
+      if (rpcRes.data === 'locked') {
+        alert('ใส่รหัสผิดหลายครั้งเกินไป ระบบล็อกการรีเซ็ตไว้ 10 นาที กรุณาลองใหม่ภายหลัง');
+        return;
       }
 
       const [verifyJobs, verifyChat] = await Promise.all([
@@ -4766,7 +4788,7 @@
         sb.from('chat_messages').select('id').limit(1)
       ]);
       if ((verifyJobs.data && verifyJobs.data.length > 0) || (verifyChat.data && verifyChat.data.length > 0)) {
-        alert('Supabase บล็อกการลบข้อมูล (ติดสิทธิ์ RLS Policy)\nข้อมูลยังอยู่ครบ ยังไม่ถูกลบ\nกรุณารันไฟล์ supabase-setup.sql ใน Supabase SQL Editor แล้วกดรีเซ็ตอีกครั้ง');
+        alert('ล้างข้อมูลบน Supabase ไม่ครบ กรุณารันไฟล์ supabase-setup.sql ล่าสุดใน Supabase SQL Editor แล้วกดรีเซ็ตอีกครั้ง');
         return;
       }
 

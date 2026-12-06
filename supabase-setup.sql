@@ -8,7 +8,7 @@
 --  ความปลอดภัยของไฟล์นี้
 --    - รันซ้ำกี่ครั้งก็ได้ ผลลัพธ์เหมือนเดิม
 --    - ไม่ลบตาราง และไม่ลบข้อมูลใบงาน/แชทที่มีอยู่
---      (ยกเว้นงานล้างข้อมูลอัตโนมัติในข้อ 7 ซึ่งลบเฉพาะ "การแจ้งเตือน
+--      (ยกเว้นงานล้างข้อมูลอัตโนมัติในข้อ 10 ซึ่งลบเฉพาะ "การแจ้งเตือน
 --       ที่เก่ากว่า 2 วัน" และ "รายชื่อคนออนไลน์ที่หายไปเกิน 1 วัน"
 --       ซึ่งหน้าเว็บไม่ได้ใช้แล้ว และจะทำงานก็ต่อเมื่อเปิด pg_cron ไว้)
 --    - ทุกอย่างอยู่ใน transaction เดียว ถ้ามีขั้นไหนผิดพลาด
@@ -20,10 +20,15 @@
 --    3. ล้าง RLS policy เก่าของ 4 ตารางนี้ แล้วตั้งใหม่ให้เปิดเฉพาะ
 --       สิ่งที่หน้าเว็บใช้จริง
 --    4. ตั้งสิทธิ์ (GRANT) ให้ตรงกับ policy
---    5. สร้างฟังก์ชัน reset_all_workspace_data() สำหรับปุ่มรีเซ็ตระบบ
---    6. เปิด Realtime ให้ 4 ตาราง
---    7. (ถ้ามี pg_cron) ตั้งงานล้างข้อมูลขยะอัตโนมัติทุกคืน
---    8. ตรวจผลและแสดงสรุปท้ายไฟล์
+--    5. ข้อมูลภายใน (รหัสรีเซ็ต, สำเนาก่อนรีเซ็ต, ตัวนับเลขใบงาน)
+--    6. ให้ฐานข้อมูลออกเลขใบงาน (ไม่ซ้ำแม้ส่งพร้อมกัน)
+--    7. ฟังก์ชันรีเซ็ตระบบ (ตรวจรหัส, กันเดารหัส, เก็บสำเนา 7 วัน)
+--    8. ที่เก็บรูปภาพ (Supabase Storage)
+--    9. เปิด Realtime ให้ 4 ตาราง
+--   10. (ถ้ามี pg_cron) ตั้งงานล้างข้อมูลขยะอัตโนมัติทุกคืน
+--   11. ตรวจผลและแสดงสรุปท้ายไฟล์
+--
+--  เปลี่ยนรหัสรีเซ็ต / กู้คืนข้อมูลหลังรีเซ็ต: ดูคำสั่งในข้อ 5 และข้อ 7
 -- =====================================================================
 
 begin;
@@ -224,33 +229,238 @@ grant all on public.jobs, public.chat_messages, public.online_users, public.syst
   to service_role;
 
 -- ---------------------------------------------------------------------
--- 5) ฟังก์ชันรีเซ็ตระบบ (ปุ่ม "รีเซ็ตระบบ" ในหน้าเว็บเรียกใช้)
---    ล้างใบงาน แชททีม และการแจ้งเตือนทั้งหมด
---    ใช้ DELETE ... WHERE true (ไม่ใช้ TRUNCATE เพราะต้องล็อกทั้งตาราง
---    จึงอาจรอนานจนหมดเวลาขณะมีคนใช้งาน และ realtime ไม่ส่งสัญญาณให้)
---    ทุกเครื่องได้รับการลบผ่าน realtime และสัญญาณรีเซ็ตจากหน้าเว็บ
---    พื้นที่ดิสก์จะถูกคืนโดย autovacuum ของ Supabase เอง
+-- 5) ข้อมูลภายในระบบ (schema "private": หน้าเว็บและ Data API มองไม่เห็น)
+--    - app_settings   : รหัสรีเซ็ตระบบ
+--    - reset_attempts : บันทึกการกดรีเซ็ต (ใช้กันการเดารหัส)
+--    - reset_archive  : สำเนาใบงาน/แชทก่อนรีเซ็ตทุกครั้ง เก็บ 7 วัน
+--    - job_counters   : ตัวนับเลขใบงาน (แยกแบบรูปภาพ/แบบพิมพ์)
+--
+--    ** เปลี่ยนรหัสรีเซ็ต ** (ค่าเริ่มต้นคือ 9999) รันคำสั่งนี้ใน SQL Editor:
+--      update private.app_settings set value = 'รหัสใหม่' where key = 'reset_pin';
+--    รันไฟล์นี้ซ้ำจะไม่เปลี่ยนรหัสที่ตั้งไว้แล้ว
 -- ---------------------------------------------------------------------
-drop function if exists public.reset_all_workspace_data();
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
 
-create function public.reset_all_workspace_data()
-returns void
+create table if not exists private.app_settings (
+  key   text primary key,
+  value text not null
+);
+insert into private.app_settings (key, value) values ('reset_pin', '9999')
+on conflict (key) do nothing;
+
+create table if not exists private.reset_attempts (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  ok boolean not null
+);
+
+create table if not exists private.reset_archive (
+  id         bigserial primary key,
+  reset_at   timestamptz not null,
+  table_name text not null,
+  row_data   jsonb not null
+);
+create index if not exists reset_archive_reset_at_idx on private.reset_archive (reset_at);
+
+create table if not exists private.job_counters (
+  mode       text primary key,
+  last_value integer not null default 0
+);
+
+-- ตั้งตัวนับให้ต่อจากเลขใบงานที่มีอยู่แล้ว (ไม่ย้อนเลขที่ใช้ไปแล้ว)
+insert into private.job_counters (mode, last_value)
+select case when data->>'jobMode' = 'photo' then 'photo' else 'text' end,
+       max((data->>'seqNumber')::int)
+from public.jobs
+where data->>'seqNumber' ~ '^\d{1,9}$'
+group by 1
+on conflict (mode) do update
+  set last_value = greatest(private.job_counters.last_value, excluded.last_value);
+
+-- ---------------------------------------------------------------------
+-- 6) เลขใบงานไม่ซ้ำ
+--    ฐานข้อมูลออกเลขให้ตอนบันทึกใบงานใหม่ แม้หลายเครื่องส่งพร้อมกันก็ไม่ซ้ำ
+--    (หน้าเว็บแสดงเลขชั่วคราวทันที แล้วเปลี่ยนเป็นเลขจริงเมื่อบันทึกเสร็จ)
+-- ---------------------------------------------------------------------
+create or replace function private.assign_job_number()
+returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_data jsonb := coalesce(new.data::jsonb, '{}'::jsonb);
+  v_mode text  := case when v_data->>'jobMode' = 'photo' then 'photo' else 'text' end;
+  v_n    integer;
 begin
-  delete from public.system_alerts where true;
-  delete from public.chat_messages where true;
-  delete from public.jobs where true;
+  -- ตอนกู้คืนข้อมูล (private.restore_last_reset) ใช้เลขเดิม ไม่ออกเลขใหม่
+  if current_setting('jobtracker.restoring', true) = 'on' then
+    return new;
+  end if;
+
+  insert into private.job_counters as c (mode, last_value) values (v_mode, 1)
+  on conflict (mode) do update set last_value = c.last_value + 1
+  returning c.last_value into v_n;
+
+  v_data := v_data || jsonb_build_object(
+    'seqNumber', v_n,
+    'jobLabel', case when v_mode = 'photo' then 'ใบงานที่ ' || v_n else 'ใบงานพิมพ์ครั้งที่ ' || v_n end
+  );
+  new.data := v_data;
+  return new;
 end;
 $$;
 
-revoke all on function public.reset_all_workspace_data() from public;
-grant execute on function public.reset_all_workspace_data() to anon, authenticated, service_role;
+drop trigger if exists jobs_assign_number on public.jobs;
+create trigger jobs_assign_number
+  before insert on public.jobs
+  for each row execute function private.assign_job_number();
 
 -- ---------------------------------------------------------------------
--- 6) Realtime
+-- 7) ฟังก์ชันรีเซ็ตระบบ (ปุ่ม "รีเซ็ตระบบ" ในหน้าเว็บเรียกใช้)
+--    - ตรวจรหัสที่ฐานข้อมูล (หน้าเว็บไม่รู้รหัส)
+--    - ใส่รหัสผิด 5 ครั้งใน 10 นาที: ล็อก 10 นาที
+--    - เก็บสำเนาใบงานและแชทไว้ใน private.reset_archive ก่อนลบ (เก็บ 7 วัน)
+--    - ล้างใบงาน แชททีม การแจ้งเตือน และเริ่มนับเลขใบงานใหม่ที่ 1
+--    ผลลัพธ์: 'ok' | 'invalid_pin' | 'locked'
+--
+--    ** กู้คืนใบงานและแชทจากการรีเซ็ตครั้งล่าสุด ** (รันใน SQL Editor):
+--      select private.restore_last_reset();
+--    (ได้ข้อมูลกลับมาพร้อมเลขใบงานเดิม แล้วกดรีเฟรชหน้าเว็บ)
+-- ---------------------------------------------------------------------
+drop function if exists public.reset_all_workspace_data();
+drop function if exists public.reset_all_workspace_data(text);
+
+create function public.reset_all_workspace_data(p_pin text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pin   text;
+  v_fails integer;
+  v_now   timestamptz := now();
+begin
+  select count(*) into v_fails
+  from private.reset_attempts
+  where not ok and at > v_now - interval '10 minutes';
+  if v_fails >= 5 then
+    return 'locked';
+  end if;
+
+  select value into v_pin from private.app_settings where key = 'reset_pin';
+  if v_pin is null or p_pin is distinct from v_pin then
+    insert into private.reset_attempts (ok) values (false);
+    return 'invalid_pin';
+  end if;
+
+  insert into private.reset_archive (reset_at, table_name, row_data)
+  select v_now, 'jobs', to_jsonb(j) from public.jobs j;
+  insert into private.reset_archive (reset_at, table_name, row_data)
+  select v_now, 'chat_messages', to_jsonb(m) from public.chat_messages m;
+
+  delete from public.system_alerts where true;
+  delete from public.chat_messages where true;
+  delete from public.jobs where true;
+  delete from private.job_counters where true;
+
+  insert into private.reset_attempts (ok) values (true);
+  delete from private.reset_attempts where at < v_now - interval '1 day';
+  delete from private.reset_archive where reset_at < v_now - interval '7 days';
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.reset_all_workspace_data(text) from public;
+grant execute on function public.reset_all_workspace_data(text) to anon, authenticated, service_role;
+
+-- กู้คืนจากสำเนาล่าสุด (ใช้ใน SQL Editor เท่านั้น หน้าเว็บเรียกไม่ได้)
+create or replace function private.restore_last_reset()
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_at    timestamptz;
+  v_jobs  integer;
+  v_chats integer;
+begin
+  select max(reset_at) into v_at from private.reset_archive;
+  if v_at is null then
+    return 'ไม่มีสำเนาให้กู้คืน';
+  end if;
+
+  perform set_config('jobtracker.restoring', 'on', true);
+  insert into public.jobs
+  select r.* from private.reset_archive a,
+       jsonb_populate_record(null::public.jobs, a.row_data) r
+  where a.table_name = 'jobs' and a.reset_at = v_at
+  on conflict (id) do nothing;
+  get diagnostics v_jobs = row_count;
+
+  insert into public.chat_messages
+  select r.* from private.reset_archive a,
+       jsonb_populate_record(null::public.chat_messages, a.row_data) r
+  where a.table_name = 'chat_messages' and a.reset_at = v_at
+  on conflict (id) do nothing;
+  get diagnostics v_chats = row_count;
+  perform set_config('jobtracker.restoring', 'off', true);
+
+  -- ตัวนับต่อจากเลขสูงสุดที่กู้คืนมา
+  insert into private.job_counters (mode, last_value)
+  select case when data->>'jobMode' = 'photo' then 'photo' else 'text' end,
+         max((data->>'seqNumber')::int)
+  from public.jobs
+  where data->>'seqNumber' ~ '^\d{1,9}$'
+  group by 1
+  on conflict (mode) do update
+    set last_value = greatest(private.job_counters.last_value, excluded.last_value);
+
+  return format('กู้คืนจากสำเนาเวลา %s: ใบงาน %s ใบ, แชท %s ข้อความ', v_at, v_jobs, v_chats);
+end;
+$$;
+
+revoke all on function private.restore_last_reset() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- 8) ที่เก็บรูปภาพ (Supabase Storage, bucket "job-media")
+--    รูปในใบงาน/แชทถูกอัปโหลดเป็นไฟล์ ใบงานเก็บแค่ลิงก์ (ฐานข้อมูลเล็กและโหลดเร็ว)
+--    - ใครก็เปิดดูรูปได้ถ้ามีลิงก์ (เหมือนเดิมที่ใครมีลิงก์เว็บก็เห็นใบงาน)
+--    - อัปโหลดได้เฉพาะไฟล์รูป ไม่เกิน 5 MB
+--    - ลบได้เฉพาะไฟล์ที่เก่ากว่า 7 วัน (หน้าเว็บล้างให้เองตอนรีเซ็ต)
+-- ---------------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from pg_namespace where nspname = 'storage') then
+    raise notice 'ไม่พบ Supabase Storage: ข้ามการตั้งค่าที่เก็บรูป';
+    return;
+  end if;
+
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('job-media', 'job-media', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+  on conflict (id) do update
+    set public = excluded.public,
+        file_size_limit = excluded.file_size_limit,
+        allowed_mime_types = excluded.allowed_mime_types;
+
+  drop policy if exists job_media_select on storage.objects;
+  drop policy if exists job_media_insert on storage.objects;
+  drop policy if exists job_media_delete on storage.objects;
+
+  create policy job_media_select on storage.objects
+    for select to anon, authenticated using (bucket_id = 'job-media');
+  create policy job_media_insert on storage.objects
+    for insert to anon, authenticated with check (bucket_id = 'job-media');
+  create policy job_media_delete on storage.objects
+    for delete to anon, authenticated
+    using (bucket_id = 'job-media' and created_at < now() - interval '7 days');
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 9) Realtime
 --    หน้าเว็บฟังการเปลี่ยนแปลงของทั้ง 4 ตาราง
 -- ---------------------------------------------------------------------
 do $$
@@ -276,7 +486,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 7) ล้างข้อมูลขยะอัตโนมัติ (ไม่บังคับ)
+-- 10) ล้างข้อมูลขยะอัตโนมัติ (ไม่บังคับ)
 --    - การแจ้งเตือนเก่ากว่า 2 วัน (หน้าเว็บใช้แค่ตอนเกิดขึ้นสด ไม่ได้อ่านย้อนหลัง)
 --    - รายชื่อคนออนไลน์ที่ไม่ได้ส่งสัญญาณเกิน 1 วัน (เช่น ปิดเครื่องไปเฉยๆ)
 --    ใบงานและแชทจะไม่ถูกแตะ
@@ -319,7 +529,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 8) ตรวจผล
+-- 11) ตรวจผล
 -- ---------------------------------------------------------------------
 do $$
 declare
