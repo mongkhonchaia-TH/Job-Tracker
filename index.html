@@ -4662,8 +4662,10 @@
         ]);
 
         if (jobsRes.error || chatRes.error || alertsRes.error) {
+          const rpcErr = [rpcRes.error.code, rpcRes.error.message, rpcRes.error.hint].filter(Boolean).join(' ');
           const errMsg = [jobsRes.error?.message, chatRes.error?.message, alertsRes.error?.message].filter(Boolean).join(' | ');
-          alert('เกิดข้อผิดพลาดในการล้างข้อมูลบน Supabase: ' + errMsg + '\nข้อมูลยังอยู่ครบ ยังไม่ถูกลบ\nแนะนำ: รันไฟล์ supabase-setup.sql ใน Supabase SQL Editor แล้วกดรีเซ็ตอีกครั้ง');
+          console.error('reset_all_workspace_data failed:', rpcRes.error);
+          alert('ล้างข้อมูลบน Supabase ไม่สำเร็จ\nฟังก์ชันรีเซ็ต: ' + (rpcErr || 'ไม่ทราบสาเหตุ') + '\nลบตรง: ' + errMsg + '\n\nข้อมูลยังอยู่ครบ ยังไม่ถูกลบ\nแนะนำ: รันไฟล์ supabase-setup.sql ใน Supabase SQL Editor แล้วกดรีเซ็ตอีกครั้ง');
           return;
         }
       }

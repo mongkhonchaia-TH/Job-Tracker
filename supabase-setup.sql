@@ -226,8 +226,10 @@ grant all on public.jobs, public.chat_messages, public.online_users, public.syst
 -- ---------------------------------------------------------------------
 -- 5) ฟังก์ชันรีเซ็ตระบบ (ปุ่ม "รีเซ็ตระบบ" ในหน้าเว็บเรียกใช้)
 --    ล้างใบงาน แชททีม และการแจ้งเตือนทั้งหมด
---    ใช้ TRUNCATE: เร็ว และคืนพื้นที่ดิสก์ทันที
---    หน้าเว็บทุกเครื่องได้รับสัญญาณรีเซ็ตผ่าน realtime broadcast เอง
+--    ใช้ DELETE ... WHERE true (ไม่ใช้ TRUNCATE เพราะต้องล็อกทั้งตาราง
+--    จึงอาจรอนานจนหมดเวลาขณะมีคนใช้งาน และ realtime ไม่ส่งสัญญาณให้)
+--    ทุกเครื่องได้รับการลบผ่าน realtime และสัญญาณรีเซ็ตจากหน้าเว็บ
+--    พื้นที่ดิสก์จะถูกคืนโดย autovacuum ของ Supabase เอง
 -- ---------------------------------------------------------------------
 drop function if exists public.reset_all_workspace_data();
 
@@ -238,7 +240,9 @@ security definer
 set search_path = ''
 as $$
 begin
-  truncate table public.jobs, public.chat_messages, public.system_alerts;
+  delete from public.system_alerts where true;
+  delete from public.chat_messages where true;
+  delete from public.jobs where true;
 end;
 $$;
 
@@ -342,6 +346,9 @@ begin
     raise exception 'ตั้งค่าไม่ครบ:%', problems;
   end if;
 end $$;
+
+-- ให้ Data API (PostgREST) โหลดรายชื่อฟังก์ชันและสิทธิ์ใหม่ทันที
+notify pgrst, 'reload schema';
 
 commit;
 
