@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Job Tracker — Glassy Dashboard</title>
+  <title>ระบบรับ-ปิดใบงาน</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,16 +15,16 @@
                  radial-gradient(circle at 20% 14%, rgba(56, 189, 248, 0.14), transparent 45%),
                  radial-gradient(circle at 86% 80%, rgba(168, 85, 247, 0.16), transparent 48%),
                  linear-gradient(165deg, #070a11 0%, #0f1421 52%, #171322 100%);
-      --card: rgba(21, 26, 39, 0.68);
+      --card: rgba(21, 26, 39, 0.64);
       --sub: rgba(255, 255, 255, 0.055);
-      --header: rgba(9, 13, 22, 0.78);
+      --header: rgba(9, 13, 22, 0.76);
       --border: rgba(255, 255, 255, 0.11);
-      --glass-highlight: rgba(255, 255, 255, 0.11);
-      --shadow-glass: 0 20px 44px -16px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(255, 255, 255, 0.10);
+      --glass-highlight: rgba(255, 255, 255, 0.12);
+      --shadow-glass: 0 20px 44px -16px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
       --text: #f8fafc;
       --muted: #94a3b8;
-      --input-bg: rgba(10, 14, 24, 0.80);
-      --input-border: rgba(255, 255, 255, 0.15);
+      --input-bg: rgba(10, 14, 24, 0.72);
+      --input-border: rgba(255, 255, 255, 0.14);
       --input-text: #f8fafc;
     }
 
@@ -69,6 +69,8 @@
       background: var(--input-bg);
       border: 1px solid var(--input-border);
       color: var(--input-text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
     .glass-input::placeholder {
@@ -89,19 +91,19 @@
     }
 
     .glass-chat-surface {
-      background: radial-gradient(circle at 80% 15%, rgba(56, 189, 248, 0.11), transparent 48%),
-                  radial-gradient(circle at 18% 85%, rgba(168, 85, 247, 0.11), transparent 52%),
-                  rgba(10, 14, 24, 0.74);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background: radial-gradient(circle at 85% 18%, rgba(56, 189, 248, 0.12), transparent 52%),
+                  radial-gradient(circle at 15% 85%, rgba(168, 85, 247, 0.12), transparent 56%),
+                  rgba(13, 18, 30, 0.52);
+      backdrop-filter: blur(18px) saturate(145%);
+      -webkit-backdrop-filter: blur(18px) saturate(145%);
     }
 
     .glass-category-tile {
       position: relative;
       border-radius: 20px;
-      background: rgba(24, 29, 44, 0.64);
+      background: rgba(24, 29, 44, 0.60);
       border: 1px solid rgba(255, 255, 255, 0.11);
-      box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 0 rgba(255, 255, 255, 0.10);
+      box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
       backdrop-filter: blur(18px) saturate(150%);
       -webkit-backdrop-filter: blur(18px) saturate(150%);
       transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
@@ -109,20 +111,21 @@
 
     .glass-ticket-card {
       position: relative;
-      border-radius: 22px;
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow-glass);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border-radius: 24px;
+      background-color: rgba(20, 25, 39, 0.54);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.13);
+      backdrop-filter: blur(24px) saturate(165%);
+      -webkit-backdrop-filter: blur(24px) saturate(165%);
       transition: transform 0.16s ease, box-shadow 0.22s ease, border-color 0.2s ease;
     }
 
     @keyframes subtleGlassBreath {
       0%, 100% {
-        border-color: rgba(var(--accent-rgb, 59, 130, 246), 0.36);
+        border-color: rgba(var(--accent-rgb, 59, 130, 246), 0.28);
       }
       50% {
-        border-color: rgba(var(--accent-rgb-2, 59, 130, 246), 0.76);
+        border-color: rgba(var(--accent-rgb-2, 59, 130, 246), 0.62);
       }
     }
 
@@ -131,16 +134,16 @@
         opacity: 1;
       }
       50% {
-        opacity: 0.92;
+        opacity: 0.93;
       }
     }
 
     @keyframes urgentGlassEdge {
       0%, 100% {
-        border-color: rgba(var(--accent-rgb, 239, 68, 68), 0.40);
+        border-color: rgba(var(--accent-rgb, 239, 68, 68), 0.34);
       }
       50% {
-        border-color: rgba(var(--accent-rgb-2, 168, 85, 247), 0.90);
+        border-color: rgba(var(--accent-rgb-2, 168, 85, 247), 0.80);
       }
     }
 
@@ -265,13 +268,13 @@
   </div>
 </div>
 
-<!-- LOGIN SCREEN (GLASSY DASHBOARD) -->
+<!-- LOGIN SCREEN -->
 <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
   <div class="w-full max-w-md glass-panel rounded-3xl p-6 sm:p-7">
     <div class="flex items-center gap-3.5 mb-5">
       <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500/35 to-purple-500/25 border border-white/15 text-white flex items-center justify-center font-extrabold text-lg tracking-tight">JT</div>
       <div>
-        <h1 class="text-xl font-extrabold tracking-tight">Glassy Dashboard</h1>
+        <h1 class="text-xl font-extrabold tracking-tight">ระบบรับ-ปิดใบงาน</h1>
         <p id="loginConnStatus" class="text-xs font-medium text-amber-300/90 mt-0.5">กำลังเชื่อมต่อระบบเรียลไทม์...</p>
       </div>
     </div>
@@ -343,7 +346,7 @@
           <img id="headerUserAvatar" src="" class="w-10 h-10 rounded-full object-cover border border-white/20 shadow-sm" />
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base sm:text-lg font-extrabold tracking-tight">Glassy Dashboard</h1>
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight">ระบบรับ-ปิดใบงาน</h1>
               <span id="liveBadge" onclick="openKeyModal()" class="cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
                 Live &lt;50ms
               </span>
@@ -573,7 +576,7 @@
       <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
       <div>
         <div class="font-bold text-xs sm:text-sm leading-tight">แชททีมแบบเสี้ยววินาที</div>
-        <div class="text-[10px] text-slate-400">Counter & Electrical • Glassy Chat</div>
+        <div class="text-[10px] text-slate-400">Counter & Electrical • ระบบรับ-ปิดใบงาน</div>
       </div>
     </div>
     <div class="flex items-center gap-2">
@@ -668,7 +671,7 @@
   </div>
 </div>
 
-<!-- SETTINGS MODAL (THEME SELECTOR REMOVED; IOS SOUNDS ADDED) -->
+<!-- SETTINGS MODAL -->
 <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
     <h3 class="font-bold text-lg mb-3">ตั้งค่าเสียง iOS และขอบใบงาน</h3>
@@ -3188,15 +3191,15 @@
   function getBaseCategoryPalette(category) {
     switch (category) {
       case 'งานเร่งด่วน':
-        return { hex: '#ef4444', tint: 'rgba(239, 68, 68, 0.14)', badgeBg: 'bg-red-600 text-white', rgb: '239, 68, 68' };
+        return { hex: '#ef4444', tint: 'rgba(239, 68, 68, 0.12)', badgeBg: 'bg-red-600 text-white', rgb: '239, 68, 68' };
       case 'งานนัดหมาย':
-        return { hex: '#eab308', tint: 'rgba(234, 179, 8, 0.14)', badgeBg: 'bg-yellow-400 text-slate-950', rgb: '234, 179, 8' };
+        return { hex: '#eab308', tint: 'rgba(234, 179, 8, 0.12)', badgeBg: 'bg-yellow-400 text-slate-950', rgb: '234, 179, 8' };
       case 'งานเพิ่มเติม':
-        return { hex: '#06b6d4', tint: 'rgba(6, 182, 212, 0.13)', badgeBg: 'bg-cyan-600 text-white', rgb: '6, 182, 212' };
+        return { hex: '#06b6d4', tint: 'rgba(6, 182, 212, 0.11)', badgeBg: 'bg-cyan-600 text-white', rgb: '6, 182, 212' };
       case 'งานแก้ไข':
-        return { hex: '#3b82f6', tint: 'rgba(59, 130, 246, 0.13)', badgeBg: 'bg-blue-600 text-white', rgb: '59, 130, 246' };
+        return { hex: '#3b82f6', tint: 'rgba(59, 130, 246, 0.11)', badgeBg: 'bg-blue-600 text-white', rgb: '59, 130, 246' };
       default:
-        return { hex: '#f97316', tint: 'rgba(249, 115, 22, 0.13)', badgeBg: 'bg-orange-600 text-white', rgb: '249, 115, 22' };
+        return { hex: '#f97316', tint: 'rgba(249, 115, 22, 0.11)', badgeBg: 'bg-orange-600 text-white', rgb: '249, 115, 22' };
     }
   }
 
@@ -3207,7 +3210,7 @@
       return {
         badgeBg: base.badgeBg,
         leftBarBg: '#e11d48',
-        surfaceBg: 'linear-gradient(135deg, rgba(225, 29, 72, 0.15), var(--card) 62%)',
+        surfaceBg: 'radial-gradient(circle at 92% 14%, rgba(225, 29, 72, 0.16), transparent 58%), linear-gradient(135deg, rgba(225, 29, 72, 0.10), rgba(20, 25, 39, 0.56) 66%)',
         accentRgb1: '225, 29, 72',
         accentRgb2: '148, 163, 184'
       };
@@ -3217,7 +3220,7 @@
       return {
         badgeBg: base.badgeBg,
         leftBarBg: '#10b981',
-        surfaceBg: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), var(--card) 62%)',
+        surfaceBg: 'radial-gradient(circle at 92% 14%, rgba(16, 185, 129, 0.16), transparent 58%), linear-gradient(135deg, rgba(16, 185, 129, 0.10), rgba(20, 25, 39, 0.56) 66%)',
         accentRgb1: '16, 185, 129',
         accentRgb2: '16, 185, 129'
       };
@@ -3225,12 +3228,12 @@
 
     if (isJobOverdue(job)) {
       const purpleHex = '#9333ea';
-      const purpleTint = 'rgba(147, 51, 234, 0.17)';
+      const purpleTint = 'rgba(147, 51, 234, 0.14)';
       const purpleRgb = '168, 85, 247';
       return {
         badgeBg: base.badgeBg,
         leftBarBg: `linear-gradient(180deg, ${base.hex} 50%, ${purpleHex} 50%)`,
-        surfaceBg: `linear-gradient(135deg, ${base.tint} 0%, ${base.tint} 48%, ${purpleTint} 52%, ${purpleTint} 100%)`,
+        surfaceBg: `linear-gradient(135deg, ${base.tint} 0%, rgba(20, 25, 39, 0.55) 48%, ${purpleTint} 54%, rgba(20, 25, 39, 0.56) 100%)`,
         accentRgb1: base.rgb,
         accentRgb2: purpleRgb
       };
@@ -3239,7 +3242,7 @@
     return {
       badgeBg: base.badgeBg,
       leftBarBg: base.hex,
-      surfaceBg: `linear-gradient(135deg, ${base.tint}, var(--card) 64%)`,
+      surfaceBg: `radial-gradient(circle at 92% 14%, rgba(${base.rgb}, 0.16), transparent 58%), linear-gradient(135deg, ${base.tint}, rgba(20, 25, 39, 0.56) 66%)`,
       accentRgb1: base.rgb,
       accentRgb2: base.rgb
     };
@@ -3364,7 +3367,7 @@
               <span class="text-[10px] text-slate-300 font-medium mb-0.5">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
               <div class="flex items-end gap-1.5 max-w-[88%]">
                 <span class="text-[10px] text-slate-400">${n.time}</span>
-                <div class="px-3 py-1.5 rounded-2xl rounded-tr-none text-xs shadow bg-emerald-500/25 border border-emerald-400/35 backdrop-blur-md text-emerald-50">
+                <div class="px-3 py-1.5 rounded-2xl rounded-tr-none text-xs shadow bg-emerald-500/20 border border-emerald-400/30 backdrop-blur-md text-emerald-50">
                   ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
                   ${noteImgHtml}
                 </div>
@@ -3378,7 +3381,7 @@
               <span class="text-[10px] text-slate-300 font-medium mb-0.5 ml-7">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
               <div class="flex items-end gap-1.5 max-w-[88%]">
                 <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white/25" />
-                <div class="px-3 py-1.5 rounded-2xl rounded-tl-none text-xs shadow bg-white/12 border border-white/15 backdrop-blur-md text-slate-100">
+                <div class="px-3 py-1.5 rounded-2xl rounded-tl-none text-xs shadow bg-white/10 border border-white/15 backdrop-blur-md text-slate-100">
                   ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
                   ${noteImgHtml}
                 </div>
@@ -3419,13 +3422,13 @@
 
       return `
         <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4 ${blinkClass} ${isCancelled ? 'opacity-80' : ''}"
-             style="--accent-rgb: ${catStyle.accentRgb1}; --accent-rgb-2: ${catStyle.accentRgb2}; background: ${catStyle.surfaceBg};">
+             style="--accent-rgb: ${catStyle.accentRgb1}; --accent-rgb-2: ${catStyle.accentRgb2}; background-image: ${catStyle.surfaceBg};">
           <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background: ${catStyle.leftBarBg};"></div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-extrabold text-sm tracking-tight ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.jobLabel)}</span>
-              ${j.booth ? `<span class="px-2.5 py-0.5 rounded-lg bg-white/15 border border-white/15 text-white text-xs font-bold">บูธ ${escapeHtml(j.booth)}</span>` : ''}
+              ${j.booth ? `<span class="px-2.5 py-0.5 rounded-lg bg-white/12 border border-white/15 text-white text-xs font-bold">บูธ ${escapeHtml(j.booth)}</span>` : ''}
               <span class="px-2.5 py-0.5 rounded-full ${catStyle.badgeBg} text-xs font-semibold">${escapeHtml(j.category)}</span>
               <span class="px-2.5 py-0.5 rounded-lg ${statusBadgeClass} text-xs font-semibold">${escapeHtml(j.status)}</span>
               ${overdue ? `<span class="px-2.5 py-0.5 rounded-lg bg-purple-600 text-white text-xs font-semibold">ล่าช้าเกิน 30 นาที</span>` : ''}
@@ -3442,7 +3445,7 @@
           ${imgsHtml ? `<div class="flex flex-wrap gap-2 mb-2.5">${imgsHtml}</div>` : ''}
 
           ${isCancelled ? `
-            <div class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs mb-2.5">
+            <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 backdrop-blur-md text-xs mb-2.5">
               <div class="font-bold text-rose-300">ยกเลิกใบงานโดย: ${escapeHtml(j.cancelledBy)} (${escapeHtml(j.cancelledTimeStr || '')} น.)</div>
               <div class="mt-0.5 theme-muted">เหตุผลการยกเลิก: <b>${escapeHtml(j.cancelReason || '-')}</b></div>
             </div>
@@ -3450,7 +3453,7 @@
 
           ${j.acceptedBy && !isCancelled ? `<p class="text-xs text-amber-300 font-semibold mb-2">ผู้รับงาน: ${escapeHtml(j.acceptedBy)}</p>` : ''}
           ${isDone ? `
-            <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs mb-2.5">
+            <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 backdrop-blur-md text-xs mb-2.5">
               <div class="font-bold text-emerald-300">ปิดงานโดย: ${escapeHtml(j.completedBy)}</div>
               <div class="mt-0.5 theme-muted">หมายเหตุ: ${escapeHtml(j.closeNote || '-')}</div>
               ${closeImgsHtml ? `<div class="flex flex-wrap gap-2 mt-2">${closeImgsHtml}</div>` : ''}
@@ -3473,7 +3476,7 @@
               </div>
             ` : ''}
             ${currentUser.role !== 'ผู้เยี่ยมชม' ? `
-              <div class="p-1.5 bg-white/[0.04] border-t border-white/10 flex items-center gap-1">
+              <div class="p-1.5 bg-white/[0.03] border-t border-white/10 flex items-center gap-1">
                 <label class="cursor-pointer p-1.5 rounded-lg hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งในใบงาน">
                   📸
                   <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleNoteImageSelect(event, '${j.id}')" />
@@ -3796,7 +3799,7 @@
     const cancelled = jobs.filter(j => j.status === 'ยกเลิกใบงาน').length;
     const pending = jobs.filter(j => j.status !== 'งานเสร็จแล้ว' && j.status !== 'ยกเลิกใบงาน').length;
     const lines = [
-      `📊 รายงานสรุปใบงาน Job Tracker (${new Date().toLocaleDateString('th-TH')})`,
+      `📊 รายงานสรุปใบงาน ระบบรับ-ปิดใบงาน (${new Date().toLocaleDateString('th-TH')})`,
       `ทั้งหมด: ${jobs.length} | เสร็จแล้ว: ${done} | ค้าง: ${pending} | ถูกยกเลิก: ${cancelled}`,
       '==============================',
       ...jobs.map(j => {
@@ -3833,9 +3836,9 @@
       `;
     }).join('');
     win.document.write(`
-      <html><head><title>รายงานสรุปใบงาน Job Tracker</title>
+      <html><head><title>รายงานสรุปใบงาน ระบบรับ-ปิดใบงาน</title>
       <style>body{font-family:sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;font-size:12px;}</style></head>
-      <body><h2>รายงานสรุปผลการดำเนินงาน Job Tracker (${new Date().toLocaleString('th-TH')})</h2>
+      <body><h2>รายงานสรุปผลการดำเนินงาน ระบบรับ-ปิดใบงาน (${new Date().toLocaleString('th-TH')})</h2>
       <p>ทั้งหมด: ${jobs.length} งาน | เสร็จแล้ว: ${jobs.filter(j => j.status === 'งานเสร็จแล้ว').length} งาน | ถูกยกเลิก: ${jobs.filter(j => j.status === 'ยกเลิกใบงาน').length} งาน</p>
       <table><thead><tr style="background:#eee;">
         <th style="border:1px solid #ccc;padding:6px;">ใบงาน</th><th style="border:1px solid #ccc;padding:6px;">บูธ</th>
