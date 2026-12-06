@@ -16,7 +16,7 @@
 --
 --  สิ่งที่ไฟล์นี้ทำ
 --    1. สร้าง/ปรับตาราง jobs, chat_messages, online_users, system_alerts
---    2. เติม created_at ที่ว่าง และสร้าง index ให้โหลดรายการเร็ว
+--    2. เติม created_at ที่ว่าง (รองรับทั้งแบบวันเวลาและแบบตัวเลข) และสร้าง index
 --    3. ล้าง RLS policy เก่าของ 4 ตารางนี้ แล้วตั้งใหม่ให้เปิดเฉพาะ
 --       สิ่งที่หน้าเว็บใช้จริง
 --    4. ตั้งสิทธิ์ (GRANT) ให้ตรงกับ policy
@@ -57,13 +57,26 @@ create table if not exists public.system_alerts (
   created_at timestamptz not null default now()
 );
 
--- กรณีตารางมีอยู่แล้วแต่สร้างไว้ไม่ครบ: เติมคอลัมน์และค่าเริ่มต้นที่ขาด
+-- กรณีตารางมีอยู่แล้ว (เช่น สร้างเองจาก Table Editor) ปรับให้ครบโดยไม่เปลี่ยนชนิดคอลัมน์เดิม
+--   created_at รองรับทั้งแบบวันเวลา (timestamptz) และแบบตัวเลข (bigint เวลาเป็นมิลลิวินาทีหรือวินาที)
+--   หน้าเว็บใช้ created_at แค่เรียงลำดับ ล่าสุดก่อน แถวที่ created_at ว่างจะเรียงผิดที่
+--   จึงเติมให้จากเวลาในข้อมูลเอง (createdAt ของใบงาน, timestamp ของแชท)
 do $$
 declare
-  t text;
-  null_count bigint;
+  t           text;
+  src_key     text;
+  typ         text;
+  has_default boolean;
+  is_ms       boolean;
+  max_val     numeric;
+  now_expr    text;
+  src_expr    text;
+  null_count  bigint;
 begin
   foreach t in array array['jobs', 'chat_messages', 'online_users', 'system_alerts'] loop
+    src_key := case t when 'jobs' then 'createdAt' when 'chat_messages' then 'timestamp' else null end;
+
+    -- คอลัมน์ที่ขาด
     if not exists (select 1 from information_schema.columns
                    where table_schema = 'public' and table_name = t and column_name = 'data') then
       execute format('alter table public.%I add column data jsonb', t);
@@ -72,8 +85,45 @@ begin
                    where table_schema = 'public' and table_name = t and column_name = 'created_at') then
       execute format('alter table public.%I add column created_at timestamptz', t);
     end if;
-    execute format('alter table public.%I alter column data set default %L::jsonb', t, '{}');
-    execute format('alter table public.%I alter column created_at set default now()', t);
+
+    -- data: ค่าเริ่มต้นเป็น {} (ใช้ได้ทั้ง json และ jsonb)
+    execute format('alter table public.%I alter column data set default %L', t, '{}');
+
+    -- created_at: ดูชนิดคอลัมน์จริงก่อน
+    select format_type(a.atttypid, a.atttypmod), a.atthasdef
+      into typ, has_default
+    from pg_attribute a
+    where a.attrelid = format('public.%I', t)::regclass
+      and a.attname = 'created_at' and not a.attisdropped;
+
+    if typ in ('timestamp with time zone', 'timestamp without time zone') then
+      now_expr := 'now()';
+      src_expr := case when src_key is null then null
+                       else format('case when data->>%L ~ ''^\d{10,13}$'' then to_timestamp((data->>%L)::bigint / 1000.0) end', src_key, src_key) end;
+    elsif typ in ('bigint', 'integer', 'numeric') then
+      -- เดาหน่วยจากค่าที่มีอยู่: เกิน 1e11 = มิลลิวินาที (แบบ Date.now()) ไม่งั้นเป็นวินาที
+      execute format('select max(created_at)::numeric from public.%I', t) into max_val;
+      is_ms := typ <> 'integer' and (max_val is null or max_val > 100000000000);
+      now_expr := case when is_ms then '(extract(epoch from now()) * 1000)::bigint'
+                       else 'extract(epoch from now())::bigint' end;
+      src_expr := case when src_key is null then null
+                       when is_ms then format('case when data->>%L ~ ''^\d{10,13}$'' then (data->>%L)::bigint end', src_key, src_key)
+                       else format('case when data->>%L ~ ''^\d{10,13}$'' then (data->>%L)::bigint / 1000 end', src_key, src_key) end;
+    else
+      raise warning 'ตาราง % : created_at เป็นชนิด % ซึ่งไม่รู้จัก จึงไม่แตะคอลัมน์นี้ (หน้าเว็บยังใช้งานได้)', t, typ;
+      now_expr := null;
+    end if;
+
+    if now_expr is not null then
+      -- ตั้งค่าเริ่มต้นเฉพาะเมื่อยังไม่มี (ถ้ามีอยู่แล้วใช้ของเดิม)
+      if not has_default then
+        execute format('alter table public.%I alter column created_at set default %s', t, now_expr);
+      end if;
+      -- เติมแถวที่ว่าง
+      execute format('update public.%I set created_at = coalesce(%s, %s) where created_at is null',
+                     t, coalesce(src_expr, 'null'), now_expr);
+      execute format('alter table public.%I alter column created_at set not null', t);
+    end if;
 
     -- ต้องมี primary key ที่ id (realtime และการ upsert ต้องใช้)
     if not exists (
@@ -94,35 +144,10 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 2) created_at และ index
---    หน้าเว็บเรียงใบงาน/แชทด้วย created_at ล่าสุดก่อน
---    ถ้า created_at ว่าง แถวนั้นจะเรียงผิดที่ จึงเติมจากเวลาในข้อมูลเอง
+-- 2) index ให้โหลดรายการล่าสุดเร็ว (ใช้ได้กับ created_at ทุกชนิด)
 -- ---------------------------------------------------------------------
-update public.jobs
-set created_at = coalesce(
-  case when data->>'createdAt' ~ '^\d{10,13}$'
-       then to_timestamp((data->>'createdAt')::bigint / 1000.0) end,
-  now())
-where created_at is null;
-
-update public.chat_messages
-set created_at = coalesce(
-  case when data->>'timestamp' ~ '^\d{10,13}$'
-       then to_timestamp((data->>'timestamp')::bigint / 1000.0) end,
-  now())
-where created_at is null;
-
-update public.online_users  set created_at = now() where created_at is null;
-update public.system_alerts set created_at = now() where created_at is null;
-
-alter table public.jobs          alter column created_at set not null;
-alter table public.chat_messages alter column created_at set not null;
-alter table public.online_users  alter column created_at set not null;
-alter table public.system_alerts alter column created_at set not null;
-
 create index if not exists jobs_created_at_idx          on public.jobs (created_at desc);
 create index if not exists chat_messages_created_at_idx on public.chat_messages (created_at desc);
-create index if not exists system_alerts_created_at_idx on public.system_alerts (created_at);
 
 -- ---------------------------------------------------------------------
 -- 3) Row Level Security
@@ -158,29 +183,29 @@ alter table public.system_alerts enable row level security;
 create policy jobs_select on public.jobs
   for select to anon, authenticated using (true);
 create policy jobs_insert on public.jobs
-  for insert to anon, authenticated with check (jsonb_typeof(data) = 'object');
+  for insert to anon, authenticated with check (jsonb_typeof(data::jsonb) = 'object');
 create policy jobs_update on public.jobs
-  for update to anon, authenticated using (true) with check (jsonb_typeof(data) = 'object');
+  for update to anon, authenticated using (true) with check (jsonb_typeof(data::jsonb) = 'object');
 
 -- chat_messages
 create policy chat_messages_select on public.chat_messages
   for select to anon, authenticated using (true);
 create policy chat_messages_insert on public.chat_messages
-  for insert to anon, authenticated with check (jsonb_typeof(data) = 'object');
+  for insert to anon, authenticated with check (jsonb_typeof(data::jsonb) = 'object');
 
 -- system_alerts
 create policy system_alerts_select on public.system_alerts
   for select to anon, authenticated using (true);
 create policy system_alerts_insert on public.system_alerts
-  for insert to anon, authenticated with check (jsonb_typeof(data) = 'object');
+  for insert to anon, authenticated with check (jsonb_typeof(data::jsonb) = 'object');
 
 -- online_users
 create policy online_users_select on public.online_users
   for select to anon, authenticated using (true);
 create policy online_users_insert on public.online_users
-  for insert to anon, authenticated with check (jsonb_typeof(data) = 'object');
+  for insert to anon, authenticated with check (jsonb_typeof(data::jsonb) = 'object');
 create policy online_users_update on public.online_users
-  for update to anon, authenticated using (true) with check (jsonb_typeof(data) = 'object');
+  for update to anon, authenticated using (true) with check (jsonb_typeof(data::jsonb) = 'object');
 create policy online_users_delete on public.online_users
   for delete to anon, authenticated using (true);
 
@@ -261,15 +286,17 @@ security definer
 set search_path = ''
 as $$
 declare
-  cutoff_ms bigint := (extract(epoch from now()) * 1000)::bigint - 86400000;
+  now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
 begin
+  -- การแจ้งเตือนเก่ากว่า 2 วัน (ดูจากเวลา timestamp ในข้อมูล)
   delete from public.system_alerts
-  where created_at < now() - interval '2 days';
+  where data->>'timestamp' ~ '^\d{1,15}$'
+    and (data->>'timestamp')::bigint < now_ms - 2 * 86400000;
 
+  -- รายชื่อออนไลน์ที่ไม่ได้ส่งสัญญาณเกิน 1 วัน (ดูจาก lastSeen ในข้อมูล)
   delete from public.online_users
-  where case when data->>'lastSeen' ~ '^\d{1,15}$'
-             then (data->>'lastSeen')::bigint < cutoff_ms
-             else created_at < now() - interval '1 day' end;
+  where data->>'lastSeen' ~ '^\d{1,15}$'
+    and (data->>'lastSeen')::bigint < now_ms - 86400000;
 end;
 $$;
 
