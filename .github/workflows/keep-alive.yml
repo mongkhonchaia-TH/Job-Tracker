@@ -1,0 +1,35 @@
+# กันโปรเจกต์ Supabase แบบฟรีถูกพักเมื่อไม่มีคนใช้ 7 วัน: อ่านข้อมูลเล็กๆ 1 ครั้งทุก 3 วัน
+# (ใช้ URL และคีย์สาธารณะชุดเดียวกับที่อยู่ใน index.html อยู่แล้ว ไม่ได้แก้ไขข้อมูลใดๆ)
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '23 2 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: index.html
+          sparse-checkout-cone-mode: false
+      - name: Ping Supabase
+        run: |
+          URL=$(grep -oP 'DEFAULT_SUPABASE_URL = "\K[^"]+' index.html)
+          KEY=$(grep -oP 'DEFAULT_SUPABASE_KEY = "\K[^"]+' index.html)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Supabase URL/key not found in index.html"; exit 1; fi
+          AUTH=()
+          case "$KEY" in eyJ*) AUTH=(-H "Authorization: Bearer $KEY");; esac
+          for i in 1 2 3 4; do
+            code=$(curl -s -o /tmp/out -w '%{http_code}' "$URL/rest/v1/jobs?select=id&limit=1" -H "apikey: $KEY" "${AUTH[@]}")
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          head -c 500 /tmp/out
+          exit 1
