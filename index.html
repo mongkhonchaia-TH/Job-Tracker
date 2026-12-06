@@ -15,15 +15,15 @@
                  radial-gradient(circle at 20% 14%, rgba(56, 189, 248, 0.14), transparent 45%),
                  radial-gradient(circle at 86% 80%, rgba(168, 85, 247, 0.16), transparent 48%),
                  linear-gradient(165deg, #070a11 0%, #0f1421 52%, #171322 100%);
-      --card: rgba(21, 26, 39, 0.64);
-      --sub: rgba(255, 255, 255, 0.055);
-      --header: rgba(9, 13, 22, 0.76);
+      --card: rgba(21, 26, 39, 0.72);
+      --sub: rgba(255, 255, 255, 0.06);
+      --header: rgba(9, 13, 22, 0.82);
       --border: rgba(255, 255, 255, 0.11);
       --glass-highlight: rgba(255, 255, 255, 0.12);
       --shadow-glass: 0 20px 44px -16px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
       --text: #f8fafc;
       --muted: #94a3b8;
-      --input-bg: rgba(10, 14, 24, 0.72);
+      --input-bg: rgba(10, 14, 24, 0.76);
       --input-border: rgba(255, 255, 255, 0.14);
       --input-text: #f8fafc;
     }
@@ -31,28 +31,33 @@
     * {
       font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html {
+      scroll-behavior: smooth;
     }
 
     body {
       background: var(--bg-grad);
-      background-attachment: fixed;
+      background-color: #090d16;
       color: var(--text);
+      overflow-x: hidden;
     }
 
     .glass-panel {
       background: var(--card);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-glass);
-      backdrop-filter: blur(22px) saturate(155%);
-      -webkit-backdrop-filter: blur(22px) saturate(155%);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
       color: var(--text);
+      contain: layout style;
     }
 
     .glass-sub {
       background: var(--sub);
       border: 1px solid var(--border);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
       color: var(--text);
     }
 
@@ -60,17 +65,16 @@
       background: var(--header);
       border-bottom: 1px solid var(--border);
       box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.55), inset 0 -1px 0 0 var(--glass-highlight);
-      backdrop-filter: blur(24px) saturate(160%);
-      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      backdrop-filter: blur(16px) saturate(145%);
+      -webkit-backdrop-filter: blur(16px) saturate(145%);
       color: var(--text);
+      transform: translateZ(0);
     }
 
     .glass-input {
       background: var(--input-bg);
       border: 1px solid var(--input-border);
       color: var(--input-text);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
     }
 
     .glass-input::placeholder {
@@ -90,42 +94,47 @@
       scrollbar-width: none;
     }
 
+    .smooth-scroll-box {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      transform: translateZ(0);
+    }
+
     .glass-chat-surface {
-      background: radial-gradient(circle at 85% 18%, rgba(56, 189, 248, 0.12), transparent 52%),
-                  radial-gradient(circle at 15% 85%, rgba(168, 85, 247, 0.12), transparent 56%),
-                  rgba(13, 18, 30, 0.52);
-      backdrop-filter: blur(18px) saturate(145%);
-      -webkit-backdrop-filter: blur(18px) saturate(145%);
+      background: radial-gradient(circle at 85% 18%, rgba(56, 189, 248, 0.10), transparent 52%),
+                  radial-gradient(circle at 15% 85%, rgba(168, 85, 247, 0.10), transparent 56%),
+                  rgba(13, 18, 30, 0.68);
+      contain: layout style;
     }
 
     .glass-category-tile {
       position: relative;
       border-radius: 20px;
-      background: rgba(24, 29, 44, 0.60);
+      background: rgba(24, 29, 44, 0.72);
       border: 1px solid rgba(255, 255, 255, 0.11);
       box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
-      backdrop-filter: blur(18px) saturate(150%);
-      -webkit-backdrop-filter: blur(18px) saturate(150%);
-      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease;
+      transform: translateZ(0);
+      contain: layout style;
     }
 
     .glass-ticket-card {
       position: relative;
       border-radius: 24px;
-      background-color: rgba(20, 25, 39, 0.54);
+      background-color: rgba(20, 25, 39, 0.72);
       border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.13);
-      backdrop-filter: blur(24px) saturate(165%);
-      -webkit-backdrop-filter: blur(24px) saturate(165%);
-      transition: transform 0.16s ease, box-shadow 0.22s ease, border-color 0.2s ease;
+      box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.68), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease;
+      transform: translateZ(0);
+      contain: layout style;
     }
 
     @keyframes subtleGlassBreath {
       0%, 100% {
-        border-color: rgba(var(--accent-rgb, 59, 130, 246), 0.28);
+        border-color: rgba(var(--accent-rgb, 59, 130, 246), 0.30);
       }
       50% {
-        border-color: rgba(var(--accent-rgb-2, 59, 130, 246), 0.62);
+        border-color: rgba(var(--accent-rgb-2, 59, 130, 246), 0.66);
       }
     }
 
@@ -134,27 +143,30 @@
         opacity: 1;
       }
       50% {
-        opacity: 0.93;
+        opacity: 0.94;
       }
     }
 
     @keyframes urgentGlassEdge {
       0%, 100% {
-        border-color: rgba(var(--accent-rgb, 239, 68, 68), 0.34);
+        border-color: rgba(var(--accent-rgb, 239, 68, 68), 0.36);
       }
       50% {
-        border-color: rgba(var(--accent-rgb-2, 168, 85, 247), 0.80);
+        border-color: rgba(var(--accent-rgb-2, 168, 85, 247), 0.84);
       }
     }
 
     .blink-neon {
       animation: subtleGlassBreath 2.6s infinite ease-in-out;
+      will-change: border-color;
     }
     .blink-smooth {
       animation: calmGlassWave 3.2s infinite ease-in-out;
+      will-change: opacity;
     }
     .blink-fast {
       animation: urgentGlassEdge 1.15s infinite ease-in-out;
+      will-change: border-color;
     }
   </style>
 </head>
@@ -171,7 +183,7 @@
 <div id="toastContainer" class="fixed top-3 right-3 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
 <!-- PERSISTENT URGENT / OVERDUE / SCHEDULED ALERT MODAL -->
-<div id="persistentAlertModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+<div id="persistentAlertModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl border border-rose-500/45 max-w-md w-full p-6 shadow-2xl">
     <div class="flex items-center justify-between gap-2 mb-2">
       <h3 id="alertModalTitle" class="font-extrabold text-lg text-rose-400"></h3>
@@ -185,7 +197,7 @@
 </div>
 
 <!-- ONLINE USER QUICK ACTION MODAL -->
-<div id="onlineUserModal" onclick="if(event.target===this) closeModal('onlineUserModal')" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+<div id="onlineUserModal" onclick="if(event.target===this) closeModal('onlineUserModal')" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-sm w-full p-5 shadow-2xl">
     <div class="flex items-center gap-3.5 mb-4">
       <img id="onlineModalAvatar" src="" class="w-14 h-14 rounded-full object-cover border border-white/25" />
@@ -213,7 +225,7 @@
 </div>
 
 <!-- FULLSCREEN IMAGE LIGHTBOX MODAL -->
-<div id="lightboxModal" onclick="if(event.target===this) closeModal('lightboxModal')" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-4">
+<div id="lightboxModal" onclick="if(event.target===this) closeModal('lightboxModal')" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-4">
   <div class="max-w-4xl w-full flex flex-col items-center">
     <img id="lightboxImg" src="" class="max-h-[78vh] max-w-full rounded-2xl shadow-2xl object-contain border border-white/15" />
     <p id="lightboxCaption" class="text-white/90 text-xs sm:text-sm font-medium mt-3 text-center"></p>
@@ -225,8 +237,8 @@
 </div>
 
 <!-- LINE MULTI-PHOTO SHARE HELPER MODAL -->
-<div id="lineShareModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
-  <div class="glass-panel rounded-3xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+<div id="lineShareModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="glass-panel rounded-3xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto smooth-scroll-box">
     <div class="flex items-center justify-between mb-2">
       <h3 class="font-bold text-lg text-[#06c755]">แชร์ใบงานพร้อมรูปภาพ (<span id="lineShareImgTotal">0</span> รูป)</h3>
       <button onclick="closeModal('lineShareModal')" class="px-2.5 py-1 rounded-xl glass-sub text-xs font-semibold">ปิด</button>
@@ -247,7 +259,7 @@
 </div>
 
 <!-- SUPABASE API KEY SETUP MODAL -->
-<div id="keySetupModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+<div id="keySetupModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg mb-1">ตั้งค่าการเชื่อมต่อ Supabase</h3>
     <p class="text-xs theme-muted mb-3">วาง Project URL และ Publishable Key (anon public) จากหน้าตั้งค่า API ของ Supabase</p>
@@ -350,20 +362,23 @@
               <span id="liveBadge" onclick="forceManualSyncAndReconnect()" class="cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
                 Live &lt;50ms
               </span>
+              <span id="hzBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/25 tabular-nums">
+                144Hz Ready
+              </span>
             </div>
             <p id="currentUserDisplay" class="text-xs theme-muted"></p>
           </div>
         </div>
 
         <!-- Online Users Strip -->
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full sm:max-w-md py-0.5">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar smooth-scroll-box max-w-full sm:max-w-md py-0.5">
           <span class="text-[11px] font-semibold theme-muted shrink-0">ออนไลน์ (<span id="onlineCount" class="tabular-nums">0</span>)</span>
           <div id="onlineUsersList" class="flex items-center gap-1.5"></div>
         </div>
       </div>
 
       <!-- Glassy Toolbar -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mt-2.5 pt-2.5 border-t" style="border-color: var(--border);">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar smooth-scroll-box mt-2.5 pt-2.5 border-t" style="border-color: var(--border);">
         <button onclick="openSummaryModal()" class="shrink-0 min-h-[34px] px-3 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/10 text-white text-xs font-semibold transition">
           สรุปใบงาน
         </button>
@@ -487,8 +502,8 @@
 </div>
 
 <!-- EDIT JOB MODAL -->
-<div id="editJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
-  <div class="glass-panel rounded-3xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+<div id="editJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="glass-panel rounded-3xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto smooth-scroll-box">
     <div class="flex items-center justify-between mb-3">
       <h3 class="font-bold text-lg">แก้ไขข้อมูลใบงาน</h3>
       <span id="editJobHeaderLabel" class="px-3 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/25 text-xs font-bold"></span>
@@ -551,7 +566,7 @@
 </div>
 
 <!-- CANCEL JOB MODAL -->
-<div id="cancelJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+<div id="cancelJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg text-rose-400 mb-1">ยืนยันการยกเลิกใบงาน</h3>
     <p id="cancelJobLabel" class="text-xs theme-muted mb-3"></p>
@@ -571,7 +586,7 @@
 
 <!-- FLOATING GLASSY GROUP CHAT WIDGET -->
 <div id="lineChatWidget" class="hidden fixed inset-x-2 bottom-2 sm:inset-x-auto sm:bottom-4 sm:right-4 z-40 sm:w-[370px] shadow-2xl rounded-3xl overflow-hidden border border-white/15 flex flex-col glass-panel">
-  <div onclick="toggleLineChat()" class="cursor-pointer bg-slate-950/90 backdrop-blur-md text-white px-4 py-3 flex items-center justify-between select-none border-b border-white/10">
+  <div onclick="toggleLineChat()" class="cursor-pointer bg-slate-950/90 text-white px-4 py-3 flex items-center justify-between select-none border-b border-white/10">
     <div class="flex items-center gap-2">
       <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
       <div>
@@ -586,7 +601,7 @@
   </div>
 
   <div id="lineChatBody" class="flex flex-col h-[340px] sm:h-[380px] glass-chat-surface">
-    <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
+    <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-3 space-y-3 smooth-scroll-box"></div>
 
     <div id="chatImgPreviewBar" class="hidden px-3 py-1.5 bg-slate-900/90 border-t border-white/10 flex items-center justify-between">
       <div class="flex items-center gap-2">
@@ -596,7 +611,7 @@
       <button onclick="clearChatPendingImage()" class="text-xs text-rose-400 font-bold">✕ ยกเลิก</button>
     </div>
 
-    <div class="p-2 bg-slate-950/85 backdrop-blur-md border-t border-white/10 flex items-center gap-1.5">
+    <div class="p-2 bg-slate-950/85 border-t border-white/10 flex items-center gap-1.5">
       <label class="cursor-pointer p-2 rounded-xl hover:bg-white/10 text-slate-200 text-base" title="ถ่ายรูปส่งแชท">
         📸
         <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleChatImage(event)" />
@@ -614,7 +629,7 @@
 </div>
 
 <!-- CLOSE JOB MODAL -->
-<div id="closeJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+<div id="closeJobModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg mb-1">ปิดใบงาน</h3>
     <p id="closeJobLabel" class="text-xs theme-muted mb-3"></p>
@@ -645,7 +660,7 @@
 </div>
 
 <!-- DETAILED SUMMARY MODAL -->
-<div id="summaryModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+<div id="summaryModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
   <div class="glass-panel rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col p-4 sm:p-6 shadow-2xl">
     <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
       <div>
@@ -662,7 +677,7 @@
         <button onclick="closeModal('summaryModal')" class="px-3 py-2 rounded-xl glass-sub text-xs font-semibold">ปิด</button>
       </div>
     </div>
-    <div id="summaryContent" class="flex-1 overflow-y-auto text-sm space-y-4 pr-1"></div>
+    <div id="summaryContent" class="flex-1 overflow-y-auto smooth-scroll-box text-sm space-y-4 pr-1"></div>
     <div class="pt-3 mt-3 border-t flex flex-wrap gap-2 justify-end" style="border-color: var(--border);">
       <button onclick="copySummaryForLine()" class="px-4 py-2.5 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white font-bold text-xs">คัดลอกสรุปละเอียดส่ง LINE</button>
       <button onclick="exportJobsPDF()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs">บันทึก PDF / พิมพ์รายงาน</button>
@@ -672,8 +687,8 @@
 </div>
 
 <!-- SETTINGS MODAL -->
-<div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
-  <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+<div id="settingsModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="glass-panel rounded-3xl max-w-md w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto smooth-scroll-box">
     <h3 class="font-bold text-lg mb-3">ตั้งค่าเสียง iOS และขอบใบงาน</h3>
     <div class="space-y-4 text-sm">
       <div class="p-3.5 rounded-2xl glass-sub space-y-2">
@@ -730,7 +745,7 @@
 </div>
 
 <!-- PROTECTED RESET MODAL -->
-<div id="resetModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+<div id="resetModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-sm w-full p-5 shadow-2xl">
     <h3 class="font-bold text-lg text-rose-400 mb-1">รีเซ็ตระบบทั้งหมด</h3>
     <p class="text-xs theme-muted mb-3">กรอกรหัสยืนยัน <b>9999</b> เพื่อล้างใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Supabase และคืนพื้นที่ Disk ทันที</p>
@@ -745,7 +760,7 @@
 </div>
 
 <script>
-  // ==================== STATE & HIGH-STABILITY INIT ====================
+  // ==================== STATE & 144HZ / HIGH-STABILITY INIT ====================
   const DEFAULT_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23e11d48'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E";
   let sb = null;
   let realtimeChannel = null;
@@ -784,6 +799,7 @@
   let searchDebounceTimer = null;
   let renderRafId = null;
   let pendingForceRender = false;
+  let detectedHz = 60;
   let isSubmittingJob = false;
   let isActionLocked = false;
   let isResettingInProgress = false;
@@ -809,6 +825,24 @@
   const jobWriteQueues = new Map();
   const followUpCooldowns = new Map();
   let lastLocalPresenceJoinAt = 0;
+
+  function detectDisplayRefreshRate() {
+    let frames = 0;
+    const start = performance.now();
+    function tick(now) {
+      frames++;
+      const elapsed = now - start;
+      if (elapsed >= 600) {
+        const hz = Math.round((frames * 1000) / elapsed);
+        detectedHz = hz >= 135 ? 144 : hz >= 110 ? 120 : hz >= 85 ? 90 : 60;
+        const badge = document.getElementById('hzBadge');
+        if (badge) badge.textContent = `${detectedHz}Hz Smooth`;
+        return;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
 
   function markRealtimeAlive() {
     lastRealtimeActivityAt = Date.now();
@@ -850,7 +884,7 @@
     return DEFAULT_AVATAR_SVG;
   }
 
-  function acquireActionLock(ms = 350) {
+  function acquireActionLock(ms = 260) {
     if (isActionLocked) return false;
     isActionLocked = true;
     setTimeout(() => { isActionLocked = false; }, ms);
@@ -2071,9 +2105,9 @@
           <span class="text-xs font-bold text-emerald-300 tabular-nums">${completionPct}% เสร็จสิ้น</span>
         </div>
         <div class="w-full h-3 rounded-full bg-white/10 overflow-hidden flex p-0.5 gap-0.5">
-          <div class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width: ${donePct}%"></div>
-          <div class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width: ${openPct}%"></div>
-          <div class="h-full rounded-full bg-rose-500 transition-all duration-300" style="width: ${cancelPct}%"></div>
+          <div class="h-full rounded-full bg-emerald-400 transition-all duration-200" style="width: ${donePct}%"></div>
+          <div class="h-full rounded-full bg-amber-400 transition-all duration-200" style="width: ${openPct}%"></div>
+          <div class="h-full rounded-full bg-rose-500 transition-all duration-200" style="width: ${cancelPct}%"></div>
         </div>
       </div>
       <div class="grid grid-cols-3 gap-2 pt-3 mt-3 border-t text-xs" style="border-color: var(--border);">
@@ -3362,7 +3396,7 @@
       return {
         badgeBg: base.badgeBg,
         leftBarBg: '#e11d48',
-        surfaceBg: 'radial-gradient(circle at 92% 14%, rgba(225, 29, 72, 0.16), transparent 58%), linear-gradient(135deg, rgba(225, 29, 72, 0.10), rgba(20, 25, 39, 0.56) 66%)',
+        surfaceBg: 'radial-gradient(circle at 92% 14%, rgba(225, 29, 72, 0.16), transparent 58%), linear-gradient(135deg, rgba(225, 29, 72, 0.10), rgba(20, 25, 39, 0.72) 66%)',
         accentRgb1: '225, 29, 72',
         accentRgb2: '148, 163, 184'
       };
@@ -3372,7 +3406,7 @@
       return {
         badgeBg: base.badgeBg,
         leftBarBg: '#10b981',
-        surfaceBg: 'radial-gradient(circle at 92% 14%, rgba(16, 185, 129, 0.16), transparent 58%), linear-gradient(135deg, rgba(16, 185, 129, 0.10), rgba(20, 25, 39, 0.56) 66%)',
+        surfaceBg: 'radial-gradient(circle at 92% 14%, rgba(16, 185, 129, 0.16), transparent 58%), linear-gradient(135deg, rgba(16, 185, 129, 0.10), rgba(20, 25, 39, 0.72) 66%)',
         accentRgb1: '16, 185, 129',
         accentRgb2: '16, 185, 129'
       };
@@ -3385,7 +3419,7 @@
       return {
         badgeBg: base.badgeBg,
         leftBarBg: `linear-gradient(180deg, ${base.hex} 50%, ${purpleHex} 50%)`,
-        surfaceBg: `linear-gradient(135deg, ${base.tint} 0%, rgba(20, 25, 39, 0.55) 48%, ${purpleTint} 54%, rgba(20, 25, 39, 0.56) 100%)`,
+        surfaceBg: `linear-gradient(135deg, ${base.tint} 0%, rgba(20, 25, 39, 0.72) 48%, ${purpleTint} 54%, rgba(20, 25, 39, 0.72) 100%)`,
         accentRgb1: base.rgb,
         accentRgb2: purpleRgb
       };
@@ -3394,7 +3428,7 @@
     return {
       badgeBg: base.badgeBg,
       leftBarBg: base.hex,
-      surfaceBg: `radial-gradient(circle at 92% 14%, rgba(${base.rgb}, 0.16), transparent 58%), linear-gradient(135deg, ${base.tint}, rgba(20, 25, 39, 0.56) 66%)`,
+      surfaceBg: `radial-gradient(circle at 92% 14%, rgba(${base.rgb}, 0.16), transparent 58%), linear-gradient(135deg, ${base.tint}, rgba(20, 25, 39, 0.72) 66%)`,
       accentRgb1: base.rgb,
       accentRgb2: base.rgb
     };
@@ -3437,7 +3471,7 @@
 
   function debouncedRenderJobs() {
     clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = setTimeout(() => scheduleRenderJobs(true), 45);
+    searchDebounceTimer = setTimeout(() => scheduleRenderJobs(true), 24);
   }
 
   function scheduleRenderJobs(force = false) {
@@ -3529,7 +3563,7 @@
               <span class="text-[10px] text-slate-300 font-medium mb-0.5">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
               <div class="flex items-end gap-1.5 max-w-[88%]">
                 <span class="text-[10px] text-slate-400">${n.time}</span>
-                <div class="px-3 py-1.5 rounded-2xl rounded-tr-none text-xs shadow bg-emerald-500/20 border border-emerald-400/30 backdrop-blur-md text-emerald-50">
+                <div class="px-3 py-1.5 rounded-2xl rounded-tr-none text-xs shadow bg-emerald-500/20 border border-emerald-400/30 text-emerald-50">
                   ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
                   ${noteImgHtml}
                 </div>
@@ -3543,7 +3577,7 @@
               <span class="text-[10px] text-slate-300 font-medium mb-0.5 ml-7">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
               <div class="flex items-end gap-1.5 max-w-[88%]">
                 <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white/25" />
-                <div class="px-3 py-1.5 rounded-2xl rounded-tl-none text-xs shadow bg-white/10 border border-white/15 backdrop-blur-md text-slate-100">
+                <div class="px-3 py-1.5 rounded-2xl rounded-tl-none text-xs shadow bg-white/10 border border-white/15 text-slate-100">
                   ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
                   ${noteImgHtml}
                 </div>
@@ -3607,7 +3641,7 @@
           ${imgsHtml ? `<div class="flex flex-wrap gap-2 mb-2.5">${imgsHtml}</div>` : ''}
 
           ${isCancelled ? `
-            <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 backdrop-blur-md text-xs mb-2.5">
+            <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs mb-2.5">
               <div class="font-bold text-rose-300">ยกเลิกใบงานโดย: ${escapeHtml(j.cancelledBy)} (${escapeHtml(j.cancelledTimeStr || '')} น.)</div>
               <div class="mt-0.5 theme-muted">เหตุผลการยกเลิก: <b>${escapeHtml(j.cancelReason || '-')}</b></div>
             </div>
@@ -3615,7 +3649,7 @@
 
           ${j.acceptedBy && !isCancelled ? `<p class="text-xs text-amber-300 font-semibold mb-2">ผู้รับงาน: ${escapeHtml(j.acceptedBy)}</p>` : ''}
           ${isDone ? `
-            <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 backdrop-blur-md text-xs mb-2.5">
+            <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-xs mb-2.5">
               <div class="font-bold text-emerald-300">ปิดงานโดย: ${escapeHtml(j.completedBy)}</div>
               <div class="mt-0.5 theme-muted">หมายเหตุ: ${escapeHtml(j.closeNote || '-')}</div>
               ${closeImgsHtml ? `<div class="flex flex-wrap gap-2 mt-2">${closeImgsHtml}</div>` : ''}
@@ -3627,7 +3661,7 @@
             <div class="bg-white/[0.04] text-slate-200 px-3 py-1.5 text-[11px] font-medium flex justify-between border-b border-white/10">
               <span>แชทในใบงานนี้ (${(j.notes || []).length})</span>
             </div>
-            ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${j.id}" class="max-h-48 overflow-y-auto p-2.5 space-y-2">${notesChatHtml}</div>` : ''}
+            ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${j.id}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>` : ''}
             ${pendingNoteImg ? `
               <div class="px-2.5 py-1.5 bg-white/10 border-t border-white/10 flex items-center justify-between">
                 <div class="flex items-center gap-2">
@@ -3801,7 +3835,7 @@
             <span class="text-[10px] text-slate-300 font-medium mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
               <span class="text-[10px] text-slate-400">${t}</span>
-              <div class="px-3 py-2 rounded-2xl rounded-tr-none text-xs sm:text-sm shadow bg-emerald-500/25 border border-emerald-400/35 backdrop-blur-md text-emerald-50">
+              <div class="px-3 py-2 rounded-2xl rounded-tr-none text-xs sm:text-sm shadow bg-emerald-500/25 border border-emerald-400/35 text-emerald-50">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
               </div>
@@ -3815,7 +3849,7 @@
             <span class="text-[10px] text-slate-300 font-medium mb-0.5 ml-9">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
               <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white/25 shadow-sm" />
-              <div class="px-3 py-2 rounded-2xl rounded-tl-none text-xs sm:text-sm shadow bg-white/12 border border-white/15 backdrop-blur-md text-slate-100">
+              <div class="px-3 py-2 rounded-2xl rounded-tl-none text-xs sm:text-sm shadow bg-white/12 border border-white/15 text-slate-100">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
               </div>
@@ -4238,10 +4272,10 @@
   function showToast(title, msg) {
     const container = document.getElementById('toastContainer');
     const div = document.createElement('div');
-    div.className = "pointer-events-auto glass-panel text-white p-3.5 rounded-2xl shadow-xl border border-white/15 transition-opacity duration-300";
+    div.className = "pointer-events-auto glass-panel text-white p-3.5 rounded-2xl shadow-xl border border-white/15 transition-opacity duration-200";
     div.innerHTML = `<div class="font-bold text-xs text-rose-300">${escapeHtml(title)}</div><div class="text-xs mt-0.5 text-slate-200">${escapeHtml(msg)}</div>`;
     container.appendChild(div);
-    setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 350); }, 4200);
+    setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 250); }, 4200);
   }
 
   function testSelectedSound() { playConfiguredSound(true); }
@@ -4387,6 +4421,7 @@
   // ==================== BOOTSTRAP ====================
   window.addEventListener('DOMContentLoaded', () => {
     document.body.removeAttribute('data-theme');
+    detectDisplayRefreshRate();
     loadPreferences();
     loadSavedDeviceProfile();
 
