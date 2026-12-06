@@ -792,10 +792,13 @@
   const processedEventIds = new Map();
   const recentlyLeftUsers = new Map();
   const pendingLeaveTimers = new Map();
+  const lastJoinAlertAt = new Map();
+  const lastLeaveAlertAt = new Map();
   const pendingWriteOps = new Map();
   const pendingChatOps = new Map();
   const jobWriteQueues = new Map();
   const followUpCooldowns = new Map();
+  let lastLocalPresenceJoinAt = 0;
 
   function setLastResetEpoch(epoch) {
     const val = Number(epoch || Date.now());
@@ -1108,55 +1111,73 @@
     });
   }
 
-  function handleUserJoinNotification(u) {
+  // ==================== ANTI-SPAM PRESENCE (NO PHANTOM JOIN/LEAVE ON SCREEN LOCK) ====================
+  function handleUserJoinNotification(u, isExplicitLogin = false) {
     if (!u || !u.name) return;
     const key = u.name.trim().toLowerCase();
+    const now = Date.now();
+    const wasAlreadyOnline = onlineUsers.some(x => x.name?.trim().toLowerCase() === key);
+    const hadPendingLeave = pendingLeaveTimers.has(key);
+
     recentlyLeftUsers.delete(key);
-    if (pendingLeaveTimers.has(key)) {
+    if (hadPendingLeave) {
       clearTimeout(pendingLeaveTimers.get(key));
       pendingLeaveTimers.delete(key);
     }
 
-    presenceUsers = [...presenceUsers.filter(x => x.name?.trim().toLowerCase() !== key), { ...u, lastSeen: Date.now() }];
+    presenceUsers = [...presenceUsers.filter(x => x.name?.trim().toLowerCase() !== key), { ...u, lastSeen: now }];
     syncMergedOnlineUsers();
 
+    // ไม่แจ้งเตือนซ้ำหากยังอยู่ในช่วง Grace Period (เช่น แค่ล็อกหน้าจอแล้วปลดล็อก หรือสลับแอปชั่วคราว)
+    if (hadPendingLeave && !isExplicitLogin) return;
+
     if (currentUser && key !== currentUser.name.trim().toLowerCase()) {
-      if (!markEventProcessed('presence_join_' + key, 6000)) {
+      const lastNotified = lastJoinAlertAt.get(key) || 0;
+      const cooldownMs = isExplicitLogin ? 15000 : 10 * 60 * 1000;
+      if (!wasAlreadyOnline && (now - lastNotified > cooldownMs)) {
+        lastJoinAlertAt.set(key, now);
         showToast(`🟢 ${u.name} เข้าสู่ระบบแล้ว`, `กลุ่มงาน: ${u.role || '-'}`);
         playPresenceSound('join');
       }
     }
   }
 
-  function handleUserLeaveNotification(name, immediate = true) {
+  function handleUserLeaveNotification(name, explicitLogout = false) {
     if (!name) return;
     const key = name.trim().toLowerCase();
     if (currentUser && key === currentUser.name.trim().toLowerCase()) return;
 
     const finalizeLeave = () => {
       pendingLeaveTimers.delete(key);
-      const stillPresent = presenceUsers.some(x => x.name?.trim().toLowerCase() === key);
-      if (stillPresent && !immediate) return;
+      // ตรวจสอบว่าผู้ใช้ยังมีเซสชันออนไลน์อยู่ใน Presence หรือใน DB (Heartbeat ล่าสุดไม่เกิน 35 วินาที) หรือไม่
+      const stillInPresence = presenceUsers.some(x => x.name?.trim().toLowerCase() === key);
+      const stillFreshInDb = dbOnlineUsers.some(x => x.name?.trim().toLowerCase() === key && (Date.now() - (x.lastSeen || 0) < 35000));
+      if (!explicitLogout && (stillInPresence || stillFreshInDb)) return;
 
-      recentlyLeftUsers.set(key, Date.now());
+      const now = Date.now();
+      recentlyLeftUsers.set(key, now);
       presenceUsers = presenceUsers.filter(x => x.name?.trim().toLowerCase() !== key);
       dbOnlineUsers = dbOnlineUsers.filter(x => x.name?.trim().toLowerCase() !== key);
       syncMergedOnlineUsers();
 
-      if (!markEventProcessed('presence_leave_' + key, 6000)) {
+      const lastNotified = lastLeaveAlertAt.get(key) || 0;
+      const cooldownMs = explicitLogout ? 8000 : 10 * 60 * 1000;
+      if (now - lastNotified > cooldownMs) {
+        lastLeaveAlertAt.set(key, now);
         showToast(`🔴 ${name} ออกจากระบบแล้ว`, 'ออฟไลน์จากระบบ');
         playPresenceSound('leave');
       }
     };
 
-    if (immediate) {
+    if (explicitLogout) {
       if (pendingLeaveTimers.has(key)) {
         clearTimeout(pendingLeaveTimers.get(key));
         pendingLeaveTimers.delete(key);
       }
       finalizeLeave();
     } else if (!pendingLeaveTimers.has(key)) {
-      const timer = setTimeout(finalizeLeave, 4000);
+      // ให้เวลา 25 วินาทีเผื่อเครื่องพักหน้าจอ/สลับแอป/เน็ตกระตุก ไม่เด้งแจ้งเตือนออกพร่ำเพรื่อ
+      const timer = setTimeout(finalizeLeave, 25000);
       pendingLeaveTimers.set(key, timer);
     }
   }
@@ -1288,7 +1309,15 @@
 
     try {
       sb = window.supabase.createClient(url, key, {
-        realtime: { params: { eventsPerSecond: 40 } }
+        realtime: {
+          params: { eventsPerSecond: 40 },
+          worker: true,
+          heartbeatCallback: (status) => {
+            if (status === 'disconnected' && sb && navigator.onLine) {
+              try { sb.realtime.connect(); } catch (e) {}
+            }
+          }
+        }
       });
       setupRealtimeChannels();
       testAndLoadInitialData();
@@ -1314,7 +1343,7 @@
     updateLiveBadge('live');
 
     if (currentUser) {
-      announcePresenceJoin();
+      announcePresenceJoin(false);
     }
     await loadAllData();
   }
@@ -1367,7 +1396,7 @@
       })
       .on('presence', { event: 'join' }, ({ newPresences }) => {
         (newPresences || []).forEach(p => {
-          if (p && p.name) handleUserJoinNotification(p);
+          if (p && p.name) handleUserJoinNotification(p, false);
         });
       })
       .on('presence', { event: 'leave' }, ({ leftPresences }) => {
@@ -1380,10 +1409,10 @@
         });
       })
       .on('broadcast', { event: 'user_joined' }, ({ payload }) => {
-        if (payload?.user) handleUserJoinNotification(payload.user);
+        if (payload?.user) handleUserJoinNotification(payload.user, Boolean(payload.explicit));
       })
       .on('broadcast', { event: 'user_left' }, ({ payload }) => {
-        if (payload?.name) handleUserLeaveNotification(payload.name, true);
+        if (payload?.name) handleUserLeaveNotification(payload.name, Boolean(payload.explicit));
       })
       .on('broadcast', { event: 'job_created' }, ({ payload }) => {
         const incoming = payload?.job;
@@ -1521,7 +1550,7 @@
           isBusSubscribed = true;
           reconnectBackoffMs = 1200;
           if (isConnected) updateLiveBadge('live');
-          if (currentUser) announcePresenceJoin();
+          if (currentUser) announcePresenceJoin(false);
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           isBusSubscribed = false;
           const delay = reconnectBackoffMs;
@@ -1633,9 +1662,10 @@
     }
   }
 
-  function announcePresenceJoin() {
+  function announcePresenceJoin(isExplicitLogin = false) {
     if (!currentUser) return;
     const myKey = currentUser.name.trim().toLowerCase();
+    const now = Date.now();
     recentlyLeftUsers.delete(myKey);
     if (pendingLeaveTimers.has(myKey)) {
       clearTimeout(pendingLeaveTimers.get(myKey));
@@ -1647,7 +1677,7 @@
       name: currentUser.name,
       role: currentUser.role,
       avatar: currentUser.avatar,
-      lastSeen: Date.now()
+      lastSeen: now
     };
 
     presenceUsers = [...presenceUsers.filter(x => x.name?.trim().toLowerCase() !== myKey), presencePayload];
@@ -1656,7 +1686,12 @@
     if (liveBusChannel && isBusSubscribed) {
       liveBusChannel.track(presencePayload).catch(() => {});
     }
-    broadcastEvent('user_joined', { user: presencePayload });
+
+    // ยิงประกาศเข้าสู่ระบบเฉพาะตอนกดปุ่ม Login หรือเว้นช่วงอย่างน้อย 15 วินาที เพื่อป้องกันการส่งซ้ำเวลาสลับหน้าจอ
+    if (isExplicitLogin || (now - lastLocalPresenceJoinAt > 15000)) {
+      lastLocalPresenceJoinAt = now;
+      broadcastEvent('user_joined', { user: presencePayload, explicit: isExplicitLogin });
+    }
     sendPresenceHeartbeat();
   }
 
@@ -1866,10 +1901,10 @@
     }
 
     playPresenceSound('join');
-    enterApp(true);
+    enterApp(true, true);
   }
 
-  function enterApp(shouldFetchFresh = true) {
+  function enterApp(shouldFetchFresh = true, isExplicitLogin = false) {
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('appScreen').classList.remove('hidden');
     document.getElementById('lineChatWidget').classList.remove('hidden');
@@ -1887,7 +1922,7 @@
     renderCategoryCards();
     renderJobs();
 
-    announcePresenceJoin();
+    announcePresenceJoin(isExplicitLogin);
     if (shouldFetchFresh && sb) loadAllData();
 
     if (fastClockTimer) clearInterval(fastClockTimer);
@@ -1950,12 +1985,12 @@
     });
   }
 
-  function immediateDeletePresence() {
+  function immediateDeletePresence(explicitLogout = false) {
     if (!currentUser) return;
     const leavingName = currentUser.name;
     const leavingId = currentUser.id;
     recentlyLeftUsers.set(leavingName.trim().toLowerCase(), Date.now());
-    broadcastEvent('user_left', { id: leavingId, name: leavingName });
+    broadcastEvent('user_left', { id: leavingId, name: leavingName, explicit: explicitLogout });
     if (liveBusChannel) {
       try { liveBusChannel.untrack(); } catch (e) {}
     }
@@ -1985,7 +2020,7 @@
     lastOverdueSignature = '';
     document.getElementById('persistentAlertModal').classList.add('hidden');
     playPresenceSound('leave');
-    immediateDeletePresence();
+    immediateDeletePresence(true);
     if (sb && currentUser) {
       sb.from('online_users').delete().eq('id', currentUser.id);
     }
@@ -1999,7 +2034,7 @@
 
   function handleAppResume() {
     if (currentUser && sb && !isResettingInProgress) {
-      announcePresenceJoin();
+      announcePresenceJoin(false);
       loadAllData();
       if (!isBusSubscribed || !isDbSyncSubscribed) setupRealtimeChannels();
     }
@@ -2032,7 +2067,7 @@
   });
 
   window.addEventListener('beforeunload', (e) => {
-    immediateDeletePresence();
+    immediateDeletePresence(false);
     const draftText = document.getElementById('jobDetails')?.value.trim();
     if (currentUser && (draftText || pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress)) {
       e.preventDefault();
@@ -3708,10 +3743,8 @@
       broadcastEvent('jobs_reset', { resetAt: resetEpoch });
       showToast('🧹 กำลังล้างข้อมูลบน Supabase...', 'ลบใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Disk');
 
-      // 1) เรียกใช้ฟังก์ชัน TRUNCATE บน Supabase (คืนพื้นที่ Disk ทันที 100%)
       const rpcRes = await sb.rpc('reset_all_workspace_data');
 
-      // 2) กวาดลบทุกแถวซ้ำอีกชั้นเพื่อรับประกันว่าตาราง jobs, chat_messages, system_alerts ว่างสนิท 100%
       if (rpcRes.error) {
         const [jobsRes, chatRes, alertsRes] = await Promise.all([
           withDbRetry(() => sb.from('jobs').delete().neq('id', '__never_match__')),
@@ -3726,7 +3759,6 @@
         }
       }
 
-      // 3) ตรวจสอบยืนยันจากฐานข้อมูลจริงว่าทั้งใบงานและแชททีมถูกลบหมดจดแล้ว (count === 0)
       const [verifyJobs, verifyChat] = await Promise.all([
         sb.from('jobs').select('id').limit(1),
         sb.from('chat_messages').select('id').limit(1)
@@ -3736,7 +3768,6 @@
         return;
       }
 
-      // 4) ล้างผู้ใช้ออนไลน์เก่าที่ค้างเกิน 60 วินาทีออกจากตาราง online_users
       const staleThreshold = Date.now() - 60000;
       const { data: allOnline } = await sb.from('online_users').select('id, data');
       if (Array.isArray(allOnline)) {
@@ -3750,7 +3781,7 @@
 
       await clearLocalWorkspaceState();
       broadcastEvent('jobs_reset', { resetAt: Date.now() });
-      if (currentUser) announcePresenceJoin();
+      if (currentUser) announcePresenceJoin(false);
       showToast('✅ ล้างข้อมูลใบงานและแชททีมสำเร็จ 100%', 'คืนพื้นที่ Disk ทั้งหมดและเริ่มนับ 1 ใหม่เรียบร้อย');
     } finally {
       isResettingInProgress = false;
@@ -3976,7 +4007,7 @@
     localStorage.setItem('jt_sb_key', key);
     closeModal('keySetupModal');
     initSupabase();
-    if (currentUser) enterApp(false);
+    if (currentUser) enterApp(false, false);
   }
 
   function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
@@ -4029,7 +4060,7 @@
     initSupabase();
 
     if (currentUser) {
-      enterApp(false);
+      enterApp(false, false);
     }
   });
 </script>
