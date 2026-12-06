@@ -97,6 +97,7 @@
     .smooth-scroll-box {
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
+      touch-action: pan-y;
       transform: translateZ(0);
     }
 
@@ -362,8 +363,8 @@
               <span id="liveBadge" onclick="forceManualSyncAndReconnect()" class="cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
                 Live &lt;50ms
               </span>
-              <span id="hzBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/25 tabular-nums">
-                144Hz Ready
+              <span id="hzBadge" title="อัตราการรีเฟรชหน้าจอที่วัดได้จริงขณะใช้งาน" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/25 tabular-nums">
+                กำลังวัด Hz...
               </span>
             </div>
             <p id="currentUserDisplay" class="text-xs theme-muted"></p>
@@ -800,6 +801,9 @@
   let renderRafId = null;
   let pendingForceRender = false;
   let detectedHz = 60;
+  let hzRafId = null;
+  let hzFrameCount = 0;
+  let hzWindowStart = 0;
   let isSubmittingJob = false;
   let isActionLocked = false;
   let isResettingInProgress = false;
@@ -826,22 +830,57 @@
   const followUpCooldowns = new Map();
   let lastLocalPresenceJoinAt = 0;
 
-  function detectDisplayRefreshRate() {
-    let frames = 0;
-    const start = performance.now();
-    function tick(now) {
-      frames++;
-      const elapsed = now - start;
-      if (elapsed >= 600) {
-        const hz = Math.round((frames * 1000) / elapsed);
-        detectedHz = hz >= 135 ? 144 : hz >= 110 ? 120 : hz >= 85 ? 90 : 60;
-        const badge = document.getElementById('hzBadge');
-        if (badge) badge.textContent = `${detectedHz}Hz Smooth`;
-        return;
-      }
-      requestAnimationFrame(tick);
+  function classifyRefreshRate(rawFps) {
+    if (rawFps >= 134) return 144;
+    if (rawFps >= 112) return 120;
+    if (rawFps >= 84) return 90;
+    return 60;
+  }
+
+  function updateHzBadgeUI(hz, measuredFps) {
+    detectedHz = hz;
+    const badge = document.getElementById('hzBadge');
+    if (!badge) return;
+    if (document.hidden) {
+      badge.textContent = `${hz}Hz พักจอ`;
+      return;
     }
-    requestAnimationFrame(tick);
+    badge.textContent = `${hz}Hz Smooth (${measuredFps}fps)`;
+    badge.className = hz >= 120
+      ? "px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 tabular-nums"
+      : "px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/25 tabular-nums";
+  }
+
+  function startContinuousRefreshRateMonitor() {
+    if (hzRafId) {
+      cancelAnimationFrame(hzRafId);
+      hzRafId = null;
+    }
+    hzFrameCount = 0;
+    hzWindowStart = performance.now();
+
+    function sampleFrame(now) {
+      hzFrameCount++;
+      const elapsed = now - hzWindowStart;
+      if (elapsed >= 1000) {
+        const measuredFps = Math.max(1, Math.round((hzFrameCount * 1000) / elapsed));
+        const snappedHz = classifyRefreshRate(measuredFps);
+        updateHzBadgeUI(snappedHz, measuredFps);
+        hzFrameCount = 0;
+        hzWindowStart = now;
+      }
+      if (!document.hidden) {
+        hzRafId = requestAnimationFrame(sampleFrame);
+      } else {
+        hzRafId = null;
+      }
+    }
+
+    hzRafId = requestAnimationFrame(sampleFrame);
+  }
+
+  function detectDisplayRefreshRate() {
+    startContinuousRefreshRateMonitor();
   }
 
   function markRealtimeAlive() {
@@ -1168,7 +1207,7 @@
     osc.connect(gain);
     overtone.connect(overGain);
     gain.connect(ctx.destination);
-    overGain.connect(ctx.destination);
+    overtone.connect(ctx.destination);
 
     osc.start(startTime);
     overtone.start(startTime);
@@ -1876,6 +1915,7 @@
   async function forceManualSyncAndReconnect() {
     if (!sb || !navigator.onLine) return;
     updateLiveBadge('syncing');
+    startContinuousRefreshRateMonitor();
     try {
       if (sb.realtime && typeof sb.realtime.connect === 'function') {
         sb.realtime.connect();
@@ -2260,6 +2300,7 @@
     document.getElementById('createJobSection').style.display = canCreate ? 'block' : 'none';
     document.getElementById('btnResetJobs').style.display = canCreate ? 'inline-block' : 'none';
 
+    startContinuousRefreshRateMonitor();
     restoreJobsBackupFromLocal();
     restoreChatBackupFromLocal();
     renderCategoryPills();
@@ -2340,6 +2381,7 @@
     if (healthWatchdogTimer) clearInterval(healthWatchdogTimer);
     if (alertLoopTimer) clearInterval(alertLoopTimer);
     if (renderRafId) { cancelAnimationFrame(renderRafId); renderRafId = null; }
+    if (hzRafId) { cancelAnimationFrame(hzRafId); hzRafId = null; }
     alertQueue = [];
     notePendingImages = {};
     pendingWriteOps.clear();
@@ -2366,6 +2408,7 @@
   function handleAppResume() {
     if (!currentUser || !sb || isResettingInProgress) return;
     markRealtimeAlive();
+    startContinuousRefreshRateMonitor();
     try {
       if (sb.realtime && typeof sb.realtime.connect === 'function') sb.realtime.connect();
     } catch (e) {}
@@ -2375,7 +2418,15 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') handleAppResume();
+    if (document.visibilityState === 'visible') {
+      handleAppResume();
+    } else {
+      updateHzBadgeUI(detectedHz, detectedHz);
+      if (hzRafId) {
+        cancelAnimationFrame(hzRafId);
+        hzRafId = null;
+      }
+    }
   });
 
   window.addEventListener('pageshow', (e) => {
@@ -3199,6 +3250,9 @@
 
   async function copyBase64ImageToClipboard(src, btnEl = null) {
     try {
+      if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof window.ClipboardItem !== 'function') {
+        return false;
+      }
       const img = new Image();
       const loaded = await new Promise(resolve => {
         img.onload = () => resolve(true);
@@ -3214,7 +3268,7 @@
       canvas.width = 0;
       canvas.height = 0;
       if (!pngBlob) return false;
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': pngBlob })]);
       if (btnEl) {
         const origText = btnEl.textContent;
         btnEl.textContent = 'คัดลอกรูปแล้ว';
@@ -3702,7 +3756,7 @@
         el.scrollTop = el.scrollHeight;
       }
     });
-    if (activeInputId) {
+    if (activeInputId && activeInputVal.length > 0) {
       const restoredInput = document.getElementById(activeInputId);
       if (restoredInput) {
         restoredInput.value = activeInputVal;
