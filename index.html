@@ -3365,6 +3365,8 @@
         }
       }).catch(() => {});
       jobWriteQueues.set(jobId, nextTask);
+      // บันทึกเสร็จแล้วและไม่มีงานต่อคิว: ล้างคิวของใบงานนี้ (ไม่สะสมทั้งวัน)
+      nextTask.then(() => { if (jobWriteQueues.get(jobId) === nextTask) jobWriteQueues.delete(jobId); });
     }
     return updatedLocal;
   }
@@ -4396,12 +4398,49 @@
     });
   }
 
+  // วาดเฉพาะข้อความที่เพิ่มหรือเปลี่ยน ข้อความเดิมใช้ของเดิม (เดิมสร้างใหม่ทั้งกล่องทุกครั้งที่มีข้อความเข้า)
   function renderChatMessages(forceScrollBottom = false) {
     const box = document.getElementById('chatMessagesBox');
     const prevScrollTop = box.scrollTop;
     const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
 
-    box.innerHTML = chatMessages.map(m => {
+    const prevNodes = new Map();
+    Array.from(box.children).forEach(el => {
+      if (el.__msgId && !prevNodes.has(el.__msgId)) prevNodes.set(el.__msgId, el);
+      else el.remove();
+    });
+    const nextNodes = chatMessages.map(m => {
+      const key = [
+        m.id, m.sender, m.role, m.text || '', m.timestamp, m.sender === currentUser?.name ? 1 : 0,
+        m.image ? String(m.image).length : 0, m.avatar ? String(m.avatar).length : 0
+      ].join('\u0001');
+      const existing = prevNodes.get(m.id);
+      if (existing && existing.__msgKey === key) {
+        prevNodes.delete(m.id);
+        return existing;
+      }
+      const tpl = document.createElement('template');
+      tpl.innerHTML = buildChatMessageHtml(m).trim();
+      const el = tpl.content.firstElementChild;
+      el.__msgId = m.id;
+      el.__msgKey = key;
+      return el;
+    });
+    prevNodes.forEach(el => el.remove());
+    nextNodes.forEach((el, i) => {
+      const cur = box.children[i];
+      if (cur !== el) box.insertBefore(el, cur || null);
+    });
+    while (box.children.length > nextNodes.length) box.lastElementChild.remove();
+
+    if (forceScrollBottom || wasAtBottom) {
+      box.scrollTop = box.scrollHeight;
+    } else {
+      box.scrollTop = prevScrollTop;
+    }
+  }
+
+  function buildChatMessageHtml(m) {
       const isMe = m.sender === currentUser?.name;
       const t = new Date(m.timestamp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
       const imgTag = m.image ? `<img src="${safeMediaSrc(m.image)}" data-caption="รูปภาพจาก ${escapeHtml(m.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[180px] rounded-xl mt-1 cursor-pointer border border-white/20" />` : '';
@@ -4435,13 +4474,6 @@
           </div>
         `;
       }
-    }).join('');
-
-    if (forceScrollBottom || wasAtBottom) {
-      box.scrollTop = box.scrollHeight;
-    } else {
-      box.scrollTop = prevScrollTop;
-    }
   }
 
   // ==================== DETAILED SUMMARY, PDF/CSV EXPORT & FULL SUPABASE DISK RESET ====================
@@ -4855,6 +4887,8 @@
     div.className = "pointer-events-auto glass-panel text-white p-3.5 rounded-2xl shadow-xl border border-white/15 transition-opacity duration-200";
     div.innerHTML = `<div class="font-bold text-xs text-rose-300">${escapeHtml(title)}</div><div class="text-xs mt-0.5 text-slate-200">${escapeHtml(msg)}</div>`;
     container.appendChild(div);
+    // งานเข้าถี่ ๆ ไม่ให้แจ้งเตือนกองเต็มจอ: แสดงล่าสุดไม่เกิน 4 อัน
+    while (container.children.length > 4) container.firstElementChild.remove();
     setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 250); }, 4200);
   }
 
