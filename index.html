@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ระบบรับ-ปิดใบงาน</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -146,6 +145,9 @@
       }
     }
   </style>
+  <!-- สไตล์ Tailwind สร้างไว้ล่วงหน้า (เล็กและเร็วกว่าตัวแปลงสดจาก CDN): ต้องอยู่ท้าย head ให้ลำดับเหมือนเดิม
+       ถ้าโหลดไฟล์ไม่ได้ จะใช้ตัวแปลงสดจาก CDN แทนอัตโนมัติ -->
+  <link rel="stylesheet" href="tailwind.css" onerror="var s=document.createElement('script');s.src='https://cdn.tailwindcss.com';document.head.appendChild(s);" />
 </head>
 <body class="min-h-screen antialiased selection:bg-rose-500 selection:text-white">
 

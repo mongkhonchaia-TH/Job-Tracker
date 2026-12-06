@@ -1,0 +1,45 @@
+# สร้างไฟล์ tailwind.css ใหม่อัตโนมัติเมื่อแก้ index.html บน main
+# (หน้าเว็บใช้ไฟล์ CSS ที่สร้างไว้ล่วงหน้าแทนตัวแปลงสดจาก CDN ซึ่งช้ากว่ามาก)
+name: Build tailwind.css
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - tailwind/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: build-css
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build CSS
+        run: npx --yes tailwindcss@3.4.19 -c tailwind/tailwind.config.js -i tailwind/input.css -o tailwind.css --minify
+      - name: Commit if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- tailwind.css; then
+            echo "tailwind.css up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tailwind.css
+          git commit -m "Rebuild tailwind.css"
+          git push
+          # ให้ GitHub Pages อัปเดตหน้าเว็บด้วยไฟล์ใหม่
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
