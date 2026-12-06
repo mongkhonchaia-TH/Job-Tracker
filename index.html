@@ -206,7 +206,7 @@
     <img id="lightboxImg" src="" class="max-h-[78vh] max-w-full rounded-2xl shadow-2xl object-contain border border-white/15" />
     <p id="lightboxCaption" class="text-white/90 text-xs sm:text-sm font-medium mt-3 text-center"></p>
     <div class="flex items-center gap-2.5 mt-3">
-      <a id="lightboxDownloadBtn" href="" download="job-photo.jpg" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">บันทึกรูปภาพ</a>
+      <a id="lightboxDownloadBtn" href="" download="job-photo.jpg" target="_blank" rel="noopener" onclick="return downloadLightboxImage(event)" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">บันทึกรูปภาพ</a>
       <button onclick="closeModal('lightboxModal')" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold border border-white/15">ปิดภาพ</button>
     </div>
   </div>
@@ -891,16 +891,175 @@
     return (s.startsWith('data:image/') || s.startsWith('https://')) && !/["<>`]/.test(s);
   }
 
+  // รูปที่เครื่องนี้เพิ่งอัปโหลด: ลิงก์ -> รูปเดิมในเครื่อง (แสดงได้ทันที ไม่ต้องโหลดซ้ำจากเน็ต)
+  const localMediaPreview = new Map();
+
   function safeImgSrc(src) {
     const s = String(src || '').trim();
-    return isSafeImgSrc(s) ? s : DEFAULT_AVATAR_SVG;
+    if (!isSafeImgSrc(s)) return DEFAULT_AVATAR_SVG;
+    return localMediaPreview.get(s) || s;
   }
 
   // สำหรับรูปใบงาน/แชท: ถ้าข้อมูลรูปไม่ปลอดภัยให้แสดงเป็นรูปว่างแทน
   const BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   function safeMediaSrc(src) {
     const s = String(src || '').trim();
-    return isSafeImgSrc(s) ? s : BLANK_IMG;
+    if (!isSafeImgSrc(s)) return BLANK_IMG;
+    return localMediaPreview.get(s) || s;
+  }
+
+  // ==================== รูปภาพใน Supabase Storage ====================
+  // รูปใหม่ถูกอัปโหลดเป็นไฟล์ใน bucket "job-media" แล้วเก็บแค่ลิงก์ในฐานข้อมูล (แถวเล็ก ทุกเครื่องโหลดเร็ว ฐานข้อมูลไม่เต็ม)
+  // ถ้าอัปโหลดไม่ได้ (ยังไม่ได้รัน SQL รุ่นใหม่ / เน็ตมีปัญหา) จะเก็บรูปไว้ในฐานข้อมูลแบบเดิมแทน งานไม่หาย
+  const MEDIA_BUCKET = 'job-media';
+  const MEDIA_UPLOAD_TIMEOUT_MS = 20000;
+  const MEDIA_KEEP_DAYS = 14; // ตอนรีเซ็ต ลบไฟล์รูปที่เก่ากว่านี้ (สำเนาใบงานที่กู้คืนได้เก็บ 7 วัน)
+  const MEDIA_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  let mediaStorageOff = false;
+  const mediaUploadMemo = new Map(); // รูปในเครื่อง -> Promise<ลิงก์> (กันอัปโหลดซ้ำเมื่อบันทึกลองใหม่)
+
+  function rememberLocalPreview(url, dataUrl) {
+    localMediaPreview.set(url, dataUrl);
+    while (localMediaPreview.size > 40) localMediaPreview.delete(localMediaPreview.keys().next().value);
+  }
+
+  function isLocalImageData(v) {
+    return typeof v === 'string' && v.startsWith('data:image/');
+  }
+
+  function dataUrlToBytes(dataUrl) {
+    const comma = dataUrl.indexOf(',');
+    const mime = (dataUrl.slice(0, comma).match(/^data:([^;,]+)/) || [])[1] || '';
+    const bin = atob(dataUrl.slice(comma + 1));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { bytes, mime };
+  }
+
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  // คืนลิงก์ไฟล์ใน Storage หรือคืนรูปเดิม (data:) ถ้าอัปโหลดไม่ได้
+  function uploadMediaDataUrl(dataUrl, folder = 'media') {
+    if (!sb || mediaStorageOff || !isLocalImageData(dataUrl)) return Promise.resolve(dataUrl);
+    if (mediaUploadMemo.has(dataUrl)) return mediaUploadMemo.get(dataUrl);
+    const task = (async () => {
+      try {
+        const { bytes, mime } = dataUrlToBytes(dataUrl);
+        const ext = MEDIA_TYPES[mime];
+        if (!ext || bytes.length === 0 || bytes.length > 5 * 1024 * 1024) return dataUrl;
+        let name;
+        try { name = folder === 'avatars' ? await sha256Hex(dataUrl) : ''; } catch (e) { name = ''; }
+        if (!name) {
+          const rnd = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+          name = `${Date.now().toString(36)}_${rnd}`;
+        }
+        const path = folder === 'avatars' ? `avatars/${name}.${ext}` : `media/${getTodayLocalISO()}/${name}.${ext}`;
+        const bucket = sb.storage.from(MEDIA_BUCKET);
+        const res = await Promise.race([
+          bucket.upload(path, bytes, { contentType: mime, cacheControl: '31536000', upsert: false }),
+          new Promise(r => setTimeout(() => r(null), MEDIA_UPLOAD_TIMEOUT_MS))
+        ]);
+        if (!res) return dataUrl;
+        if (res.error) {
+          const code = String(res.error.statusCode || res.error.status || '');
+          const msg = String(res.error.message || '');
+          const duplicate = code === '409' || /already exists|duplicate/i.test(msg);
+          if (!duplicate) {
+            // ไม่มี bucket / ไม่มีสิทธิ์: ยังไม่ได้รัน SQL รุ่นใหม่ หยุดลองในรอบนี้ (ใช้แบบเดิมไปก่อน)
+            if (code === '404' || code === '403' || code === '401' || /bucket not found|row-level security|unauthorized/i.test(msg)) {
+              mediaStorageOff = true;
+              console.warn('Storage ไม่พร้อมใช้งาน เก็บรูปในฐานข้อมูลแทน:', msg);
+            }
+            return dataUrl;
+          }
+        }
+        const url = bucket.getPublicUrl(path)?.data?.publicUrl || '';
+        if (!isSafeImgSrc(url)) return dataUrl;
+        rememberLocalPreview(url, dataUrl);
+        return url;
+      } catch (e) {
+        return dataUrl;
+      }
+    })();
+    mediaUploadMemo.set(dataUrl, task);
+    // เก็บผลไว้สักพักให้การบันทึกที่ลองใหม่ใช้ลิงก์เดิม แล้วปล่อยหน่วยความจำ
+    task.then(() => setTimeout(() => { if (mediaUploadMemo.get(dataUrl) === task) mediaUploadMemo.delete(dataUrl); }, 120000));
+    return task;
+  }
+
+  // รูปในเครื่อง (data:) ที่อยู่ในใบงาน: คืน Map(รูป -> โฟลเดอร์)
+  function collectJobLocalMedia(job) {
+    const out = new Map();
+    if (!job) return out;
+    (job.images || []).forEach(v => { if (isLocalImageData(v)) out.set(v, 'media'); });
+    (job.closeImages || []).forEach(v => { if (isLocalImageData(v)) out.set(v, 'media'); });
+    (job.notes || []).forEach(n => {
+      if (!n) return;
+      if (isLocalImageData(n.image)) out.set(n.image, 'media');
+      if (isLocalImageData(n.avatar) && !out.has(n.avatar)) out.set(n.avatar, 'avatars');
+    });
+    return out;
+  }
+
+  // แทนรูปในเครื่องด้วยลิงก์ที่อัปโหลดแล้ว (แก้ในตัวแปรที่ส่งมาและคืนตัวเดิม)
+  function replaceJobMediaRefs(job, urlMap) {
+    if (!job || !urlMap || urlMap.size === 0) return job;
+    const swap = (v) => (typeof v === 'string' && urlMap.has(v) ? urlMap.get(v) : v);
+    if (Array.isArray(job.images)) job.images = job.images.map(swap);
+    if (Array.isArray(job.closeImages)) job.closeImages = job.closeImages.map(swap);
+    if (Array.isArray(job.notes)) job.notes = job.notes.map(n => (n ? { ...n, image: swap(n.image), avatar: swap(n.avatar) } : n));
+    return job;
+  }
+
+  async function uploadMediaMap(mediaMap) {
+    const urlMap = new Map();
+    await Promise.all([...mediaMap].map(async ([dataUrl, folder]) => {
+      const url = await uploadMediaDataUrl(dataUrl, folder);
+      if (url !== dataUrl) urlMap.set(dataUrl, url);
+    }));
+    return urlMap;
+  }
+
+  // หลังรีเซ็ต: ลบโฟลเดอร์รูปรายวันที่เก่ากว่า MEDIA_KEEP_DAYS (ทำเบื้องหลัง ไม่สำเร็จก็ไม่กระทบอะไร)
+  async function cleanupOldMediaFiles() {
+    if (!sb || mediaStorageOff) return;
+    try {
+      const bucket = sb.storage.from(MEDIA_BUCKET);
+      const cutoff = new Date(Date.now() - MEDIA_KEEP_DAYS * 86400000);
+      const cutoffISO = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
+      const { data: folders, error } = await bucket.list('media', { limit: 1000 });
+      if (error || !Array.isArray(folders)) return;
+      const oldDays = folders.map(f => f.name).filter(n => /^\d{4}-\d{2}-\d{2}$/.test(n) && n < cutoffISO);
+      for (const day of oldDays) {
+        for (let round = 0; round < 50; round++) {
+          const { data: files, error: listErr } = await bucket.list(`media/${day}`, { limit: 100 });
+          if (listErr || !Array.isArray(files) || files.length === 0) break;
+          const { error: rmErr } = await bucket.remove(files.map(f => `media/${day}/${f.name}`));
+          if (rmErr) break;
+        }
+      }
+    } catch (e) {}
+  }
+
+  // ย้ายรูปโปรไฟล์ของเครื่องนี้ไปเป็นไฟล์ (รูปโปรไฟล์ติดไปกับทุกข้อความ ถ้าเป็นลิงก์ข้อมูลจะเล็กลงมาก)
+  async function moveMyAvatarToStorage() {
+    const before = currentUser?.avatar;
+    if (!isLocalImageData(before)) return;
+    const url = await uploadMediaDataUrl(before, 'avatars');
+    if (url === before || !currentUser || currentUser.avatar !== before) return;
+    currentUser.avatar = url;
+    try { localStorage.setItem('jt_active_session', JSON.stringify(currentUser)); } catch (e) {}
+    try {
+      const saved = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
+      if (saved && saved.avatar === before) {
+        saved.avatar = url;
+        localStorage.setItem('jt_saved_profile', JSON.stringify(saved));
+      }
+    } catch (e) {}
+    announcePresenceJoin(false);
   }
 
   // ใช้ใส่ค่าในวงเล็บของ onclick="fn('...')" ให้ปลอดภัย
@@ -947,9 +1106,10 @@
     return list.map(u => `${(u.name || '').trim().toLowerCase()}|${u.role || ''}|${u.avatar === DEFAULT_AVATAR_SVG ? 'def' : 'img'}`).join(';;');
   }
 
+  // ส่งให้เครื่องอื่นทันทีโดยตัดเฉพาะรูปที่ยังเป็นข้อมูลก้อนใหญ่ (data:) ออก รูปที่เป็นลิงก์แล้วส่งไปได้เลย
   function makeLightweightJobForBroadcast(job) {
-    const hasMainImgs = (job.images?.length || 0) + (job.closeImages?.length || 0) > 0;
-    const hasNoteImgs = Array.isArray(job.notes) && job.notes.some(n => Boolean(n && n.image));
+    const hasMainImgs = (job.images || []).some(isLocalImageData) || (job.closeImages || []).some(isLocalImageData);
+    const hasNoteImgs = Array.isArray(job.notes) && job.notes.some(n => Boolean(n && isLocalImageData(n.image)));
     if (!hasMainImgs && !hasNoteImgs) return job;
 
     const lightNotes = Array.isArray(job.notes)
@@ -2511,6 +2671,7 @@
         document.getElementById('headerUserAvatar').src = base64;
         try { localStorage.setItem('jt_active_session', JSON.stringify(currentUser)); } catch (err) {}
         announcePresenceJoin(false);
+        moveMyAvatarToStorage();
       }
       showToast('อัปเดตรูปโปรไฟล์แล้ว', 'รูปถูกย่อขนาดและบันทึกในเครื่องอัตโนมัติ');
     });
@@ -2620,6 +2781,7 @@
     announcePresenceJoin(isExplicitLogin);
     if (shouldFetchFresh && sb) loadAllData();
     startBackgroundLoops();
+    setTimeout(moveMyAvatarToStorage, 3000);
   }
 
   function updateLightweightTimers() {
@@ -3204,7 +3366,11 @@
     renderImagePreviews('new');
     showToast('ส่งใบงานถึงทุกเครื่องทันที', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
 
+    // ใบงานขึ้นทุกเครื่องทันทีแล้ว (ส่งตรง) ระหว่างนี้อัปโหลดรูปเป็นไฟล์ แล้วบันทึกลงฐานข้อมูลเป็นลิงก์
+    const mediaUpload = uploadMediaMap(collectJobLocalMedia(jobData));
     withDbRetry(async () => {
+      const urlMap = await mediaUpload;
+      if (urlMap.size) replaceJobMediaRefs(jobData, urlMap);
       const res = await sb.from('jobs').insert({ id: jobId, data: jobData }).select('data').single();
       // ส่งซ้ำหลังเน็ตสะดุดแต่รอบแรกบันทึกสำเร็จไปแล้ว: ถือว่าสำเร็จ
       if (res.error && res.error.code === '23505') return sb.from('jobs').select('data').eq('id', jobId).single();
@@ -3227,13 +3393,23 @@
   }
 
   // ฐานข้อมูลเป็นผู้ออกเลขใบงาน (กันเลขซ้ำเมื่อหลายเครื่องส่งพร้อมกัน): ปรับเลขในเครื่องให้ตรง
+  // และเปลี่ยนรูปในเครื่องเป็นลิงก์ที่อัปโหลดแล้ว (สำรองในเครื่องจะเล็กลง หน้าจอยังแสดงรูปเดิมไม่กระพริบ)
   function adoptServerJobNumber(jobId, serverData) {
-    if (!serverData || !serverData.jobLabel) return;
+    if (!serverData) return;
     const idx = jobs.findIndex(j => j.id === jobId);
     if (idx === -1) return;
     const local = jobs[idx];
-    if (local.jobLabel === serverData.jobLabel && local.seqNumber === serverData.seqNumber) return;
-    jobs[idx] = { ...local, seqNumber: serverData.seqNumber, jobLabel: serverData.jobLabel };
+    const urlMap = new Map();
+    (local.images || []).forEach((v, i) => {
+      const sv = serverData.images?.[i];
+      if (isLocalImageData(v) && typeof sv === 'string' && sv.startsWith('https://')) urlMap.set(v, sv);
+    });
+    const numberSame = !serverData.jobLabel || (local.jobLabel === serverData.jobLabel && local.seqNumber === serverData.seqNumber);
+    if (numberSame && urlMap.size === 0) return;
+    const next = { ...local };
+    if (!numberSame) { next.seqNumber = serverData.seqNumber; next.jobLabel = serverData.jobLabel; }
+    replaceJobMediaRefs(next, urlMap);
+    jobs[idx] = next;
     lastJobsFingerprint = computeJobsFingerprint(jobs);
     saveJobsBackupToLocal();
     scheduleRenderJobs(true);
@@ -3255,14 +3431,17 @@
       r.updatedAt = Date.now();
       return r;
     };
+    const mediaBefore = collectJobLocalMedia(jobs[idx]);
     const localClone = deepClone(jobs[idx]);
     const updatedLocal = stampedMutator(localClone);
     if (!updatedLocal) {
       pendingWriteOps.delete(jobId);
       return null;
     }
-    const hasHeavyMedia = (updatedLocal.images?.length || 0) + (updatedLocal.closeImages?.length || 0) > 0 ||
-      (Array.isArray(updatedLocal.notes) && updatedLocal.notes.some(n => Boolean(n && n.image)));
+    // รูปที่เพิ่งแนบในการแก้ไขครั้งนี้: เริ่มอัปโหลดทันที (ระหว่างนั้นหน้าจอใช้รูปในเครื่องไปก่อน)
+    const newMedia = new Map([...collectJobLocalMedia(updatedLocal)].filter(([v]) => !mediaBefore.has(v)));
+    const mediaUpload = newMedia.size ? uploadMediaMap(newMedia) : null;
+    const hasHeavyMedia = makeLightweightJobForBroadcast(updatedLocal) !== updatedLocal;
 
     jobs[idx] = updatedLocal;
     lastJobsFingerprint = computeJobsFingerprint(jobs);
@@ -3291,18 +3470,22 @@
           let readOk = false;
           let skipped = false;
           let writeErr = null;
+          const urlMap = mediaUpload ? await mediaUpload : null;
+          const writeMutator = (urlMap && urlMap.size)
+            ? (d) => { const r = stampedMutator(d); return r ? replaceJobMediaRefs(r, urlMap) : r; }
+            : stampedMutator;
           for (let attempt = 0; attempt < 4; attempt++) {
             const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).single();
             if (Date.now() < resetLockUntil || isResettingInProgress) return;
             if (readErr || !row?.data) {
-              merged = deepClone(updatedLocal);
+              merged = replaceJobMediaRefs(deepClone(updatedLocal), urlMap);
               const payload = deepClone(merged);
               delete payload.id;
               ({ error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId)));
               break;
             }
             readOk = true;
-            const candidate = stampedMutator(deepClone({ id: jobId, ...row.data }));
+            const candidate = writeMutator(deepClone({ id: jobId, ...row.data }));
             if (!candidate) {
               merged = { id: jobId, ...row.data };
               skipped = true;
@@ -3683,6 +3866,51 @@
     }
   }
 
+  // รูปที่เป็นลิงก์ (Storage): โหลดมาเป็นไฟล์ก่อนแชร์/บันทึก
+  async function getPhotoFile(src, filename) {
+    const local = localMediaPreview.get(src) || src;
+    if (isLocalImageData(local)) return dataUrlToFile(local, filename);
+    if (!String(src).startsWith('https://')) return null;
+    try {
+      const res = await fetch(src, { mode: 'cors' });
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      return new File([blob], filename, { type: blob.type || 'image/jpeg' });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function getShareFiles(ctx) {
+    if (!ctx) return [];
+    if (!ctx.filesPromise) {
+      ctx.filesPromise = Promise.all(ctx.photos.map(p => getPhotoFile(p.src, p.fileName))).then(list => list.filter(Boolean));
+    }
+    return ctx.filesPromise;
+  }
+
+  function saveFileToDevice(file, name) {
+    const href = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 30000);
+  }
+
+  async function downloadSharePhoto(idx) {
+    const ctx = currentLineShareContext;
+    const p = ctx?.photos?.[idx];
+    if (!p) return false;
+    const name = `${ctx.job.jobLabel}_รูปที่_${idx + 1}.jpg`;
+    const file = await getPhotoFile(p.src, name);
+    if (file) saveFileToDevice(file, name);
+    else window.open(safeMediaSrc(p.src), '_blank', 'noopener');
+    return false;
+  }
+
   function collectAllJobPhotos(job) {
     const list = [];
     (job.images || []).forEach((src, i) => {
@@ -3703,10 +3931,12 @@
         return false;
       }
       const img = new Image();
+      const showSrc = safeMediaSrc(src);
+      if (showSrc.startsWith('https://')) img.crossOrigin = 'anonymous';
       const loaded = await new Promise(resolve => {
         img.onload = () => resolve(true);
         img.onerror = () => resolve(false);
-        img.src = src;
+        img.src = showSrc;
       });
       if (!loaded || img.width <= 0) return false;
       const canvas = document.createElement('canvas');
@@ -3737,24 +3967,16 @@
 
   function downloadAllLineShareImages() {
     if (!currentLineShareContext || !currentLineShareContext.photos?.length) return;
-    const { photos, job } = currentLineShareContext;
+    const { photos } = currentLineShareContext;
     photos.forEach((p, i) => {
-      setTimeout(() => {
-        const a = document.createElement('a');
-        a.href = p.src;
-        a.download = `${job.jobLabel}_รูปที่_${i + 1}.jpg`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }, i * 220);
+      setTimeout(() => downloadSharePhoto(i), i * 220);
     });
     showToast(`กำลังดาวน์โหลดทั้งหมด ${photos.length} รูป`, 'นำรูปทั้งหมดลากวางเข้า LINE ได้เลย');
   }
 
   async function triggerNativeShareFromModal() {
     if (!currentLineShareContext) return;
-    const { photos } = currentLineShareContext;
-    const files = photos.map(p => dataUrlToFile(p.src, p.fileName)).filter(Boolean);
+    const files = await getShareFiles(currentLineShareContext);
     if (files.length === 0 || !navigator.share) return;
     try {
       await navigator.share({ files });
@@ -3766,7 +3988,7 @@
     }
   }
 
-  function shareJobToLine(jobId) {
+  async function shareJobToLine(jobId) {
     const job = jobs.find(j => j.id === jobId);
     if (!job) return;
 
@@ -3794,7 +4016,8 @@
       return;
     }
 
-    const files = photos.map(p => dataUrlToFile(p.src, p.fileName)).filter(Boolean);
+    // รูปในเครื่องแปลงเป็นไฟล์ได้ทันที รูปที่เป็นลิงก์ต้องโหลดก่อน (ถ้าเบราว์เซอร์ไม่ยอมแชร์หลังรอโหลด จะเปิดหน้าช่วยส่งแทน)
+    const files = await getShareFiles(currentLineShareContext);
     if (files.length > 0 && navigator.share && navigator.canShare) {
       let canShareCombined = false;
       let canShareFilesOnly = false;
@@ -3845,7 +4068,7 @@
         <button type="button" onclick="copyShareModalPhoto(${i}, this)" class="w-full py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm transition">
           คัดลอกรูปนี้
         </button>
-        <a href="${safeMediaSrc(p.src)}" download="${escapeHtml(job.jobLabel)}_รูปที่_${i + 1}.jpg" class="text-[11px] text-sky-300 font-semibold underline">โหลดแยก</a>
+        <a href="${safeMediaSrc(p.src)}" target="_blank" rel="noopener" onclick="downloadSharePhoto(${i}); return false;" class="text-[11px] text-sky-300 font-semibold underline">โหลดแยก</a>
       </div>
     `).join('');
 
@@ -4406,12 +4629,28 @@
       : fullMsg;
     broadcastEvent('chat_sent', { msg: broadcastMsg });
 
-    withDbRetry(() => sb.from('chat_messages').insert({ id: msgId, data: msgData })).then(({ error }) => {
+    // รูปแชท/รูปโปรไฟล์ที่ยังอยู่ในเครื่อง: อัปโหลดเป็นไฟล์ก่อนบันทึก (ข้อความขึ้นทุกเครื่องไปแล้วด้วยการส่งตรง)
+    const chatMedia = new Map();
+    if (isLocalImageData(msgData.image)) chatMedia.set(msgData.image, 'media');
+    if (isLocalImageData(msgData.avatar)) chatMedia.set(msgData.avatar, 'avatars');
+    const chatUpload = chatMedia.size ? uploadMediaMap(chatMedia) : Promise.resolve(new Map());
+    withDbRetry(async () => {
+      const urlMap = await chatUpload;
+      if (urlMap.has(msgData.image)) msgData.image = urlMap.get(msgData.image);
+      if (urlMap.has(msgData.avatar)) msgData.avatar = urlMap.get(msgData.avatar);
+      return sb.from('chat_messages').insert({ id: msgId, data: msgData });
+    }).then(({ error }) => {
       if (error) {
         console.error('Chat insert error:', error);
         showToast('แชทไม่บันทึกลงฐานข้อมูล', `สาเหตุ: ${error.message}`);
       } else {
         setTimeout(() => pendingChatOps.delete(msgId), 2500);
+        const i = chatMessages.findIndex(m => m.id === msgId);
+        if (i !== -1 && (chatMessages[i].image !== msgData.image || chatMessages[i].avatar !== msgData.avatar)) {
+          chatMessages[i] = { ...chatMessages[i], image: msgData.image, avatar: msgData.avatar };
+          saveChatBackupToLocal();
+          renderChatMessages();
+        }
         if (hasHeavyImage) broadcastEvent('chat_media_ready', { msgId });
       }
     });
@@ -4795,6 +5034,7 @@
       setLastResetEpoch(resetEpoch);
       await clearLocalWorkspaceState();
       broadcastEvent('jobs_reset', { resetAt: resetEpoch });
+      cleanupOldMediaFiles();
 
       const staleThreshold = Date.now() - 75000;
       const { data: allOnline } = await sb.from('online_users').select('id, data');
@@ -4901,6 +5141,18 @@
     document.getElementById('lightboxDownloadBtn').href = src;
     document.getElementById('lightboxCaption').textContent = caption || 'รูปภาพความละเอียดสูง';
     document.getElementById('lightboxModal').classList.remove('hidden');
+  }
+
+  // ลิงก์รูปจาก Storage อยู่คนละโดเมน ปุ่มดาวน์โหลดธรรมดาจะเปิดหน้ารูปแทน: โหลดเป็นไฟล์แล้วบันทึกเอง
+  function downloadLightboxImage(ev) {
+    const href = document.getElementById('lightboxDownloadBtn').getAttribute('href') || '';
+    if (!href.startsWith('https://')) return true;
+    if (ev) ev.preventDefault();
+    getPhotoFile(href, 'job-photo.jpg').then(file => {
+      if (file) saveFileToDevice(file, 'job-photo.jpg');
+      else window.open(href, '_blank', 'noopener');
+    });
+    return false;
   }
 
   function showToast(title, msg) {
