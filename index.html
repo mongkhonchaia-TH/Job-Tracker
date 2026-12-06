@@ -778,7 +778,9 @@
   let searchDebounceTimer = null;
   let isSubmittingJob = false;
   let isActionLocked = false;
+  let isResettingInProgress = false;
   let resetLockUntil = 0;
+  let lastResetEpoch = Number(localStorage.getItem('jt_reset_epoch') || 0);
   let activeCompressions = 0;
   let lastChatSentAt = 0;
   let lastJobsFingerprint = '';
@@ -794,6 +796,20 @@
   const pendingChatOps = new Map();
   const jobWriteQueues = new Map();
   const followUpCooldowns = new Map();
+
+  function setLastResetEpoch(epoch) {
+    const val = Number(epoch || Date.now());
+    if (val > lastResetEpoch) {
+      lastResetEpoch = val;
+      try { localStorage.setItem('jt_reset_epoch', String(lastResetEpoch)); } catch (e) {}
+    }
+  }
+
+  function isRecordBeforeReset(record) {
+    if (!lastResetEpoch || !record) return false;
+    const ts = Number(record.timestamp || record.createdAt || 0);
+    return ts > 0 && ts < lastResetEpoch;
+  }
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -956,21 +972,28 @@
   }
 
   async function restoreJobsBackupFromLocal() {
+    if (Date.now() < resetLockUntil || isResettingInProgress) return;
     const idbCached = await idbGet('jt_jobs_cache');
     if (Array.isArray(idbCached) && idbCached.length > 0 && jobs.length === 0) {
-      jobs = idbCached;
-      lastJobsFingerprint = computeJobsFingerprint(jobs);
-      renderCategoryCards();
-      renderJobs();
+      const valid = idbCached.filter(j => !isRecordBeforeReset(j));
+      if (valid.length > 0) {
+        jobs = valid;
+        lastJobsFingerprint = computeJobsFingerprint(jobs);
+        renderCategoryCards();
+        renderJobs();
+      }
       return;
     }
     try {
       const cached = JSON.parse(localStorage.getItem('jt_jobs_cache') || '[]');
       if (Array.isArray(cached) && cached.length > 0 && jobs.length === 0) {
-        jobs = cached;
-        lastJobsFingerprint = computeJobsFingerprint(jobs);
-        renderCategoryCards();
-        renderJobs();
+        const valid = cached.filter(j => !isRecordBeforeReset(j));
+        if (valid.length > 0) {
+          jobs = valid;
+          lastJobsFingerprint = computeJobsFingerprint(jobs);
+          renderCategoryCards();
+          renderJobs();
+        }
       }
     } catch (e) {}
   }
@@ -987,19 +1010,26 @@
   }
 
   async function restoreChatBackupFromLocal() {
+    if (Date.now() < resetLockUntil || isResettingInProgress) return;
     const idbCached = await idbGet('jt_chat_backup');
     if (Array.isArray(idbCached) && idbCached.length > 0 && chatMessages.length === 0) {
-      chatMessages = idbCached;
-      lastChatFingerprint = computeChatFingerprint(chatMessages);
-      renderChatMessages();
+      const valid = idbCached.filter(m => !isRecordBeforeReset(m));
+      if (valid.length > 0) {
+        chatMessages = valid;
+        lastChatFingerprint = computeChatFingerprint(chatMessages);
+        renderChatMessages();
+      }
       return;
     }
     try {
       const cached = JSON.parse(localStorage.getItem('jt_chat_backup') || '[]');
       if (Array.isArray(cached) && cached.length > 0 && chatMessages.length === 0) {
-        chatMessages = cached;
-        lastChatFingerprint = computeChatFingerprint(chatMessages);
-        renderChatMessages();
+        const valid = cached.filter(m => !isRecordBeforeReset(m));
+        if (valid.length > 0) {
+          chatMessages = valid;
+          lastChatFingerprint = computeChatFingerprint(chatMessages);
+          renderChatMessages();
+        }
       }
     } catch (e) {}
   }
@@ -1160,7 +1190,6 @@
     return `เวลา ${timeStr} น.`;
   }
 
-  // Returns epoch (ms) of the scheduled appointment for "งานนัดหมาย", or null if not applicable
   function getScheduledEpoch(job) {
     if (!job || job.category !== 'งานนัดหมาย' || !job.scheduledTime) return null;
     const partsTime = String(job.scheduledTime).split(':');
@@ -1185,7 +1214,6 @@
     return isNaN(epoch) ? null : epoch;
   }
 
-  // For "งานนัดหมาย", timer starts counting ONLY when the scheduled time arrives
   function getJobTimerBaseEpoch(job) {
     if (job.category === 'งานนัดหมาย') {
       const schedEpoch = getScheduledEpoch(job);
@@ -1359,7 +1387,7 @@
       })
       .on('broadcast', { event: 'job_created' }, ({ payload }) => {
         const incoming = payload?.job;
-        if (!incoming || !incoming.id || Date.now() < resetLockUntil) return;
+        if (!incoming || !incoming.id || Date.now() < resetLockUntil || isResettingInProgress || isRecordBeforeReset(incoming)) return;
         const hasHeavy = Boolean(incoming._hasHeavyImages);
         delete incoming._hasHeavyImages;
         if (!jobs.some(j => j.id === incoming.id)) {
@@ -1381,7 +1409,7 @@
       })
       .on('broadcast', { event: 'job_updated' }, ({ payload }) => {
         const updated = payload?.job;
-        if (!updated || !updated.id || Date.now() < resetLockUntil) return;
+        if (!updated || !updated.id || Date.now() < resetLockUntil || isResettingInProgress || isRecordBeforeReset(updated)) return;
         const hasHeavy = Boolean(updated._hasHeavyImages);
         delete updated._hasHeavyImages;
         const idx = jobs.findIndex(j => j.id === updated.id);
@@ -1443,16 +1471,18 @@
         }
       })
       .on('broadcast', { event: 'job_media_ready' }, ({ payload }) => {
-        if (payload?.jobId && Date.now() >= resetLockUntil) fetchSingleJob(payload.jobId);
+        if (payload?.jobId && Date.now() >= resetLockUntil && !isResettingInProgress) fetchSingleJob(payload.jobId);
       })
-      .on('broadcast', { event: 'jobs_reset' }, () => {
-        resetLockUntil = Date.now() + 5000;
-        clearLocalWorkspaceState();
-        showToast('รีเซ็ตระบบแล้ว', 'ล้างข้อมูลใบงานและแชทบน Supabase และเครื่องทั้งหมดแล้ว');
+      .on('broadcast', { event: 'jobs_reset' }, async ({ payload }) => {
+        const epoch = Number(payload?.resetAt || Date.now());
+        setLastResetEpoch(epoch);
+        resetLockUntil = Date.now() + 8000;
+        await clearLocalWorkspaceState();
+        showToast('รีเซ็ตระบบแล้ว', 'ล้างข้อมูลใบงานและแชททั้งหมดบน Supabase และเครื่องนี้เรียบร้อย');
       })
       .on('broadcast', { event: 'chat_sent' }, ({ payload }) => {
         const m = payload?.msg;
-        if (!m || !m.id || Date.now() < resetLockUntil) return;
+        if (!m || !m.id || Date.now() < resetLockUntil || isResettingInProgress || isRecordBeforeReset(m)) return;
         const hasHeavy = Boolean(m._hasHeavyImage);
         delete m._hasHeavyImage;
         if (!chatMessages.some(x => x.id === m.id)) {
@@ -1475,11 +1505,11 @@
         }
       })
       .on('broadcast', { event: 'chat_media_ready' }, ({ payload }) => {
-        if (payload?.msgId && Date.now() >= resetLockUntil) fetchSingleChatMsg(payload.msgId);
+        if (payload?.msgId && Date.now() >= resetLockUntil && !isResettingInProgress) fetchSingleChatMsg(payload.msgId);
       })
       .on('broadcast', { event: 'urgent_alert' }, ({ payload }) => {
         const a = payload?.alert;
-        if (!a || seenAlertIds.has(a.id) || Date.now() < resetLockUntil) return;
+        if (!a || seenAlertIds.has(a.id) || Date.now() < resetLockUntil || isResettingInProgress || isRecordBeforeReset(a)) return;
         seenAlertIds.add(a.id);
         if (a.sender !== currentUser?.name && (currentUser?.role === 'Electrical' || currentUser?.role === 'ผู้เยี่ยมชม')) {
           openPersistentAlert(`🚨 ลูกค้าตามงานด่วน! (${a.jobLabel})`, `ผู้แจ้ง: ${a.sender}\nบูธ: ${a.booth || '-'}\nรายละเอียด: ${a.message}`);
@@ -1502,7 +1532,7 @@
 
     realtimeChannel = sb.channel('jt-db-sync-' + Date.now())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs' }, async (payload) => {
-        if (Date.now() < resetLockUntil) return;
+        if (Date.now() < resetLockUntil || isResettingInProgress) return;
         const recordId = payload.new?.id || payload.old?.id;
         if (recordId && pendingWriteOps.has(recordId) && (Date.now() - pendingWriteOps.get(recordId) < 1800)) {
           return;
@@ -1510,6 +1540,7 @@
 
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incoming = { id: payload.new.id, ...payload.new.data };
+          if (isRecordBeforeReset(incoming)) return;
           if (!jobs.some(j => j.id === incoming.id)) {
             jobs.unshift(incoming);
             lastJobsFingerprint = computeJobsFingerprint(jobs);
@@ -1523,6 +1554,7 @@
           }
         } else if (payload.eventType === 'UPDATE' && payload.new?.data) {
           const updated = { id: payload.new.id, ...payload.new.data };
+          if (isRecordBeforeReset(updated)) return;
           const idx = jobs.findIndex(j => j.id === updated.id);
           if (idx !== -1) jobs[idx] = updated;
           else jobs.unshift(updated);
@@ -1541,9 +1573,10 @@
         fetchOnlineUsers();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, (payload) => {
-        if (Date.now() < resetLockUntil) return;
+        if (Date.now() < resetLockUntil || isResettingInProgress) return;
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incomingMsg = { id: payload.new.id, ...payload.new.data };
+          if (isRecordBeforeReset(incomingMsg)) return;
           const existingIdx = chatMessages.findIndex(m => m.id === incomingMsg.id);
           if (existingIdx === -1) {
             chatMessages.push(incomingMsg);
@@ -1570,13 +1603,15 @@
             lastChatFingerprint = computeChatFingerprint(chatMessages);
             saveChatBackupToLocal();
             renderChatMessages();
+          } else {
+            fetchChatMessages(true, true);
           }
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'system_alerts' }, (payload) => {
-        if (Date.now() < resetLockUntil) return;
+        if (Date.now() < resetLockUntil || isResettingInProgress) return;
         const a = payload.new?.data;
-        if (a && !seenAlertIds.has(payload.new.id) && a.sender !== currentUser?.name) {
+        if (a && !seenAlertIds.has(payload.new.id) && a.sender !== currentUser?.name && !isRecordBeforeReset(a)) {
           seenAlertIds.add(payload.new.id);
           if (currentUser?.role === 'Electrical' || currentUser?.role === 'ผู้เยี่ยมชม') {
             openPersistentAlert(`🚨 ลูกค้าตามงานด่วน! (${a.jobLabel})`, `ผู้แจ้ง: ${a.sender}\nบูธ: ${a.booth || '-'}\nรายละเอียด: ${a.message}`);
@@ -1632,11 +1667,12 @@
   }
 
   async function fetchSingleJob(jobId) {
-    if (!sb || !jobId || Date.now() < resetLockUntil) return;
+    if (!sb || !jobId || Date.now() < resetLockUntil || isResettingInProgress) return;
     if (pendingWriteOps.has(jobId) && (Date.now() - pendingWriteOps.get(jobId) < 1500)) return;
     const { data, error } = await sb.from('jobs').select('id, data').eq('id', jobId).single();
     if (error || !data?.data) return;
     const fullJob = { id: data.id, ...data.data };
+    if (isRecordBeforeReset(fullJob)) return;
     const idx = jobs.findIndex(j => j.id === jobId);
     if (idx !== -1) jobs[idx] = fullJob;
     else jobs.unshift(fullJob);
@@ -1647,10 +1683,11 @@
   }
 
   async function fetchSingleChatMsg(msgId) {
-    if (!sb || !msgId || Date.now() < resetLockUntil) return;
+    if (!sb || !msgId || Date.now() < resetLockUntil || isResettingInProgress) return;
     const { data, error } = await sb.from('chat_messages').select('id, data').eq('id', msgId).single();
     if (error || !data?.data) return;
     const fullMsg = { id: data.id, ...data.data };
+    if (isRecordBeforeReset(fullMsg)) return;
     const idx = chatMessages.findIndex(m => m.id === msgId);
     if (idx !== -1) chatMessages[idx] = fullMsg;
     else chatMessages.push(fullMsg);
@@ -1660,16 +1697,14 @@
   }
 
   async function fetchJobs(allowEmptyFromDelete = false, forceRender = false) {
-    if (!sb || Date.now() < resetLockUntil) return;
+    if (!sb || Date.now() < resetLockUntil || isResettingInProgress) return;
     const { data, error } = await sb.from('jobs').select('id, data, created_at').order('created_at', { ascending: false }).limit(1000);
     if (error || !Array.isArray(data)) return;
 
-    if (data.length === 0 && jobs.length > 0 && !allowEmptyFromDelete) {
-      const verify = await sb.from('jobs').select('id').limit(1);
-      if (verify.error || (verify.data && verify.data.length > 0)) return;
-    }
+    const mapped = data
+      .map(row => ({ id: row.id, ...row.data }))
+      .filter(j => !isRecordBeforeReset(j));
 
-    const mapped = data.map(row => ({ id: row.id, ...row.data }));
     const nextFp = computeJobsFingerprint(mapped);
     if (!forceRender && nextFp === lastJobsFingerprint && mapped.length === jobs.length) {
       return;
@@ -1726,7 +1761,7 @@
   }
 
   async function fetchChatMessages(allowEmptyFromReset = false, forceRender = false) {
-    if (!sb || Date.now() < resetLockUntil) return;
+    if (!sb || Date.now() < resetLockUntil || isResettingInProgress) return;
     const { data, error } = await sb
       .from('chat_messages')
       .select('id, data, created_at')
@@ -1734,14 +1769,14 @@
       .limit(250);
     if (error || !Array.isArray(data)) return;
 
-    const serverMsgs = data.map(row => ({ id: row.id, ...row.data }));
-    if (serverMsgs.length === 0 && chatMessages.length > 0 && !allowEmptyFromReset) {
-      return;
-    }
+    const serverMsgs = data
+      .map(row => ({ id: row.id, ...row.data }))
+      .filter(m => !isRecordBeforeReset(m));
 
     const now = Date.now();
     const serverIds = new Set(serverMsgs.map(m => m.id));
     const inFlightMsgs = chatMessages.filter(m =>
+      !isRecordBeforeReset(m) &&
       !serverIds.has(m.id) &&
       pendingChatOps.has(m.id) &&
       (now - pendingChatOps.get(m.id) < 15000)
@@ -1871,7 +1906,7 @@
 
     if (backupSyncTimer) clearInterval(backupSyncTimer);
     backupSyncTimer = setInterval(() => {
-      if (!document.hidden && sb && currentUser && pendingWriteOps.size === 0 && Date.now() >= resetLockUntil) {
+      if (!document.hidden && sb && currentUser && pendingWriteOps.size === 0 && Date.now() >= resetLockUntil && !isResettingInProgress) {
         fetchJobs(false, false);
         fetchChatMessages(false, false);
       }
@@ -1962,21 +1997,25 @@
     document.getElementById('loginScreen').classList.remove('hidden');
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && currentUser && sb) {
+  function handleAppResume() {
+    if (currentUser && sb && !isResettingInProgress) {
       announcePresenceJoin();
       loadAllData();
       if (!isBusSubscribed || !isDbSyncSubscribed) setupRealtimeChannels();
     }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') handleAppResume();
+  });
+
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) handleAppResume();
   });
 
   window.addEventListener('online', () => {
     if (isConnected) updateLiveBadge('live');
-    if (currentUser && sb) {
-      announcePresenceJoin();
-      loadAllData();
-      setupRealtimeChannels();
-    }
+    handleAppResume();
   });
 
   window.addEventListener('offline', () => {
@@ -1995,7 +2034,7 @@
   window.addEventListener('beforeunload', (e) => {
     immediateDeletePresence();
     const draftText = document.getElementById('jobDetails')?.value.trim();
-    if (currentUser && (draftText || pendingWriteOps.size > 0 || activeCompressions > 0)) {
+    if (currentUser && (draftText || pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress)) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -2299,7 +2338,7 @@
   }
 
   function submitNewJob() {
-    if (isSubmittingJob || activeCompressions > 0) return;
+    if (isSubmittingJob || activeCompressions > 0 || isResettingInProgress) return;
     unlockAudioContext();
     if (!sb) return alert('กรุณาตั้งค่าเชื่อมต่อ Supabase ก่อนส่งใบงาน');
 
@@ -2388,6 +2427,7 @@
 
   // ==================== SEQUENTIAL QUEUED OPTIMISTIC UPDATE (<50ms, ZERO RACE CONDITION) ====================
   function optimisticUpdateJob(jobId, mutatorFn, actionType = '') {
+    if (isResettingInProgress) return null;
     const idx = jobs.findIndex(j => j.id === jobId);
     if (idx === -1) return null;
 
@@ -2414,18 +2454,18 @@
     if (sb) {
       const prevTask = jobWriteQueues.get(jobId) || Promise.resolve();
       const nextTask = prevTask.then(async () => {
-        if (Date.now() < resetLockUntil) return;
+        if (Date.now() < resetLockUntil || isResettingInProgress) return;
         pendingWriteOps.set(jobId, Date.now());
         try {
           const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).single();
-          if (Date.now() < resetLockUntil) return;
+          if (Date.now() < resetLockUntil || isResettingInProgress) return;
           const merged = (!readErr && row?.data)
             ? mutatorFn(deepClone({ id: jobId, ...row.data }))
             : deepClone(updatedLocal);
           const payload = deepClone(merged);
           delete payload.id;
           const { error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId));
-          if (!writeErr && Date.now() >= resetLockUntil) {
+          if (!writeErr && Date.now() >= resetLockUntil && !isResettingInProgress) {
             const curIdx = jobs.findIndex(j => j.id === jobId);
             if (curIdx !== -1) {
               jobs[curIdx] = merged;
@@ -2653,6 +2693,7 @@
   }
 
   function sendFollowUpAlert(jobId) {
+    if (isResettingInProgress) return;
     const lastSent = followUpCooldowns.get(jobId) || 0;
     if (Date.now() - lastSent < 2500) return;
     followUpCooldowns.set(jobId, Date.now());
@@ -2913,7 +2954,6 @@
   }
 
   // ==================== CATEGORY COLORS, 50/50 TWO-COLOR OVERDUE SPLIT & NEON GLOW ====================
-  // For "งานนัดหมาย", overdue starts counting 30 minutes AFTER the scheduled appointment time!
   function isJobOverdue(job) {
     if (job.status === 'งานเสร็จแล้ว' || job.status === 'ยกเลิกใบงาน') return false;
     const baseEpoch = getJobTimerBaseEpoch(job);
@@ -3308,6 +3348,7 @@
 
   function sendChatMessage() {
     if (!sb) return alert('ยังไม่เชื่อมต่อ Supabase');
+    if (isResettingInProgress) return;
     if (Date.now() - lastChatSentAt < 250) return;
     const input = document.getElementById('chatInput');
     const text = input.value.trim();
@@ -3604,7 +3645,7 @@
     document.getElementById('resetModal').classList.remove('hidden');
   }
 
-  function clearLocalWorkspaceState() {
+  async function clearLocalWorkspaceState() {
     if (alertLoopTimer) clearInterval(alertLoopTimer);
     document.getElementById('persistentAlertModal').classList.add('hidden');
     jobs = [];
@@ -3624,15 +3665,17 @@
     pendingWriteOps.clear();
     jobWriteQueues.clear();
     followUpCooldowns.clear();
-    idbSet('jt_jobs_cache', []);
-    idbSet('jt_chat_backup', []);
+    await Promise.all([
+      idbSet('jt_jobs_cache', []),
+      idbSet('jt_chat_backup', [])
+    ]);
     localStorage.removeItem('jt_jobs_cache');
     localStorage.removeItem('jt_chat_backup');
     localStorage.removeItem('jt_draft_form');
     clearChatPendingImage();
     renderImagePreviews('new');
     updateChatBadge();
-    renderChatMessages();
+    renderChatMessages(true);
     selectedFilter = 'งานทั้งหมด';
     document.getElementById('listTitle').textContent = 'รายการใบงาน: งานทั้งหมด';
     renderCategoryCards();
@@ -3640,78 +3683,84 @@
   }
 
   async function executeResetJobs(exportType) {
+    if (isResettingInProgress) return;
     const pin = document.getElementById('resetPinInput').value.trim();
     if (pin !== RESET_SECURITY_PIN) {
       return alert('รหัสยืนยันไม่ถูกต้อง! กรุณากรอกรหัส 9999 เพื่อยืนยันการรีเซ็ต');
     }
     if (!sb) return;
     if (!navigator.onLine) return alert('เครื่องกำลังออฟไลน์ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนกดรีเซ็ตระบบ');
-    if (!acquireActionLock(1000)) return;
+    if (!acquireActionLock(1500)) return;
 
     if (exportType === 'pdf') exportJobsPDF();
     if (exportType === 'csv') exportJobsCSV();
 
-    ['editJobModal', 'closeJobModal', 'cancelJobModal', 'lineShareModal', 'resetModal'].forEach(closeModal);
-    resetLockUntil = Date.now() + 5000;
-    clearLocalWorkspaceState();
+    ['editJobModal', 'closeJobModal', 'cancelJobModal', 'lineShareModal', 'resetModal', 'summaryModal'].forEach(closeModal);
 
-    broadcastEvent('jobs_reset', {});
-    showToast('🧹 กำลังล้างข้อมูลบน Supabase...', 'ลบใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Disk');
+    isResettingInProgress = true;
+    const resetEpoch = Date.now();
+    setLastResetEpoch(resetEpoch);
+    resetLockUntil = resetEpoch + 8000;
 
-    // 1) ลองเรียกใช้ฟังก์ชัน TRUNCATE บน Supabase (คืนพื้นที่ Disk ทันที 100%)
-    const rpcRes = await sb.rpc('reset_all_workspace_data');
+    try {
+      await clearLocalWorkspaceState();
 
-    // 2) หากยังไม่ได้สร้างฟังก์ชัน RPC ให้ใช้คำสั่ง DELETE ทุกแถวผ่าน .not('id', 'is', null) แทนอัตโนมัติ
-    if (rpcRes.error) {
-      const [jobsRes, chatRes, alertsRes] = await Promise.all([
-        withDbRetry(() => sb.from('jobs').delete().not('id', 'is', null)),
-        withDbRetry(() => sb.from('chat_messages').delete().not('id', 'is', null)),
-        withDbRetry(() => sb.from('system_alerts').delete().not('id', 'is', null))
-      ]);
+      broadcastEvent('jobs_reset', { resetAt: resetEpoch });
+      showToast('🧹 กำลังล้างข้อมูลบน Supabase...', 'ลบใบงาน แชททีม และการแจ้งเตือนทั้งหมดออกจาก Disk');
 
-      if (jobsRes.error || chatRes.error || alertsRes.error) {
-        resetLockUntil = 0;
-        const errMsg = [jobsRes.error?.message, chatRes.error?.message, alertsRes.error?.message].filter(Boolean).join(' | ');
-        alert('เกิดข้อผิดพลาดในการล้างข้อมูลบน Supabase: ' + errMsg);
-        fetchJobs(false, true);
-        fetchChatMessages(false, true);
-        return;
+      // 1) เรียกใช้ฟังก์ชัน TRUNCATE บน Supabase (คืนพื้นที่ Disk ทันที 100%)
+      const rpcRes = await sb.rpc('reset_all_workspace_data');
+
+      // 2) กวาดลบทุกแถวซ้ำอีกชั้นเพื่อรับประกันว่าตาราง jobs, chat_messages, system_alerts ว่างสนิท 100%
+      if (rpcRes.error) {
+        const [jobsRes, chatRes, alertsRes] = await Promise.all([
+          withDbRetry(() => sb.from('jobs').delete().neq('id', '__never_match__')),
+          withDbRetry(() => sb.from('chat_messages').delete().neq('id', '__never_match__')),
+          withDbRetry(() => sb.from('system_alerts').delete().neq('id', '__never_match__'))
+        ]);
+
+        if (jobsRes.error || chatRes.error || alertsRes.error) {
+          const errMsg = [jobsRes.error?.message, chatRes.error?.message, alertsRes.error?.message].filter(Boolean).join(' | ');
+          alert('เกิดข้อผิดพลาดในการล้างข้อมูลบน Supabase: ' + errMsg);
+          return;
+        }
       }
 
-      // ตรวจสอบว่าข้อมูลถูกลบออกจริง (ป้องกันกรณี RLS ปิดสิทธิ์ DELETE ทำให้ไม่ขึ้น error แต่แถวยังอยู่)
-      const [checkJobs, checkChat] = await Promise.all([
+      // 3) ตรวจสอบยืนยันจากฐานข้อมูลจริงว่าทั้งใบงานและแชททีมถูกลบหมดจดแล้ว (count === 0)
+      const [verifyJobs, verifyChat] = await Promise.all([
         sb.from('jobs').select('id').limit(1),
         sb.from('chat_messages').select('id').limit(1)
       ]);
-      if ((checkJobs.data && checkJobs.data.length > 0) || (checkChat.data && checkChat.data.length > 0)) {
-        resetLockUntil = 0;
-        alert('⚠️ Supabase บล็อกการลบข้อมูล (ติดสิทธิ์ RLS Policy)\nกรุณารันคำสั่ง SQL ปลดล็อกสิทธิ์ DELETE หรือสร้างฟังก์ชัน reset_all_workspace_data() ใน Supabase SQL Editor');
-        fetchJobs(false, true);
-        fetchChatMessages(false, true);
+      if ((verifyJobs.data && verifyJobs.data.length > 0) || (verifyChat.data && verifyChat.data.length > 0)) {
+        alert('⚠️ Supabase บล็อกการลบข้อมูล (ติดสิทธิ์ RLS Policy)\nกรุณารันคำสั่ง SQL สร้างฟังก์ชัน reset_all_workspace_data() ใน Supabase SQL Editor');
         return;
       }
-    }
 
-    // ล้างแถวผู้ใช้ออนไลน์เก่าที่ค้างเกิน 60 วินาทีออกจากตาราง online_users ด้วย
-    const staleThreshold = Date.now() - 60000;
-    const { data: allOnline } = await sb.from('online_users').select('id, data');
-    if (Array.isArray(allOnline)) {
-      const staleIds = allOnline
-        .filter(r => (r.data?.lastSeen || 0) < staleThreshold && r.id !== currentUser?.id)
-        .map(r => r.id);
-      if (staleIds.length > 0) {
-        await sb.from('online_users').delete().in('id', staleIds);
+      // 4) ล้างผู้ใช้ออนไลน์เก่าที่ค้างเกิน 60 วินาทีออกจากตาราง online_users
+      const staleThreshold = Date.now() - 60000;
+      const { data: allOnline } = await sb.from('online_users').select('id, data');
+      if (Array.isArray(allOnline)) {
+        const staleIds = allOnline
+          .filter(r => (r.data?.lastSeen || 0) < staleThreshold && r.id !== currentUser?.id)
+          .map(r => r.id);
+        if (staleIds.length > 0) {
+          await sb.from('online_users').delete().in('id', staleIds);
+        }
       }
-    }
 
-    resetLockUntil = 0;
-    if (currentUser) announcePresenceJoin();
-    showToast('✅ ล้างข้อมูล Supabase สำเร็จ 100%', 'คืนพื้นที่ Disk ทั้งหมดและเริ่มนับ 1 ใหม่เรียบร้อย');
+      await clearLocalWorkspaceState();
+      broadcastEvent('jobs_reset', { resetAt: Date.now() });
+      if (currentUser) announcePresenceJoin();
+      showToast('✅ ล้างข้อมูลใบงานและแชททีมสำเร็จ 100%', 'คืนพื้นที่ Disk ทั้งหมดและเริ่มนับ 1 ใหม่เรียบร้อย');
+    } finally {
+      isResettingInProgress = false;
+      resetLockUntil = Date.now() + 2500;
+    }
   }
 
   // ==================== ALERTS (WITH QUEUE), SOUND & IMAGE OPTIMIZATION ====================
   function checkOverdueAndScheduledJobs() {
-    if (!currentUser || currentUser.role !== 'Electrical') return;
+    if (!currentUser || currentUser.role !== 'Electrical' || isResettingInProgress) return;
     const now = Date.now();
 
     for (const j of jobs) {
