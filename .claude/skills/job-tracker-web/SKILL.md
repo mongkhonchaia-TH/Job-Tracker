@@ -47,6 +47,9 @@ Before a bigger change (sync, photos, reset, SQL, service worker), read `referen
    simulated devices, so they never touch the user's real data. All must pass. A logged `PGRST202` error in test2 is
    expected (it simulates an outdated database). For a change that could affect speed, also run `node perf.js` in the
    scripts folder: a burst of 20 jobs should reach the other device in well under 0.5 s.
+   For a change to polling, heartbeats or realtime subscriptions, also run `node usage.js`: it keeps 5 devices idle and
+   projects a month of realtime messages and downloads against the free plan (2 million messages, 5 GB). Idle devices
+   should cost about 0 realtime messages and about 1 KB a minute each.
 
 7. **Commit and push the branch**, then **ask the user before merging to `main`** ("ให้รวมเข้า main ให้เว็บจริงอัปเดต
    เลยไหมครับ?"). Merging publishes to every user's phone, so it needs their go-ahead each time. After they agree:

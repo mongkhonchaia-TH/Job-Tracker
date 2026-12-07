@@ -982,6 +982,13 @@
   // ใบงาน/แชทที่เพิ่งมาถึงแบบสดจากเครื่องอื่น อาจยังไม่ถึงฐานข้อมูล (ผู้ส่งกำลังอัปโหลดรูป)
   // รอบตรวจเบื้องหลังจะไม่ลบหรือย้อนข้อมูลเหล่านี้ภายในเวลานี้ (เดิมข้อความรูปใหญ่หายจากจออีกเครื่องชั่วคราว)
   const LIVE_ARRIVAL_GRACE_MS = 60000;
+  // รอบส่งสถานะออนไลน์ และรอบตรวจเบื้องหลังแบบประหยัด (ดู pollJobsIfChanged)
+  const ONLINE_HEARTBEAT_MS = 30000;
+  const FULL_RECHECK_MS = 180000;
+  const JOBS_FETCH_LIMIT = 500;
+  const CHAT_FETCH_LIMIT = 180;
+  let lastJobsFullCheckAt = 0;
+  let lastChatFullCheckAt = 0;
   const recentJobArrivals = new Map();
   const recentChatArrivals = new Map();
   function noteLiveArrival(map, id) { if (id) map.set(id, Date.now()); }
@@ -1894,7 +1901,10 @@
         realtime: {
           params: { eventsPerSecond: 40 },
           worker: true,
+          // สัญญาณชีพของการเชื่อมต่อ (ไม่นับเป็นข้อความในโควต้า) ใช้บอกว่าการเชื่อมต่อยังดีอยู่แม้ช่วงที่ไม่มีใครส่งอะไร
+          heartbeatIntervalMs: 15000,
           heartbeatCallback: (status) => {
+            if (status === 'ok') markRealtimeAlive();
             if (status === 'disconnected' && sb && navigator.onLine) {
               try { sb.realtime.connect(); } catch (e) {}
             }
@@ -2358,12 +2368,9 @@
           jobsDeleteRefetchTimer = setTimeout(() => fetchJobs(true, true), 600);
         }
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'online_users' }, (payload) => {
-        if (myEpoch !== channelEpoch) return;
-        markRealtimeAlive();
-        // ใช้ข้อมูลที่มากับ event ได้เลย ไม่ต้องดึงรายชื่อ (พร้อมรูปโปรไฟล์ทุกคน) ใหม่ทุกครั้งที่มีคนส่ง heartbeat
-        applyOnlineUserChange(payload);
-      })
+      // ไม่ฟังการเปลี่ยนแปลงตาราง online_users แบบสด: ทุกเครื่องเขียนสถานะทุกรอบ ถ้าฟังจะกลายเป็นข้อความสด
+      // จำนวน (เครื่อง × เครื่อง) ต่อรอบ ซึ่งกินโควต้าเดือนละ 2 ล้านข้อความเร็วมาก
+      // การเข้า/ออกแบบทันทีใช้ presence + user_joined/user_left อยู่แล้ว ตารางนี้เป็นสำรอง ดึงทุก 30 วินาที
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, (payload) => {
         if (myEpoch !== channelEpoch || Date.now() < resetLockUntil || isResettingInProgress) return;
         markRealtimeAlive();
@@ -2429,6 +2436,19 @@
     setTimeout(() => {
       if (myEpoch === channelEpoch) isSettingUpChannels = false;
     }, 1500);
+  }
+
+  // ส่งสถานะ presence ใหม่เฉพาะเมื่อเซิร์ฟเวอร์ไม่มีของเครื่องนี้แล้ว (เดิมส่งทุก 10 วินาที ทุกครั้งกลายเป็นข้อความถึงทุกเครื่อง)
+  function ensurePresenceTracked() {
+    const ch = liveBusChannel;
+    if (!currentUser || !ch || !isBusSubscribed) return;
+    try {
+      // ช่องที่เปิดก่อนเข้าสู่ระบบใช้ key ของ guest จึงหาจากข้อมูลของผู้ใช้ในทุก key แทน
+      const state = typeof ch.presenceState === 'function' ? ch.presenceState() : null;
+      const tracked = Object.values(state || {}).some(arr => Array.isArray(arr) && arr.some(m => m && m.id === currentUser.id));
+      if (tracked) return;
+    } catch (e) {}
+    trackCurrentUserOnChannel(ch);
   }
 
   function trackCurrentUserOnChannel(targetChannel = liveBusChannel) {
@@ -2565,6 +2585,43 @@
       .map(v => (v === undefined || v === null || v === '') ? '' : String(v)).join('|');
   }
 
+  // ==================== รอบตรวจเบื้องหลังแบบประหยัด ====================
+  // ถามเซิร์ฟเวอร์แค่ "มีกี่รายการ + รายการล่าสุด" (ไม่กี่สิบไบต์) แล้วดึงรายการเต็มเฉพาะเมื่อไม่ตรงกับในเครื่อง
+  // เดิมดึงหัวรายการทั้งหมดทุก 12 วินาทีทุกเครื่อง (~100 KB/นาที/เครื่อง) ซึ่งเกินโควต้าดาวน์โหลดฟรี 5 GB/เดือนได้ง่าย
+  // ยังดึงเต็มทุก 3 นาทีเผื่อกรณีที่สรุปจับไม่ได้ (เช่น นาฬิกาเครื่องผู้แก้ช้ากว่าเครื่องอื่น)
+
+  async function pollJobsIfChanged() {
+    if (!sb) return;
+    if (Date.now() - lastJobsFullCheckAt < FULL_RECHECK_MS) {
+      const { data, count, error } = await sb
+        .from('jobs')
+        .select('u:data->>updatedAt', { count: 'exact' })
+        .order('data->>updatedAt', { ascending: false, nullsFirst: false })
+        .limit(1);
+      if (error || !Array.isArray(data) || typeof count !== 'number') return fetchJobs(false, false);
+      const serverMaxU = Number(data[0]?.u || 0);
+      const localMaxU = jobs.reduce((m, j) => Math.max(m, Number(j.updatedAt || 0)), 0);
+      if (jobs.length === Math.min(count, JOBS_FETCH_LIMIT) && localMaxU === serverMaxU) return;
+    }
+    return fetchJobs(false, false);
+  }
+
+  async function pollChatIfChanged() {
+    if (!sb) return;
+    if (Date.now() - lastChatFullCheckAt < FULL_RECHECK_MS) {
+      const { data, count, error } = await sb
+        .from('chat_messages')
+        .select('id', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (error || !Array.isArray(data) || typeof count !== 'number') return fetchChatMessages(false, false);
+      const latestId = data[0]?.id;
+      const latestHere = !latestId || chatMessages.some(m => m.id === latestId);
+      if (chatMessages.length === Math.min(count, CHAT_FETCH_LIMIT) && latestHere) return;
+    }
+    return fetchChatMessages(false, false);
+  }
+
   async function fetchJobs(allowEmptyFromDelete = false, forceRender = false) {
     if (!sb || Date.now() < resetLockUntil || isResettingInProgress) return;
     // รอบตรวจ: ดึงแค่หัวรายการ (ไม่มีรูป) แล้วโหลดเต็มเฉพาะใบที่ใหม่หรือเปลี่ยนไป
@@ -2572,8 +2629,9 @@
       .from('jobs')
       .select('id, created_at, u:data->>updatedAt, st:data->>status, ea:data->>editedAt, fu:data->>followUpCount, ab:data->>acceptedBy, ca:data->>createdAt')
       .order('created_at', { ascending: false })
-      .limit(500);
+      .limit(JOBS_FETCH_LIMIT);
     if (error || !Array.isArray(heads)) return;
+    lastJobsFullCheckAt = Date.now();
     if (Date.now() < resetLockUntil || isResettingInProgress) return;
 
     const validHeads = heads.filter(h => !isRecordBeforeReset({ createdAt: Number(h.ca || 0) }));
@@ -2648,24 +2706,6 @@
     syncMergedOnlineUsers();
   }
 
-  function applyOnlineUserChange(payload) {
-    if (!payload) return;
-    if (payload.eventType === 'DELETE') {
-      const goneId = payload.old?.id;
-      if (!goneId) { fetchOnlineUsers(); return; }
-      dbOnlineUsers = dbOnlineUsers.filter(u => u.id !== goneId);
-      syncMergedOnlineUsers();
-      return;
-    }
-    const row = payload.new;
-    if (!row?.id || !row.data) { fetchOnlineUsers(); return; }
-    const u = { id: row.id, ...row.data };
-    if (u.avatar) onlineAvatarCache.set(u.id, u.avatar);
-    const rest = dbOnlineUsers.filter(x => x.id !== u.id);
-    dbOnlineUsers = (u.name && (Date.now() - (u.lastSeen || 0) < 75000)) ? [...rest, u] : rest;
-    syncMergedOnlineUsers();
-  }
-
   function syncMergedOnlineUsers() {
     const now = Date.now();
     pruneMapEntries(recentlyLeftUsers, 12000, 100);
@@ -2701,8 +2741,9 @@
       .from('chat_messages')
       .select('id, created_at, ts:data->timestamp')
       .order('created_at', { ascending: false })
-      .limit(180);
+      .limit(CHAT_FETCH_LIMIT);
     if (error || !Array.isArray(heads)) return;
+    lastChatFullCheckAt = Date.now();
     if (Date.now() < resetLockUntil || isResettingInProgress) return;
 
     const validHeads = heads.filter(h => !isRecordBeforeReset({ timestamp: Number(h.ts || 0) }));
@@ -2960,9 +3001,9 @@
     heartbeatTimer = setInterval(() => {
       if (!currentUser || document.hidden) return;
       sendPresenceHeartbeat();
-      trackCurrentUserOnChannel(liveBusChannel);
+      ensurePresenceTracked();
       fetchOnlineUsers();
-    }, 10000);
+    }, ONLINE_HEARTBEAT_MS);
 
     if (healthWatchdogTimer) clearInterval(healthWatchdogTimer);
     healthWatchdogTimer = setInterval(() => {
@@ -2984,10 +3025,9 @@
     if (backupSyncTimer) clearInterval(backupSyncTimer);
     backupSyncTimer = setInterval(() => {
       if (!document.hidden && sb && currentUser && Date.now() >= resetLockUntil && !isResettingInProgress) {
-        fetchChatMessages(false, false);
-        fetchOnlineUsers();
+        pollChatIfChanged();
         if (pendingWriteOps.size === 0) {
-          fetchJobs(false, false);
+          pollJobsIfChanged();
         }
       }
     }, 12000);

@@ -10,7 +10,9 @@ function createMock({ indexPath }) {
   let tsCounter = Date.now();
   const sockets = new Set(); // { ws, channels: Map(topic -> {joinRef, config, pgBindings:[{id,event,schema,table}], presenceKey}) , label }
   const presence = new Map(); // topic -> Map(key -> [{socket, meta}])
-  const stats = { rest: [], wsBroadcastFanout: [], restBroadcast: 0, pgChanges: 0 };
+  const stats = { rest: [], wsBroadcastFanout: [], restBroadcast: 0, pgChanges: 0, realtimeDelivered: {} };
+  // messages Supabase bills against the monthly realtime quota, counted per receiving device label
+  const BILLED_RT = new Set(['broadcast', 'presence_state', 'presence_diff', 'postgres_changes']);
   let phxRef = 1;
   let rpcAvailable = true;
   let resetPin = '9999';
@@ -23,6 +25,7 @@ function createMock({ indexPath }) {
   const twJs = `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(twCss)};document.head.appendChild(s);})();`;
 
   function send(sock, arr) {
+    if (BILLED_RT.has(arr[3])) stats.realtimeDelivered[sock.label] = (stats.realtimeDelivered[sock.label] || 0) + 1;
     try { sock.ws.send(JSON.stringify(arr)); } catch (e) {}
   }
 
@@ -267,18 +270,33 @@ function createMock({ indexPath }) {
       let rows = applyFilters([...table.values()], params);
       const order = url.searchParams.get('order');
       if (order) {
-        const [col, dir] = order.split('.');
-        rows.sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * (dir === 'desc' ? -1 : 1));
+        // like PostgREST: column or JSON path (data->>updatedAt), .asc/.desc, .nullsfirst/.nullslast
+        // (default: nulls last for asc, nulls first for desc); ->> values compare as text
+        const [col, dir = 'asc', nulls] = order.split('.');
+        const field = parseSelect(col)[0];
+        const get = (r) => project(r, [field])[field.outName];
+        const nullsFirst = nulls ? nulls === 'nullsfirst' : dir === 'desc';
+        rows.sort((a, b) => {
+          const x = get(a), y = get(b);
+          if (x == null || y == null) return x == null && y == null ? 0 : (x == null) === nullsFirst ? -1 : 1;
+          return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'desc' ? -1 : 1);
+        });
       }
+      const total = rows.length;
       const limit = url.searchParams.get('limit');
       if (limit) rows = rows.slice(0, Number(limit));
       const fields = parseSelect(url.searchParams.get('select'));
       const projected = rows.map(r => project(r, fields));
+      // Prefer: count=exact -> total in Content-Range, as PostgREST does
+      const countHeaders = (headers['prefer'] || '').includes('count=exact')
+        ? { 'content-range': `${projected.length ? '0-' + (projected.length - 1) : '*'}/${total}`, 'access-control-expose-headers': 'Content-Range' }
+        : {};
       if ((headers['accept'] || '').includes('vnd.pgrst.object')) {
         if (projected.length !== 1) return respond(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: `The result contains ${projected.length} rows` });
-        return respond(200, projected[0]);
+        return respond(200, projected[0], countHeaders);
       }
-      return respond(200, projected);
+      if (method === 'HEAD') return respond(200, undefined, countHeaders);
+      return respond(200, projected, countHeaders);
     }
     if (method === 'POST') {
       const body = JSON.parse(request.postData() || '[]');

@@ -284,6 +284,23 @@ function makePngBuffer() {
   const pollMs = await timeUntil(A.page, (id) => jobs.find(j => j.id === id)?.status === 'งานเสร็จแล้ว', extraJobId, 16000);
   record('background sync picks up silent DB change', pollMs >= 0, `${pollMs}ms`);
 
+  // the background check first asks only "how many + latest"; a silent new chat message or a silently removed job
+  // (no realtime event) must still be noticed
+  const silentMsgId = 'msg_silent_' + Date.now();
+  mock.db.chat_messages.set(silentMsgId, { id: silentMsgId, data: { sender: 'ระบบ', role: 'Electrical', text: 'ข้อความเงียบ', time: '10:00', timestamp: Date.now(), image: '', avatar: '' }, created_at: mock.nextCreatedAt() });
+  const silentChatMs = await timeUntil(A.page, (id) => chatMessages.some(m => m.id === id), silentMsgId, 16000);
+  record('background check picks up silent chat message', silentChatMs >= 0, `${silentChatMs}ms`);
+  const goneJobId = 'job_silent_' + Date.now();
+  // last edit older than the newest job's, so only the count tells the background check something changed
+  const maxU = Math.max(...[...mock.db.jobs.values()].map(r => Number(r.data.updatedAt || 0)));
+  mock.db.jobs.set(goneJobId, { id: goneJobId, data: { seqNumber: 99, jobLabel: 'ใบงานเงียบ', jobMode: 'text', booth: 'Z', category: 'งานทั่วไป', details: 'เงียบ', status: 'รอรับใบงาน', createdBy: 'ระบบ', createdAt: Date.now(), updatedAt: maxU - 1000, images: [], closeImages: [], notes: [], followUpCount: 0 }, created_at: mock.nextCreatedAt() });
+  const silentAddMs = await timeUntil(A.page, (id) => jobs.some(j => j.id === id), goneJobId, 16000);
+  record('background check picks up silent older job', silentAddMs >= 0, `${silentAddMs}ms`);
+  mock.db.jobs.delete(goneJobId);
+  const silentDelMs = await timeUntil(A.page, (id) => !jobs.some(j => j.id === id), goneJobId, 16000);
+  record('background check notices silently removed job', silentAddMs >= 0 && silentDelMs >= 0, `${silentDelMs}ms`);
+  mock.db.chat_messages.delete(silentMsgId);
+
   // heavy chat image (>150KB) goes out lightweight then full image arrives
   const heavy = await A.page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 1100; c.height = 900;

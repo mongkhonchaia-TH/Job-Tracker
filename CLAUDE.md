@@ -30,6 +30,7 @@ holds the workflow and the test scripts. Before a change to sync, photos, reset,
    | Behaviour | `bash run-tests.sh`: about 100 checks against an in-memory Supabase, takes about 5 minutes |
    | Speed | `node perf.js` (20 jobs should reach the other device in well under 0.5 s) |
    | Memory | `node soak.js` (heap and DOM must stay flat) |
+   | Quota use | `node usage.js` (idle devices should get about 0 realtime messages and download about 1 KB a minute) |
 
 4. Commit and push the branch. **Ask the owner before merging to `main`**: "ให้รวมเข้า main ให้เว็บจริงอัปเดตเลยไหมครับ?"
 5. Report to the owner in Thai, briefly and plainly.
@@ -58,7 +59,13 @@ holds the workflow and the test scripts. Before a change to sync, photos, reset,
   - Storage: 1 GB, which is about 5,000 photos at about 200 KB each.
   - Egress: 5 GB uncached plus 5 GB cached per month.
   - Realtime: 2 million messages per month and 200 connections at once.
-  - The background check downloads data from every open device every 12 s. Watch egress when changing polling.
+  - Every open device runs a background check every 12 s, so polling cost is multiplied by the number of devices.
+    - The check first asks only "how many + latest" (`pollJobsIfChanged`, `pollChatIfChanged`) and downloads the
+      list only when that differs from the device, plus a full check every 3 minutes.
+    - Online status is written every 30 s. No device subscribes to `online_users` changes, because that would be
+      devices × devices realtime messages. Live join and leave come from presence.
+    - Before this design, 5 idle devices used about 3.7 million realtime messages and 3.7 GB a month. Run `usage.js`
+      after any change to polling, heartbeats or subscriptions.
 
 ## Talking with the owner
 

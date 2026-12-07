@@ -37,6 +37,12 @@
   (retries on conflict, falls back to a plain update if the server rejects the filter). Mutators must be pure and may
   return `null` to mean "nothing to do" (e.g. someone else already accepted).
 - `pendingWriteOps` / `pendingChatOps` suppress echoes of our own writes for ~1.5 s.
+- Quota-aware background work (free plan: 2 M realtime messages, 5 GB egress a month, shared by all devices):
+  the 12 s background check asks only for count + latest (`pollJobsIfChanged` / `pollChatIfChanged`, with
+  `Prefer: count=exact`) and fetches heads only when that differs from local state, plus every 3 min. Online status:
+  DB heartbeat every 30 s (`ONLINE_HEARTBEAT_MS`), no `postgres_changes` subscription on `online_users`, presence is
+  re-tracked only when this device's entry is missing (`ensurePresenceTracked`). The socket heartbeat (15 s,
+  `heartbeatCallback('ok')`) is what keeps the watchdog from rebuilding channels during quiet periods.
 - Jobs/chat that arrived live from another device (`recentJobArrivals` / `recentChatArrivals`) are kept by the 12 s
   background check for up to 60 s even if the database doesn't have them yet (sender still uploading the photo), and
   a newer live update isn't rolled back by an older server snapshot. Without this, photo messages vanished on other
