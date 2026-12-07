@@ -949,6 +949,8 @@
   let pendingForceRender = false;
   let detectedHz = 60;
   let hzRafId = null;
+  let hzPauseTimer = null;
+  const HZ_PAUSE_MS = 20000;
   let hzFrameCount = 0;
   let hzWindowStart = 0;
   let isSubmittingJob = false;
@@ -977,6 +979,19 @@
   const followUpCooldowns = new Map();
   const incompleteJobIds = new Set();   // ใบงานที่ในเครื่องยังไม่มีรูปครบ (รับมาแบบย่อ) ต้องโหลดเต็มอีกครั้ง
   const incompleteChatIds = new Set();  // ข้อความแชทที่ยังไม่มีรูป ต้องโหลดเต็มอีกครั้ง
+  // ใบงาน/แชทที่เพิ่งมาถึงแบบสดจากเครื่องอื่น อาจยังไม่ถึงฐานข้อมูล (ผู้ส่งกำลังอัปโหลดรูป)
+  // รอบตรวจเบื้องหลังจะไม่ลบหรือย้อนข้อมูลเหล่านี้ภายในเวลานี้ (เดิมข้อความรูปใหญ่หายจากจออีกเครื่องชั่วคราว)
+  const LIVE_ARRIVAL_GRACE_MS = 60000;
+  const recentJobArrivals = new Map();
+  const recentChatArrivals = new Map();
+  function noteLiveArrival(map, id) { if (id) map.set(id, Date.now()); }
+  function isRecentLiveArrival(map, id, now = Date.now()) {
+    const t = map.get(id);
+    if (!t) return false;
+    if (now - t < LIVE_ARRIVAL_GRACE_MS) return true;
+    map.delete(id);
+    return false;
+  }
   let lastLocalPresenceJoinAt = 0;
 
   function classifyRefreshRate(rawFps) {
@@ -1000,11 +1015,19 @@
       : "px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-700 border border-sky-500/25 tabular-nums";
   }
 
+  // วัดอัตรารีเฟรชจอเป็นช่วงๆ (วัด 1 วินาที พัก 20 วินาที) แทนการวัดทุกเฟรมตลอดวัน: ประหยัดแบตมือถือ ไม่ทำให้เครื่องร้อน
+  // มือถือจอแนวตั้งไม่แสดงป้ายนี้ จึงไม่ต้องวัดเลย
+  function stopRefreshRateMonitor() {
+    if (hzRafId) { cancelAnimationFrame(hzRafId); hzRafId = null; }
+    if (hzPauseTimer) { clearTimeout(hzPauseTimer); hzPauseTimer = null; }
+  }
+
   function startContinuousRefreshRateMonitor() {
-    if (hzRafId) {
-      cancelAnimationFrame(hzRafId);
-      hzRafId = null;
-    }
+    stopRefreshRateMonitor();
+    if (!currentUser) return;
+    const scheduleNext = () => { hzPauseTimer = setTimeout(startContinuousRefreshRateMonitor, HZ_PAUSE_MS); };
+    const badgeShown = !window.matchMedia || window.matchMedia('(min-width: 640px)').matches;
+    if (document.hidden || !badgeShown) { scheduleNext(); return; }
     hzFrameCount = 0;
     hzWindowStart = performance.now();
 
@@ -1015,13 +1038,15 @@
         const measuredFps = Math.max(1, Math.round((hzFrameCount * 1000) / elapsed));
         const snappedHz = classifyRefreshRate(measuredFps);
         updateHzBadgeUI(snappedHz, measuredFps);
-        hzFrameCount = 0;
-        hzWindowStart = now;
+        hzRafId = null;
+        scheduleNext();
+        return;
       }
       if (!document.hidden) {
         hzRafId = requestAnimationFrame(sampleFrame);
       } else {
         hzRafId = null;
+        scheduleNext();
       }
     }
 
@@ -2089,6 +2114,7 @@
         delete incoming._hasHeavyImages;
         if (hasHeavy) incompleteJobIds.add(incoming.id);
         if (!jobs.some(j => j.id === incoming.id)) {
+          noteLiveArrival(recentJobArrivals, incoming.id);
           jobs.unshift(incoming);
           lastJobsFingerprint = computeJobsFingerprint(jobs);
           saveJobsBackupToLocal();
@@ -2116,6 +2142,7 @@
         if (hasHeavy) incompleteJobIds.add(updated.id);
         const idx = jobs.findIndex(j => j.id === updated.id);
         const oldJob = idx !== -1 ? jobs[idx] : null;
+        noteLiveArrival(recentJobArrivals, updated.id);
         if (idx !== -1) {
           if (hasHeavy) {
             updated.images = jobs[idx].images || [];
@@ -2197,6 +2224,7 @@
         delete m._hasHeavyImage;
         if (hasHeavy) incompleteChatIds.add(m.id);
         if (!chatMessages.some(x => x.id === m.id)) {
+          noteLiveArrival(recentChatArrivals, m.id);
           chatMessages.push(m);
           lastChatFingerprint = computeChatFingerprint(chatMessages);
           saveChatBackupToLocal();
@@ -2288,6 +2316,7 @@
               scheduleRenderJobs(true);
             }
           } else {
+            noteLiveArrival(recentJobArrivals, incoming.id);
             jobs.unshift(incoming);
             lastJobsFingerprint = computeJobsFingerprint(jobs);
             saveJobsBackupToLocal();
@@ -2303,6 +2332,7 @@
           const updated = { id: payload.new.id, ...payload.new.data };
           if (isRecordBeforeReset(updated)) return;
           incompleteJobIds.delete(updated.id);
+          noteLiveArrival(recentJobArrivals, updated.id);
           const idx = jobs.findIndex(j => j.id === updated.id);
           if (idx !== -1) jobs[idx] = updated;
           else jobs.unshift(updated);
@@ -2343,6 +2373,7 @@
           incompleteChatIds.delete(incomingMsg.id);
           const existingIdx = chatMessages.findIndex(m => m.id === incomingMsg.id);
           if (existingIdx === -1) {
+            noteLiveArrival(recentChatArrivals, incomingMsg.id);
             chatMessages.push(incomingMsg);
             lastChatFingerprint = computeChatFingerprint(chatMessages);
             saveChatBackupToLocal();
@@ -2558,16 +2589,23 @@
 
     const { rows: fullRows } = await fetchFullRowsByIds('jobs', needIds);
     if (Date.now() < resetLockUntil || isResettingInProgress) return;
-    fullRows.forEach((_, id) => incompleteJobIds.delete(id));
 
+    // ข้อมูลที่ดึงมาอาจเก่ากว่าที่เครื่องนี้เพิ่งได้รับแบบสดระหว่างรอ: เก็บของใหม่กว่าไว้ ไม่ย้อนกลับ/ไม่ลบ
+    const now = Date.now();
     const latestById = new Map(jobs.map(j => [j.id, j]));
     const headIds = new Set(validHeads.map(h => h.id));
-    const inFlight = jobs.filter(j => !headIds.has(j.id) && pendingWriteOps.has(j.id));
+    const inFlight = jobs.filter(j => !headIds.has(j.id) && (pendingWriteOps.has(j.id) || isRecentLiveArrival(recentJobArrivals, j.id, now)));
     const mapped = [
       ...inFlight,
       ...validHeads.map(h => {
-        if (fullRows.has(h.id)) return { id: h.id, ...fullRows.get(h.id) };
-        return latestById.get(h.id) || null;
+        const local = latestById.get(h.id);
+        if (fullRows.has(h.id)) {
+          const row = { id: h.id, ...fullRows.get(h.id) };
+          if (local && Number(local.updatedAt || 0) > Number(row.updatedAt || 0) && isRecentLiveArrival(recentJobArrivals, h.id, now)) return local;
+          incompleteJobIds.delete(h.id);
+          return row;
+        }
+        return local || null;
       }).filter(Boolean)
     ].filter(j => !isRecordBeforeReset(j));
 
@@ -2682,11 +2720,12 @@
 
     const now = Date.now();
     const serverIds = new Set(serverMsgs.map(m => m.id));
+    // ข้อความที่ยังไม่ถึงฐานข้อมูล: ของเครื่องนี้ที่กำลังบันทึก (รวมเวลาอัปโหลดรูปบนเน็ตช้า)
+    // และของเครื่องอื่นที่เพิ่งมาถึงแบบสด — ไม่ลบออกจากจอ
     const inFlightMsgs = chatMessages.filter(m =>
       !isRecordBeforeReset(m) &&
       !serverIds.has(m.id) &&
-      pendingChatOps.has(m.id) &&
-      (now - pendingChatOps.get(m.id) < 15000)
+      ((pendingChatOps.has(m.id) && now - pendingChatOps.get(m.id) < LIVE_ARRIVAL_GRACE_MS) || isRecentLiveArrival(recentChatArrivals, m.id, now))
     );
 
     const merged = [...serverMsgs, ...inFlightMsgs].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
@@ -3052,11 +3091,13 @@
     if (healthWatchdogTimer) clearInterval(healthWatchdogTimer);
     if (alertLoopTimer) clearInterval(alertLoopTimer);
     if (renderRafId) { cancelAnimationFrame(renderRafId); renderRafId = null; }
-    if (hzRafId) { cancelAnimationFrame(hzRafId); hzRafId = null; }
+    stopRefreshRateMonitor();
     alertQueue = [];
     notePendingImages = {};
     pendingWriteOps.clear();
     pendingChatOps.clear();
+    recentJobArrivals.clear();
+    recentChatArrivals.clear();
     jobWriteQueues.clear();
     followUpCooldowns.clear();
     lastOverdueSignature = '';
@@ -4426,6 +4467,35 @@
     searchDebounceTimer = setTimeout(() => scheduleRenderJobs(true), 24);
   }
 
+  // ==================== การ์ดใบงาน: รู้ว่าใบไหนอยู่บนจอ (ไม่ต้องบังคับคำนวณหน้าจอทั้งรายการ) ====================
+  const RENDER_BUILD_BUDGET = 24;
+  const hasIO = typeof IntersectionObserver === 'function';
+  // ดูที่ตัวการ์ด (ไม่ใช่กล่องแชทข้างใน) เพราะเบราว์เซอร์ไม่คำนวณเนื้อในของการ์ดที่อยู่ไกลจอ
+  // การ์ดเลื่อนเข้าใกล้จอ (ล่วงหน้า 500px): ถ้าแชทในใบงานรอเลื่อนไปข้อความล่าสุด ให้เลื่อนตอนนั้นเลย
+  const cardOnScreenObserver = hasIO ? new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      e.target.__onScreen = e.isIntersecting;
+      if (e.isIntersecting && e.target.__chatWaitBottom) {
+        e.target.__chatWaitBottom = false;
+        const chat = e.target.querySelector('[data-ticket-chat-id]');
+        if (chat) chat.scrollTop = chat.scrollHeight;
+      }
+    });
+  }, { rootMargin: '500px 0px' }) : null;
+
+  function watchJobCardNode(el) {
+    if (cardOnScreenObserver) cardOnScreenObserver.observe(el);
+    else el.__onScreen = true;
+  }
+  function forgetJobCardNode(el) {
+    if (cardOnScreenObserver) cardOnScreenObserver.unobserve(el);
+  }
+  // แชทในใบงาน: เลื่อนไปข้อความล่าสุดตอนการ์ดเลื่อนมาใกล้จอ (ไม่ต้องคำนวณการ์ดที่ยังไม่เห็น)
+  function scrollTicketChatToBottomWhenVisible(chat, cardEl) {
+    if (!cardOnScreenObserver) { chat.scrollTop = chat.scrollHeight; return; }
+    cardEl.__chatWaitBottom = true;
+  }
+
   function scheduleRenderJobs(force = false) {
     if (force) pendingForceRender = true;
     if (renderRafId) return;
@@ -4502,6 +4572,7 @@
     if (countBadge) countBadge.textContent = filtered.length;
 
     if (filtered.length === 0) {
+      Array.from(container.children).forEach(el => { if (el.hasAttribute('data-job-card')) forgetJobCardNode(el); });
       container.innerHTML = `<div class="p-8 text-center theme-muted border border-dashed rounded-2xl" style="border-color: var(--border);">ไม่พบรายการใบงานในหมวดนี้</div>`;
       return;
     }
@@ -4515,8 +4586,13 @@
       else el.remove();
     });
 
+    // สร้างการ์ดใหม่ทีละชุด (ไม่เกิน RENDER_BUILD_BUDGET ใบต่อเฟรม) ใบงานเยอะๆ จะไม่ทำให้จอค้างตอนเปิดแอป
+    // การ์ดที่ยังไม่ถึงคิว: ถ้ามีของเดิมอยู่ใช้ของเดิมไปก่อน แล้วเฟรมถัดไปจะวาดต่อจนครบ
     const replaced = [];
-    const nextNodes = filtered.map(j => {
+    const nextNodes = [];
+    let builtCount = 0;
+    let deferredBuild = false;
+    for (const j of filtered) {
       const pendingNoteImg = notePendingImages[j.id] || '';
       const key = [
         jobContentSig(j), currentUser.role, currentUser.name,
@@ -4525,41 +4601,56 @@
       const existing = prevNodes.get(String(j.id));
       if (existing && existing.__renderKey === key) {
         prevNodes.delete(String(j.id));
-        return existing;
+        nextNodes.push(existing);
+        continue;
       }
+      if (builtCount >= RENDER_BUILD_BUDGET) {
+        deferredBuild = true;
+        if (existing) {
+          prevNodes.delete(String(j.id));
+          nextNodes.push(existing);
+        }
+        continue;
+      }
+      builtCount++;
       const tpl = document.createElement('template');
       tpl.innerHTML = buildJobCardHtml(j, ctx).trim();
       const el = tpl.content.firstElementChild;
       el.setAttribute('data-job-card', String(j.id));
       el.__renderKey = key;
-      if (existing) {
-        const oldChat = existing.querySelector('[data-ticket-chat-id]');
-        replaced.push({
-          el,
-          scrollTop: oldChat ? oldChat.scrollTop : null,
-          atBottom: oldChat ? (oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight) < 36 : true
-        });
-      } else {
-        replaced.push({ el, scrollTop: null, atBottom: true });
-      }
-      return el;
-    });
+      // อ่านตำแหน่งเลื่อนของแชทในใบงานเดิมเฉพาะการ์ดที่อยู่บนจอ (การ์ดนอกจอไม่ต้องคำนวณ ประหยัดเวลามาก)
+      const oldChat = existing && existing.__onScreen ? existing.querySelector('[data-ticket-chat-id]') : null;
+      replaced.push({
+        el,
+        scrollTop: oldChat ? oldChat.scrollTop : null,
+        atBottom: oldChat ? (oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight) < 36 : true,
+        onScreen: !!(existing && existing.__onScreen)
+      });
+      if (existing) forgetJobCardNode(existing);
+      nextNodes.push(el);
+    }
 
-    prevNodes.forEach(el => el.remove());
+    prevNodes.forEach(el => { forgetJobCardNode(el); el.remove(); });
     nextNodes.forEach((el, i) => {
       const cur = container.children[i];
       if (cur !== el) container.insertBefore(el, cur || null);
     });
     while (container.children.length > nextNodes.length) container.lastElementChild.remove();
 
-    replaced.forEach(({ el, scrollTop, atBottom }) => {
+    replaced.forEach(({ el, scrollTop, atBottom, onScreen }) => {
+      watchJobCardNode(el);
       const chat = el.querySelector('[data-ticket-chat-id]');
       if (!chat) return;
-      if (!atBottom && scrollTop !== null) chat.scrollTop = scrollTop;
-      else chat.scrollTop = chat.scrollHeight;
+      if (onScreen) {
+        if (!atBottom && scrollTop !== null) chat.scrollTop = scrollTop;
+        else chat.scrollTop = chat.scrollHeight;
+      } else {
+        scrollTicketChatToBottomWhenVisible(chat, el);
+      }
     });
 
     refreshTimerBadges(now);
+    if (deferredBuild) scheduleRenderJobs(true);
 
     if (activeInputId && document.activeElement !== activeEl) {
       const restoredInput = document.getElementById(activeInputId);
@@ -4855,6 +4946,8 @@
     }
   }
   document.addEventListener('pointerup', (e) => endSwipe(e, false));
+  // iPhone (Safari) แสดงสถานะ "กดอยู่" ของปุ่ม (จางลง) ก็ต่อเมื่อหน้าเว็บรับสัมผัสนิ้ว
+  document.addEventListener('touchstart', () => {}, { passive: true });
   document.addEventListener('pointercancel', (e) => endSwipe(e, true));
 
   // ==================== ฉลองตอนปิดงาน ====================
@@ -4985,13 +5078,28 @@
   }
 
   // เลื่อนไปที่การ์ดใบงาน (ถ้าถูกกรองหรือค้นหาอยู่ จะกลับไปแสดงงานทั้งหมดก่อน)
+  // การ์ดที่อยู่นอกจอยังไม่ถูกวาด (ความสูงเป็นค่าประมาณ) เลื่อนครั้งเดียวอาจไปผิดที่
+  // จึงเล็งซ้ำทุก 2 เฟรมจนการ์ดไม่ขยับแล้ว (ไม่เกิน 10 ครั้ง)
+  function scrollJobCardIntoView(el) {
+    let tries = 0;
+    const aim = () => {
+      if (!el.isConnected) return;
+      const before = el.getBoundingClientRect().top;
+      try { el.scrollIntoView({ behavior: 'instant', block: 'center' }); }
+      catch (e) { el.scrollIntoView({ block: 'center' }); }
+      const moved = Math.abs(el.getBoundingClientRect().top - before) > 2;
+      if ((moved || tries === 0) && ++tries < 10) requestAnimationFrame(() => requestAnimationFrame(aim));
+    };
+    aim();
+  }
+
   function focusJobCard(jobId) {
     const find = () => document.querySelector(`#jobsList > [data-job-card="${CSS.escape(String(jobId))}"]`);
     const go = () => {
       const el = find();
       if (!el) return;
       if (window.innerWidth < 640 && isChatExpanded) toggleLineChat(false);
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      scrollJobCardIntoView(el);
       const card = el.querySelector('.glass-ticket-card');
       if (card) {
         card.classList.add('ring-2', 'ring-tint-500');
@@ -5001,7 +5109,10 @@
     if (find()) return go();
     document.getElementById('searchInput').value = '';
     selectCategory('งานทั้งหมด');
-    requestAnimationFrame(() => requestAnimationFrame(go));
+    // การ์ดอาจยังวาดไม่ครบ (วาดทีละชุด) ลองหาใหม่ทุกเฟรมสักครู่
+    let tries = 0;
+    const retry = () => { if (find()) go(); else if (++tries < 30) requestAnimationFrame(retry); };
+    requestAnimationFrame(retry);
   }
 
   function handleChatImage(e) {
@@ -5409,6 +5520,8 @@
     followUpCooldowns.clear();
     incompleteJobIds.clear();
     incompleteChatIds.clear();
+    recentJobArrivals.clear();
+    recentChatArrivals.clear();
     await Promise.all([jobsBackup.clear(), chatBackup.clear()]);
     localStorage.removeItem('jt_draft_form');
     clearChatPendingImage();

@@ -295,6 +295,34 @@ function makePngBuffer() {
   const heavyMs = await timeUntil(B.page, () => chatMessages.some(m => m.text === 'รูปใหญ่' && ((m.image || '').startsWith('https://') || (m.image || '').length > 150000)) && [...document.querySelectorAll('#chatMessagesBox img')].some(im => im.naturalWidth >= 1100), undefined, 6000);
   record('B gets heavy chat image', heavyMs >= 0, `${heavyMs}ms (img ${Math.round(heavy.length / 1024)}KB)`);
 
+  // photo job / photo chat that reached B live must stay on B's screen while A is still uploading the photo
+  // (B's background check runs in between and the database doesn't have them yet)
+  const slowUpload = async (route) => { await new Promise(r => setTimeout(r, 12000)); return route.fallback(); };
+  await A.ctx.route(/\/storage\/v1\/object\//, slowUpload);
+  const heavy2 = await A.page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1100; c.height = 900;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 4000; i++) { g.fillStyle = `hsl(${(i * 41) % 360},65%,45%)`; g.fillRect((i * 47) % 1100, (i * 31) % 900, 19, 11); }
+    return c.toDataURL('image/jpeg', 0.95);
+  });
+  const raceIds = await A.page.evaluate((img) => {
+    setJobMode('photo'); newJobImages = [img]; document.getElementById('jobDetails').value = 'อัปโหลดช้า'; isSubmittingJob = false; submitNewJob();
+    const jobId = jobs[0].id;
+    pendingChatImage = img; document.getElementById('chatInput').value = 'รูปอัปโหลดช้า'; lastChatSentAt = 0; sendChatMessage();
+    return { jobId, msgId: chatMessages[chatMessages.length - 1].id };
+  }, heavy2);
+  await B.page.waitForFunction(({ jobId, msgId }) => jobs.some(j => j.id === jobId) && chatMessages.some(m => m.id === msgId), raceIds, { timeout: 4000 }).catch(() => {});
+  await B.page.waitForTimeout(2300); // let B's own follow-up fetches (0.45 s, 2 s) find nothing yet
+  const notInDbYet = !mock.db.jobs.has(raceIds.jobId) && !mock.db.chat_messages.has(raceIds.msgId);
+  const keptOnB = await B.page.evaluate(async ({ jobId, msgId }) => {
+    await fetchJobs(false, false); await fetchChatMessages(false, false);
+    return { job: jobs.some(j => j.id === jobId), msg: chatMessages.some(m => m.id === msgId) };
+  }, raceIds);
+  record('live photo job/chat not removed by background check before upload finishes', notInDbYet && keptOnB.job && keptOnB.msg, JSON.stringify({ notInDbYet, ...keptOnB }));
+  await A.ctx.unroute(/\/storage\/v1\/object\//, slowUpload);
+  const raceDone = await timeUntil(B.page, ({ jobId, msgId }) => (jobs.find(j => j.id === jobId)?.images?.[0] || '').startsWith('https://') && (chatMessages.find(m => m.id === msgId)?.image || '').startsWith('https://'), raceIds, 15000);
+  record('...and the uploaded photos arrive afterwards', raceDone >= 0, `${raceDone}ms`);
+
   // offscreen ticket chat scrolls to latest message when shown
   await A.page.evaluate(() => {
     for (let i = 0; i < 30; i++) {
@@ -305,12 +333,30 @@ function makePngBuffer() {
     renderJobs();
   });
   const sc = await A.page.evaluate(async () => {
+    // cards off screen are not laid out yet (content-visibility), so one jump lands on an estimate;
+    // re-aim each frame until the card stops moving, like a person scrolling to it
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const el = document.querySelector('[data-ticket-chat-id="job_scroll_29"]');
-    el.scrollIntoView();
-    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (let i = 0; i < 10; i++) {
+      const before = el.getBoundingClientRect().top;
+      el.scrollIntoView({ behavior: 'instant', block: 'center' });
+      await frame();
+      if (i > 0 && Math.abs(el.getBoundingClientRect().top - before) < 2) break;
+    }
+    await frame();
     return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight };
   });
   record('offscreen ticket chat shows latest message', sc.max > 0 && sc.max - sc.top < 40, JSON.stringify(sc));
+  // jumping to a far-away card (bot's "view job" button) lands on it even though cards between are not laid out
+  const jump = await A.page.evaluate(async () => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    await new Promise(r => setTimeout(r, 100));
+    focusJobCard('job_scroll_3');
+    await new Promise(r => setTimeout(r, 700));
+    const r = document.querySelector('#jobsList > [data-job-card="job_scroll_3"]').getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight };
+  });
+  record('jump to far card lands on it', jump.top < jump.vh && jump.bottom > 0, JSON.stringify(jump));
   await A.page.evaluate(() => { jobs = jobs.filter(j => !String(j.id).startsWith('job_scroll_')); renderJobs(); });
 
   // fullscreen + escape do not throw
