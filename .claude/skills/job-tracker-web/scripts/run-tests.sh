@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run every behaviour test against the working copy of index.html (in-memory Supabase, no real data touched).
+#   test.js   core features across 3 devices (jobs, chat, accept, close, sync, offline, mobile)
+#   test2.js  edge cases (simultaneous notes, offline start, reload, appointment alert, failed reset)
+#   test3.js  reset PIN checked by the database, unique job numbers
+#   test4.js  photos stored in Supabase Storage + fallbacks, LINE share, cleanup on reset
+#   test5.js  installable app (manifest, icons, service worker, offline open)
+# Usage: run-tests.sh [test.js test3.js ...]   (default: all). test2.js takes ~2 minutes (waits for an appointment alert).
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+"$here/setup.sh" >/dev/null || exit 1
+cd "$here"
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test.js test2.js test3.js test4.js test5.js)
+failed=0
+for t in "${tests[@]}"; do
+  out=$(timeout 600 node "$t" 2>&1); code=$?
+  summary=$(echo "$out" | grep -E "passed$" | tail -1)
+  echo "== $t: ${summary:-no summary} (exit $code)"
+  echo "$out" | grep -E "^FAIL" || true
+  [ $code -ne 0 ] && failed=1
+done
+[ $failed -eq 0 ] && echo "ALL TESTS PASSED" || echo "SOME TESTS FAILED"
+exit $failed

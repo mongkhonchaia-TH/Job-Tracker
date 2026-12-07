@@ -1,0 +1,9 @@
+{
+  "name": "job-tracker-web-checks",
+  "private": true,
+  "description": "Test tools for Job-Tracker: in-memory Supabase mock + Playwright checks. Playwright itself comes from the environment.",
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "tailwindcss": "3.4.19"
+  }
+}

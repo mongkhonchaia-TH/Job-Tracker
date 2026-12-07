@@ -1,0 +1,435 @@
+// In-memory Supabase mock (PostgREST + Realtime/Phoenix) for Playwright, shared across browser contexts.
+const fs = require('fs');
+const path = require('path');
+
+const SB_HOST = 'cptxntlllvexgywlteqi.supabase.co';
+const APP_ORIGIN = 'https://jt.local';
+
+function createMock({ indexPath }) {
+  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map() };
+  let tsCounter = Date.now();
+  const sockets = new Set(); // { ws, channels: Map(topic -> {joinRef, config, pgBindings:[{id,event,schema,table}], presenceKey}) , label }
+  const presence = new Map(); // topic -> Map(key -> [{socket, meta}])
+  const stats = { rest: [], wsBroadcastFanout: [], restBroadcast: 0, pgChanges: 0 };
+  let phxRef = 1;
+  let rpcAvailable = true;
+  let resetPin = '9999';
+  const counters = { photo: 0, text: 0 };
+  const storage = new Map(); // path -> { body: Buffer, contentType, createdAt }
+
+  const supabaseUmd = fs.readFileSync(path.join(__dirname, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), 'utf8');
+  let twCss = '';
+  try { twCss = fs.readFileSync(path.join(path.dirname(indexPath), 'tailwind.css'), 'utf8'); } catch (e) {}
+  const twJs = `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(twCss)};document.head.appendChild(s);})();`;
+
+  function send(sock, arr) {
+    try { sock.ws.send(JSON.stringify(arr)); } catch (e) {}
+  }
+
+  function rowColumns() {
+    return [{ name: 'id', type: 'text' }, { name: 'data', type: 'jsonb' }, { name: 'created_at', type: 'timestamptz' }];
+  }
+
+  function emitPg(table, type, record, oldRecord) {
+    for (const sock of sockets) {
+      for (const [topic, ch] of sock.channels) {
+        const ids = ch.pgBindings.filter(b => b.table === table && (b.event === '*' || b.event === type)).map(b => b.id);
+        if (ids.length === 0) continue;
+        stats.pgChanges++;
+        send(sock, [ch.joinRef, null, topic, 'postgres_changes', {
+          ids,
+          data: {
+            schema: 'public', table, commit_timestamp: new Date().toISOString(), type,
+            record: record || null, old_record: oldRecord || null, columns: rowColumns(), errors: null
+          }
+        }]);
+      }
+    }
+  }
+
+  function presenceStateFor(topic) {
+    const m = presence.get(topic) || new Map();
+    const out = {};
+    for (const [key, list] of m) out[key] = { metas: list.map(x => x.meta) };
+    return out;
+  }
+
+  function presenceDiff(topic, joins, leaves) {
+    for (const sock of sockets) {
+      const ch = sock.channels.get(topic);
+      if (!ch) continue;
+      send(sock, [ch.joinRef, null, topic, 'presence_diff', { joins, leaves }]);
+    }
+  }
+
+  function presenceRemoveSocket(topic, sock) {
+    const m = presence.get(topic);
+    if (!m) return;
+    const leaves = {};
+    for (const [key, list] of m) {
+      const mine = list.filter(x => x.socket === sock);
+      if (mine.length) {
+        leaves[key] = { metas: mine.map(x => x.meta) };
+        const rest = list.filter(x => x.socket !== sock);
+        if (rest.length) m.set(key, rest); else m.delete(key);
+      }
+    }
+    if (Object.keys(leaves).length) presenceDiff(topic, {}, leaves);
+  }
+
+  function fanoutBroadcast(topic, event, payload, fromSock, selfAllowed) {
+    let n = 0;
+    for (const sock of sockets) {
+      const ch = sock.channels.get(topic);
+      if (!ch) continue;
+      if (sock === fromSock && !selfAllowed) continue;
+      n++;
+      send(sock, [ch.joinRef, null, topic, 'broadcast', { type: 'broadcast', event, payload }]);
+    }
+    stats.wsBroadcastFanout.push({ topic, event, recipients: n, from: fromSock ? fromSock.label : 'rest' });
+    return n;
+  }
+
+  function decodeBinaryPush(buf) {
+    const u8 = new Uint8Array(buf);
+    const kind = u8[0];
+    if (kind !== 3) return null;
+    const jl = u8[1], rl = u8[2], tl = u8[3], el = u8[4], ml = u8[5], enc = u8[6];
+    let off = 7;
+    const dec = new TextDecoder();
+    const take = (n) => { const s = dec.decode(u8.slice(off, off + n)); off += n; return s; };
+    const joinRef = take(jl), ref = take(rl), topic = take(tl), event = take(el);
+    take(ml);
+    const payloadBytes = u8.slice(off);
+    const payload = enc === 1 ? JSON.parse(dec.decode(payloadBytes)) : payloadBytes;
+    return { joinRef, ref, topic, event, payload };
+  }
+
+  function handleWs(ws, label) {
+    const sock = { ws, channels: new Map(), label };
+    sockets.add(sock);
+    ws.onMessage((msg) => {
+      if (typeof msg !== 'string') {
+        const b = decodeBinaryPush(msg.buffer ? msg.buffer.slice(msg.byteOffset, msg.byteOffset + msg.byteLength) : msg);
+        if (!b) return;
+        const ch = sock.channels.get(b.topic);
+        if (!ch) return;
+        fanoutBroadcast(b.topic, b.event, b.payload, sock, ch.config?.broadcast?.self);
+        if (b.ref) send(sock, [b.joinRef, b.ref, b.topic, 'phx_reply', { status: 'ok', response: {} }]);
+        return;
+      }
+      const [joinRef, ref, topic, event, payload] = JSON.parse(msg);
+      if (topic === 'phoenix' && event === 'heartbeat') {
+        send(sock, [null, ref, 'phoenix', 'phx_reply', { status: 'ok', response: {} }]);
+        return;
+      }
+      if (event === 'phx_join') {
+        const cfg = payload.config || {};
+        const pgBindings = (cfg.postgres_changes || []).map(f => ({ id: phxRef++, event: f.event, schema: f.schema, table: f.table, filter: f.filter }));
+        let key = cfg.presence?.key || ('anon_' + Math.random().toString(36).slice(2, 8));
+        sock.channels.set(topic, { joinRef, config: cfg, pgBindings, presenceKey: key });
+        send(sock, [joinRef, ref, topic, 'phx_reply', { status: 'ok', response: { postgres_changes: pgBindings } }]);
+        if (cfg.presence?.enabled) {
+          send(sock, [joinRef, null, topic, 'presence_state', presenceStateFor(topic)]);
+        }
+        return;
+      }
+      if (event === 'phx_leave') {
+        send(sock, [joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]);
+        presenceRemoveSocket(topic, sock);
+        sock.channels.delete(topic);
+        send(sock, [joinRef, ref, topic, 'phx_close', {}]);
+        return;
+      }
+      if (event === 'presence') {
+        const ch = sock.channels.get(topic);
+        send(sock, [joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]);
+        if (!ch) return;
+        if (!presence.has(topic)) presence.set(topic, new Map());
+        const m = presence.get(topic);
+        const key = ch.presenceKey;
+        const list = m.get(key) || [];
+        const mineOld = list.filter(x => x.socket === sock);
+        const others = list.filter(x => x.socket !== sock);
+        const leaves = mineOld.length ? { [key]: { metas: mineOld.map(x => x.meta) } } : {};
+        if (payload.event === 'track') {
+          const meta = { phx_ref: 'r' + (phxRef++), ...payload.payload };
+          m.set(key, [...others, { socket: sock, meta }]);
+          presenceDiff(topic, { [key]: { metas: [meta] } }, leaves);
+        } else if (payload.event === 'untrack') {
+          if (others.length) m.set(key, others); else m.delete(key);
+          if (Object.keys(leaves).length) presenceDiff(topic, {}, leaves);
+        }
+        return;
+      }
+      if (event === 'broadcast') {
+        const ch = sock.channels.get(topic);
+        if (ch) fanoutBroadcast(topic, payload.event, payload.payload, sock, ch.config?.broadcast?.self);
+        if (ref) send(sock, [joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]);
+        return;
+      }
+      if (ref) send(sock, [joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]);
+    });
+    ws.onClose(() => {
+      for (const topic of sock.channels.keys()) presenceRemoveSocket(topic, sock);
+      sockets.delete(sock);
+    });
+  }
+
+  // ---------- PostgREST emulation ----------
+  function parseSelect(sel) {
+    if (!sel || sel === '*') return null;
+    return sel.split(',').map(part => {
+      let alias = null, expr = part;
+      const ci = part.indexOf(':');
+      if (ci > 0 && !part.slice(0, ci).includes('-')) { alias = part.slice(0, ci); expr = part.slice(ci + 1); }
+      const tokens = expr.split(/(->>|->)/);
+      const col = tokens[0];
+      const steps = [];
+      for (let i = 1; i < tokens.length; i += 2) steps.push({ op: tokens[i], key: tokens[i + 1] });
+      const outName = alias || (steps.length ? steps[steps.length - 1].key : col);
+      return { col, steps, outName };
+    });
+  }
+
+  function project(row, fields) {
+    if (!fields) return row;
+    const out = {};
+    for (const f of fields) {
+      let v = row[f.col];
+      for (const s of f.steps) {
+        if (v == null) { v = null; break; }
+        v = Array.isArray(v) && /^-?\d+$/.test(s.key) ? v[Number(s.key)] : v[s.key];
+        if (v === undefined) v = null;
+        if (s.op === '->>' && v != null) v = typeof v === 'object' ? JSON.stringify(v) : String(v);
+      }
+      out[f.outName] = v === undefined ? null : v;
+    }
+    return out;
+  }
+
+  function applyFilters(rows, params) {
+    let out = rows;
+    for (const [k, v] of params) {
+      if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue;
+      const m = v.match(/^(eq|neq|in|is)\.(.*)$/s);
+      if (!m) continue;
+      const [, op, val] = m;
+      const field = parseSelect(k)[0];
+      const get = (r) => project(r, [field])[field.outName];
+      if (op === 'eq') out = out.filter(r => get(r) !== null && String(get(r)) === val);
+      else if (op === 'neq') out = out.filter(r => get(r) !== null && String(get(r)) !== val);
+      else if (op === 'is') out = out.filter(r => val === 'null' ? get(r) === null : String(get(r)) === val);
+      else if (op === 'in') {
+        const list = val.replace(/^\(|\)$/g, '').split(',').map(s => s.replace(/^"|"$/g, ''));
+        out = out.filter(r => list.includes(String(get(r))));
+      }
+    }
+    return out;
+  }
+
+  function nextCreatedAt() {
+    tsCounter = Math.max(tsCounter + 1, Date.now());
+    return new Date(tsCounter).toISOString();
+  }
+
+  async function handleRest(route, request, label) {
+    const url = new URL(request.url());
+    const method = request.method();
+    const p = url.pathname.replace(/^\/rest\/v1\//, '');
+    const params = [...url.searchParams.entries()];
+    const headers = request.headers();
+    const respond = (status, body, extraHeaders = {}) => {
+      const text = body === undefined ? '' : JSON.stringify(body);
+      stats.rest.push({ label, method, path: p, query: url.search, bytes: text.length });
+      return route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...extraHeaders }, body: text });
+    };
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+
+    if (p.startsWith('rpc/')) {
+      const fn = p.slice(4);
+      if (fn === 'reset_all_workspace_data' && rpcAvailable) {
+        const args = JSON.parse(request.postData() || '{}');
+        if (args.p_pin === undefined) return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn} without parameters` });
+        if (args.p_pin !== resetPin) return respond(200, 'invalid_pin');
+        for (const t of ['jobs', 'chat_messages', 'system_alerts']) {
+          for (const [id] of db[t]) { db[t].delete(id); emitPg(t, 'DELETE', null, { id }); }
+        }
+        counters.photo = 0; counters.text = 0;
+        return respond(200, 'ok');
+      }
+      return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
+    }
+    const table = db[p];
+    if (!table) return respond(404, { code: '42P01', message: `relation "public.${p}" does not exist` });
+
+    if (method === 'GET' || method === 'HEAD') {
+      let rows = applyFilters([...table.values()], params);
+      const order = url.searchParams.get('order');
+      if (order) {
+        const [col, dir] = order.split('.');
+        rows.sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * (dir === 'desc' ? -1 : 1));
+      }
+      const limit = url.searchParams.get('limit');
+      if (limit) rows = rows.slice(0, Number(limit));
+      const fields = parseSelect(url.searchParams.get('select'));
+      const projected = rows.map(r => project(r, fields));
+      if ((headers['accept'] || '').includes('vnd.pgrst.object')) {
+        if (projected.length !== 1) return respond(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: `The result contains ${projected.length} rows` });
+        return respond(200, projected[0]);
+      }
+      return respond(200, projected);
+    }
+    if (method === 'POST') {
+      const body = JSON.parse(request.postData() || '[]');
+      const rows = Array.isArray(body) ? body : [body];
+      const upsert = (headers['prefer'] || '').includes('merge-duplicates');
+      const inserted = [];
+      for (const r of rows) {
+        if (table.has(r.id)) {
+          if (!upsert) return respond(409, { code: '23505', message: 'duplicate key value violates unique constraint' });
+          const old = table.get(r.id);
+          const next = { ...old, ...r };
+          table.set(r.id, next);
+          emitPg(p, 'UPDATE', next, { id: r.id });
+        } else {
+          const next = { created_at: nextCreatedAt(), ...r };
+          if (p === 'jobs' && next.data) { // like the database trigger: assign a unique number
+            const mode = next.data.jobMode === 'photo' ? 'photo' : 'text';
+            const n = ++counters[mode];
+            next.data = { ...next.data, seqNumber: n, jobLabel: mode === 'photo' ? `ใบงานที่ ${n}` : `ใบงานพิมพ์ครั้งที่ ${n}` };
+          }
+          table.set(r.id, next);
+          inserted.push(next);
+          emitPg(p, 'INSERT', next, null);
+        }
+      }
+      if ((headers['prefer'] || '').includes('return=representation')) {
+        const fields = parseSelect(url.searchParams.get('select'));
+        const out = inserted.map(r => project(r, fields));
+        if ((headers['accept'] || '').includes('vnd.pgrst.object')) return respond(201, out[0]);
+        return respond(201, out);
+      }
+      return respond(201, undefined);
+    }
+    if (method === 'PATCH') {
+      const body = JSON.parse(request.postData() || '{}');
+      const rows = applyFilters([...table.values()], params);
+      const updated = [];
+      for (const r of rows) {
+        const next = { ...r, ...body };
+        table.set(r.id, next);
+        updated.push(next);
+        emitPg(p, 'UPDATE', next, { id: r.id });
+      }
+      if ((headers['prefer'] || '').includes('return=representation')) {
+        const fields = parseSelect(url.searchParams.get('select'));
+        return respond(200, updated.map(r => project(r, fields)));
+      }
+      return respond(204, undefined);
+    }
+    if (method === 'DELETE') {
+      const rows = applyFilters([...table.values()], params);
+      for (const r of rows) { table.delete(r.id); emitPg(p, 'DELETE', null, { id: r.id }); }
+      return respond(204, undefined);
+    }
+    return respond(405, { message: 'method not allowed' });
+  }
+
+  // Supabase Storage (bucket job-media): upload, public read, list, remove
+  let storageAvailable = true;
+  const storageFail = new Set(); // paths prefixes that should fail upload (simulate network error)
+  async function handleStorage(route, request) {
+    const u = new URL(request.url());
+    const method = request.method();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const json = (status, obj) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(obj) });
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const p = decodeURIComponent(u.pathname.replace(/^\/storage\/v1\//, ''));
+    stats.storage = stats.storage || [];
+    stats.storage.push({ method, p });
+    if (p.startsWith('object/public/job-media/')) {
+      const key = p.slice('object/public/job-media/'.length);
+      const obj = storage.get(key);
+      if (!obj) return route.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ statusCode: '404', error: 'not_found', message: 'Object not found' }) });
+      return route.fulfill({ status: 200, headers: { ...cors, 'cache-control': 'max-age=31536000' }, contentType: obj.contentType, body: obj.body });
+    }
+    if (!storageAvailable) return json(400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' });
+    if (method === 'POST' && p.startsWith('object/list/job-media')) {
+      const body = JSON.parse(request.postData() || '{}');
+      const prefix = (body.prefix || '').replace(/\/$/, '');
+      const names = new Map();
+      for (const [k, v] of storage) {
+        if (!k.startsWith(prefix + '/')) continue;
+        const rest = k.slice(prefix.length + 1);
+        const slash = rest.indexOf('/');
+        if (slash === -1) names.set(rest, { name: rest, id: k, created_at: new Date(v.createdAt).toISOString(), metadata: { size: v.body.length } });
+        else names.set(rest.slice(0, slash), { name: rest.slice(0, slash), id: null });
+      }
+      return json(200, [...names.values()].slice(0, body.limit || 100));
+    }
+    if (method === 'DELETE' && p === 'object/job-media') {
+      const body = JSON.parse(request.postData() || '{}');
+      const removed = [];
+      for (const k of body.prefixes || []) {
+        const v = storage.get(k);
+        // same rule as the SQL policy: only files older than 7 days may be deleted
+        if (v && Date.now() - v.createdAt > 7 * 86400000) { storage.delete(k); removed.push({ name: k }); }
+      }
+      return json(200, removed);
+    }
+    if (method === 'POST' && p.startsWith('object/job-media/')) {
+      const key = p.slice('object/job-media/'.length);
+      if ([...storageFail].some(f => key.startsWith(f))) return route.abort('connectionreset');
+      if (storage.has(key)) return json(400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' });
+      const ct = request.headers()['content-type'] || '';
+      if (!/^image\/(jpeg|png|webp)$/.test(ct)) return json(400, { statusCode: '415', error: 'invalid_mime_type', message: `mime type ${ct} is not supported` });
+      const buf = request.postDataBuffer() || Buffer.alloc(0);
+      storage.set(key, { body: buf, contentType: ct, createdAt: Date.now() });
+      return json(200, { Id: 'id_' + storage.size, Key: 'job-media/' + key });
+    }
+    return json(400, { statusCode: '400', message: 'unsupported in mock: ' + method + ' ' + p });
+  }
+
+  async function attach(context, label) {
+    await context.routeWebSocket(/supabase\.co\/realtime\/v1\/websocket/, ws => handleWs(ws, label));
+    await context.route('**/*', async (route, request) => {
+      const url = request.url();
+      if (url.startsWith(APP_ORIGIN + '/')) {
+        const rel = decodeURIComponent(new URL(url).pathname).replace(/^\/+/, '');
+        const file = rel ? path.join(path.dirname(indexPath), rel) : indexPath;
+        if (!rel || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+          if (rel && path.extname(rel)) return route.fulfill({ status: 404, body: 'not found' });
+          return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(indexPath, 'utf8') });
+        }
+        const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+        return route.fulfill({ status: 200, contentType: types[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
+      }
+      if (url.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js')) {
+        return route.fulfill({ status: 200, contentType: 'application/javascript', body: supabaseUmd });
+      }
+      if (url.includes('cdn.tailwindcss.com')) {
+        return route.fulfill({ status: 200, contentType: 'application/javascript', body: twJs });
+      }
+      if (url.includes('fonts.googleapis.com') || url.includes('fonts.gstatic.com')) {
+        return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+      }
+      if (url.includes(SB_HOST + '/rest/v1/')) return handleRest(route, request, label);
+      if (url.includes(SB_HOST + '/storage/v1/')) return handleStorage(route, request);
+      if (url.includes(SB_HOST + '/realtime/v1/api/broadcast')) {
+        const body = JSON.parse(request.postData() || '{}');
+        for (const m of body.messages || []) {
+          stats.restBroadcast++;
+          fanoutBroadcast('realtime:' + m.topic, m.event, m.payload, null, true);
+        }
+        return route.fulfill({ status: 202, headers: { 'access-control-allow-origin': '*' }, body: '' });
+      }
+      if (url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
+      return route.abort();
+    });
+  }
+
+  return { db, stats, attach, sockets, storage, counters, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+}
+
+module.exports = { createMock };
