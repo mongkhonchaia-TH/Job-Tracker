@@ -37,6 +37,10 @@
   (retries on conflict, falls back to a plain update if the server rejects the filter). Mutators must be pure and may
   return `null` to mean "nothing to do" (e.g. someone else already accepted).
 - `pendingWriteOps` / `pendingChatOps` suppress echoes of our own writes for ~1.5 s.
+- Jobs/chat that arrived live from another device (`recentJobArrivals` / `recentChatArrivals`) are kept by the 12 s
+  background check for up to 60 s even if the database doesn't have them yet (sender still uploading the photo), and
+  a newer live update isn't rolled back by an older server snapshot. Without this, photo messages vanished on other
+  devices for a few seconds.
 - Rendering is incremental: job cards are keyed (`buildJobCardHtml` + a content signature), chat messages are keyed
   (`buildChatMessageHtml`); stats use `setHtmlIfChanged`. Re-rendering everything on each event made busy days lag —
   keep updates targeted.

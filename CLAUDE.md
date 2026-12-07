@@ -1,0 +1,68 @@
+# Job-Tracker
+
+A work-order and team-chat web app for event-booth electrical staff. Counter staff create jobs, Electrical staff accept
+and close them, and everyone chats in real time. Real staff use it all day on Android phones, iPhones and computers,
+often on several devices at once. The owner is Thai and not a programmer.
+
+- **Live site**: GitHub Pages from `main`. Anything pushed to `main` reaches every user's phone.
+- **Backend**: Supabase project `cptxntlllvexgywlteqi` (Free plan), tables `jobs`, `chat_messages`, `online_users`
+  and `system_alerts`, and photos in Storage bucket `job-media`.
+- **Code**: the whole app is `index.html` (HTML + inline JS), styled by a prebuilt `tailwind.css`.
+
+## Before changing anything
+
+Use the project skill **`job-tracker-web`** (`.claude/skills/job-tracker-web/SKILL.md`) for any change to the page. It
+holds the workflow and the test scripts. Before a change to sync, photos, reset, SQL or the service worker, read
+`.claude/skills/job-tracker-web/references/architecture.md`.
+
+## Workflow in short
+
+1. Work on a development branch, never directly on `main`.
+2. If you add or change Tailwind classes, rebuild the CSS with
+   `bash .claude/skills/job-tracker-web/scripts/build-css.sh`. Class names must appear as whole strings in
+   `index.html`.
+3. Run the checks below. All of them must pass before you commit.
+
+   | What | Command (scripts are in `.claude/skills/job-tracker-web/scripts/`) |
+   |---|---|
+   | Phones | `node mobile-check.js index.html <screenshot-dir>` |
+   | Computer layout | `node desktop-diff.js` (compares with `HEAD`) |
+   | Behaviour | `bash run-tests.sh`: about 100 checks against an in-memory Supabase, takes about 5 minutes |
+   | Speed | `node perf.js` (20 jobs should reach the other device in well under 0.5 s) |
+   | Memory | `node soak.js` (heap and DOM must stay flat) |
+
+4. Commit and push the branch. **Ask the owner before merging to `main`**: "ให้รวมเข้า main ให้เว็บจริงอัปเดตเลยไหมครับ?"
+5. Report to the owner in Thai, briefly and plainly.
+
+## Never
+
+- Never write test data to the real Supabase project.
+- Never run `reset_all_workspace_data` against the real Supabase project.
+- Use the tests' mock for both of the above. Read-only queries on the real project are fine.
+- Never put the reset PIN or a service-role key in the page. The page only has the public publishable key.
+- Never push to `main` without the owner's go-ahead for that change.
+- Never broadcast photo data over realtime. Send links, or a lightweight copy and then `*_media_ready`.
+
+## Things that have bitten before
+
+- Off-screen job cards use `content-visibility:auto`, so their positions and heights are estimates.
+  - Don't read layout (`scrollHeight`, `getBoundingClientRect`) of every card while rendering. It froze the app for
+    about 2 s with 150 jobs.
+  - To jump to a card, re-aim until it stops moving (`scrollJobCardIntoView`).
+- A job or chat message can reach other devices live before it is in the database, because the sender is still
+  uploading the photo.
+  - The 12-second background check must not remove these. See `recentJobArrivals` and `recentChatArrivals`.
+- A photo that was already uploaded is reused from a cache. A test that needs a real upload must use a new image.
+- **Free-plan limits:**
+  - Database: 500 MB.
+  - Storage: 1 GB, which is about 5,000 photos at about 200 KB each.
+  - Egress: 5 GB uncached plus 5 GB cached per month.
+  - Realtime: 2 million messages per month and 200 connections at once.
+  - The background check downloads data from every open device every 12 s. Watch egress when changing polling.
+
+## Talking with the owner
+
+- Reply in Thai, in plain words, with short steps they can follow (exact SQL to paste in the Supabase SQL Editor, where
+  to click).
+- Check work thoroughly before answering.
+- Fix exactly what was asked. Mention anything else you noticed separately; don't change it silently.
