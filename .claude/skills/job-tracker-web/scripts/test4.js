@@ -125,23 +125,41 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   const chatRow2 = [...mock.db.chat_messages.values()].find(r => r.data.text === 'หลังเปลี่ยนรูป');
   record('messages carry the avatar link (small)', chatRow2 && isUrl(chatRow2.data.avatar), `${JSON.stringify(chatRow2?.data || {}).length} bytes`);
 
-  // 6) share: link photos become files
+  // 6) share: linked photos (job, close and chat) all become files
   const share = await B.page.evaluate(async (id) => {
     const job = jobs.find(j => j.id === id);
-    const photos = collectAllJobPhotos(job);
-    const files = await Promise.all(photos.map(p => getPhotoFile(p.src, p.fileName)));
-    return { n: photos.length, ok: files.filter(f => f && f.size > 100 && f.type === 'image/jpeg').length };
+    const srcs = [...(job.images || []), ...(job.closeImages || []), ...(job.notes || []).map(n => n.image)].filter(Boolean);
+    const files = await Promise.all(srcs.map((src, i) => getPhotoFile(src, `p${i}.jpg`)));
+    return { n: srcs.length, ok: files.filter(f => f && f.size > 100 && f.type === 'image/jpeg').length };
   }, jobId);
   record('LINE share: every linked photo can be turned into a file', share.n === 3 && share.ok === 3, JSON.stringify(share));
+  // LINE gets only the job's own photo (not the close photo or the chat photo), plus the summary text
   const modal = await B.page.evaluate(async (id) => {
+    const job = jobs.find(j => j.id === id);
     const saveShare = navigator.share; navigator.share = undefined;
     await shareJobToLine(id);
     navigator.share = saveShare;
     await new Promise(r => setTimeout(r, 500));
-    return { open: !document.getElementById('lineShareModal').classList.contains('hidden'), imgs: document.querySelectorAll('#lineShareImagesBox img').length };
+    const shown = [...document.querySelectorAll('#lineShareImagesBox img')].map(im => im.getAttribute('src'));
+    const label = document.querySelector(`[data-job-card="${id}"] button[onclick^="shareJobToLine"]`)?.textContent.trim();
+    return { open: !document.getElementById('lineShareModal').classList.contains('hidden'), imgs: shown.length,
+      isJobPhoto: shown.length === 1 && shown[0] === safeMediaSrc(job.images[0]), label,
+      text: /รายละเอียด: ปลั๊กเสีย/.test(document.getElementById('lineShareTextPreview').value) };
   }, jobId);
-  record('LINE share helper opens with all photos', modal.open && modal.imgs === 3, JSON.stringify(modal));
+  record('LINE share sends only the job photo, with the summary text', modal.open && modal.imgs === 1 && modal.isJobPhoto && modal.text && modal.label === 'แชร์รูปเข้า LINE (1 รูป)', JSON.stringify(modal));
   await B.page.evaluate(() => { document.getElementById('lineShareModal').classList.add('hidden'); });
+  // phone share sheet (navigator.share): also only the job photo, with the text
+  const native = await B.page.evaluate(async (id) => {
+    const save = [navigator.share, navigator.canShare];
+    let got = null;
+    navigator.canShare = () => true;
+    navigator.share = async (d) => { got = { files: (d.files || []).length, text: !!d.text }; };
+    await shareJobToLine(id);
+    await new Promise(r => setTimeout(r, 300));
+    [navigator.share, navigator.canShare] = save;
+    return got;
+  }, jobId);
+  record('phone share sheet gets only the job photo + text', native && native.files === 1 && native.text, JSON.stringify(native));
 
   // 7) Storage not set up (old SQL) -> photos saved the old way, nothing lost
   mock.setStorageAvailable(false);

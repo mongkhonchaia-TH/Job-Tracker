@@ -4201,16 +4201,11 @@
     return false;
   }
 
-  function collectAllJobPhotos(job) {
+  // ส่งเข้า LINE เฉพาะรูปใบงาน (รูปที่แนบตอนสร้างใบงาน) ไม่รวมรูปปิดงานและรูปในแชทของใบงาน
+  function collectJobSharePhotos(job) {
     const list = [];
     (job.images || []).forEach((src, i) => {
       if (src) list.push({ src, tag: `รูปใบงาน #${i + 1}`, fileName: `job_photo_${list.length + 1}.jpg` });
-    });
-    (job.closeImages || []).forEach((src, i) => {
-      if (src) list.push({ src, tag: `รูปปิดงาน #${i + 1}`, fileName: `job_photo_${list.length + 1}.jpg` });
-    });
-    (job.notes || []).forEach((n, i) => {
-      if (n && n.image) list.push({ src: n.image, tag: `รูปแชท #${i + 1}`, fileName: `job_photo_${list.length + 1}.jpg` });
     });
     return list;
   }
@@ -4296,7 +4291,7 @@
       job.completedBy ? `✅ ผู้ปิดงาน: ${job.completedBy} | หมายเหตุ: ${job.closeNote || '-'}` : ''
     ].filter(Boolean).join('\n');
 
-    const photos = collectAllJobPhotos(job);
+    const photos = collectJobSharePhotos(job);
     currentLineShareContext = { job, photos, textLines };
 
     copyTextToClipboard(textLines);
@@ -4716,7 +4711,7 @@
     const isSched = j.category === 'งานนัดหมาย' && getScheduledEpoch(j) !== null;
     const timerBaseEpoch = getJobTimerBaseEpoch(j);
     const timerBadgeText = formatJobElapsedBadge(isSched, timerBaseEpoch, now);
-    const totalPhotosCount = collectAllJobPhotos(j).length;
+    const totalPhotosCount = collectJobSharePhotos(j).length;
 
     const imgsHtml = (j.images || []).map((src, idx) => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)} - รูปที่ ${idx + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-16 h-16 object-cover rounded-xl border border-tint-100 cursor-pointer hover:opacity-85 transition" />`).join('');
     const closeImgsHtml = (j.closeImages || []).map((src, idx) => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)} - รูปปิดงานที่ ${idx + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-16 h-16 object-cover rounded-xl border-2 border-emerald-400 cursor-pointer hover:opacity-85 transition" />`).join('');
