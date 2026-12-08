@@ -4682,11 +4682,14 @@
     const job = jobs.find(j => j.id === jobId);
     if (!job) return;
 
-    // ส่งเข้า LINE แค่ ใบงานครั้งที่ / บูธ / ประเภท / รายละเอียด (ไม่บอกสถานะ ผู้แจ้ง ผู้รับ ผู้ปิดงาน)
+    // ส่งเข้า LINE แค่ ใบงานครั้งที่ / บูธ / ประเภท / วันเวลานัด (ถ้าเป็นงานนัดหมาย) / รายละเอียด
+    // (ไม่บอกสถานะ ผู้แจ้ง ผู้รับ ผู้ปิดงาน)
+    const schedStr = formatThaiSchedule(job.scheduledDate, job.scheduledTime);
     const textLines = [
       `📋 ${job.jobLabel}`,
       job.booth ? `📍 บูธ: ${job.booth}` : '',
       `🏷️ ประเภท: ${job.category}`,
+      schedStr ? `⏰ วัน/เวลานัดหมาย: ${schedStr}` : '',
       `📝 รายละเอียด: ${job.details}`
     ].filter(Boolean).join('\n');
 

@@ -145,12 +145,29 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
     return { open: !document.getElementById('lineShareModal').classList.contains('hidden'), imgs: shown.length,
       isJobPhoto: shown.length === 1 && shown[0] === safeMediaSrc(job.images[0]), label,
       text: /รายละเอียด: ปลั๊กเสีย/.test(document.getElementById('lineShareTextPreview').value),
-      // only label / booth / category / details: no status, creator, acceptor or closer
+      // only label / booth / category / (schedule) / details: no status, creator, acceptor or closer
       onlyFour: (() => { const t = document.getElementById('lineShareTextPreview').value.split('\n');
-        return t[0] === `📋 ${job.jobLabel}` && t.length <= 4 && t.every(l => /^(📋|📍 บูธ:|🏷️ ประเภท:|📝 รายละเอียด:)/.test(l)); })() };
+        return t[0] === `📋 ${job.jobLabel}` && t.length <= 4 && !t.some(l => l.startsWith('⏰'))
+          && t.every(l => /^(📋|📍 บูธ:|🏷️ ประเภท:|📝 รายละเอียด:)/.test(l)); })() };
   }, jobId);
   record('LINE share sends only the job photo, with the summary text', modal.open && modal.imgs === 1 && modal.isJobPhoto && modal.text && modal.onlyFour && modal.label === 'แชร์รูปเข้า LINE (1 รูป)', JSON.stringify(modal));
   await B.page.evaluate(() => { document.getElementById('lineShareModal').classList.add('hidden'); });
+  // a scheduled job also gets the date/time line, between category and details
+  const sched = await B.page.evaluate(async (id) => {
+    const job = jobs.find(j => j.id === id);
+    const keep = [job.scheduledDate, job.scheduledTime];
+    job.scheduledDate = '2026-12-10'; job.scheduledTime = '09:30';
+    const saveShare = navigator.share; navigator.share = undefined;
+    await shareJobToLine(id);
+    navigator.share = saveShare;
+    [job.scheduledDate, job.scheduledTime] = keep;
+    await new Promise(r => setTimeout(r, 300));
+    const t = document.getElementById('lineShareTextPreview').value.split('\n');
+    document.getElementById('lineShareModal').classList.add('hidden');
+    return t;
+  }, jobId);
+  record('LINE share: scheduled job adds the date/time line', (() => { const i = sched.indexOf('⏰ วัน/เวลานัดหมาย: 10 ธ.ค. 69 เวลา 09:30 น.');
+    return i > 0 && sched.length <= 5 && sched[i - 1].startsWith('🏷️ ประเภท:') && sched[i + 1]?.startsWith('📝 รายละเอียด:'); })(), JSON.stringify(sched));
   // phone share sheet (navigator.share): also only the job photo, with the text
   const native = await B.page.evaluate(async (id) => {
     const save = [navigator.share, navigator.canShare];
