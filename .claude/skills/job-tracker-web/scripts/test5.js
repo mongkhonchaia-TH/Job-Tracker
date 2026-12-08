@@ -68,7 +68,7 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   await page.reload();
   const fresh = await page.evaluate(() => document.querySelector('meta[name="jt-marker"]')?.content || '');
   record('online: always gets the newest page', fresh === 'v2', fresh);
-  const live = await until(page, () => /สด|Live|เชื่อมต่อ/.test(document.body.innerText) && typeof sb !== 'undefined' && sb !== null, undefined, 8000);
+  const live = await until(page, () => (document.getElementById('liveBadge')?.textContent || '').trim() === 'ออนไลน์' && typeof sb !== 'undefined' && sb !== null, undefined, 8000);
   record('online again: app reconnects', live);
 
   // 6) install section in settings
