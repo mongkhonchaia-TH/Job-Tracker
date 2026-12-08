@@ -390,6 +390,9 @@
     .jt-btn2 { height: 40px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid rgba(255, 255, 255, .16); background: transparent;
       font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; color: var(--on-night); }
     .jt-btn2:hover { background: rgba(255, 255, 255, .06); }
+    /* ปุ่มถ่ายรูป/เลือกรูป: ช่องเลือกไฟล์ข้างในกด Tab ถึงได้ ให้กรอบสีฟ้าขึ้นที่ตัวปุ่ม */
+    .jt-btn2 { position: relative; }
+    .jt-btn2:has(input:focus-visible) { outline: 2px solid #5B8CFF; outline-offset: 2px; }
     .jt-go { position: relative; overflow: hidden; height: 54px; border: 0; border-radius: var(--r-md); background: var(--tint); color: #fff;
       font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
       transition: background-color .15s, transform .12s; }
@@ -559,7 +562,7 @@
       <button id="onlineModalFilterBtn" onclick="filterJobsByOnlineUser()" class="w-full py-2.5 px-4 rounded-2xl bg-tint-50 hover:bg-tint-100 border border-tint-100 text-slate-800 text-xs font-bold transition">
         กรองดูใบงานที่เกี่ยวข้องกับคนนี้
       </button>
-      <button id="onlineModalChatBtn" onclick="mentionUserInTeamChat()" class="w-full py-2.5 px-4 rounded-2xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-bold transition">
+      <button id="onlineModalChatBtn" onclick="mentionUserInTeamChat()" class="w-full py-2.5 px-4 rounded-2xl bg-[#05843a] hover:bg-[#047d36] text-white text-xs font-bold transition">
         เปิดแชททีมและแท็กชื่อทันที
       </button>
       <button onclick="closeModal('onlineUserModal')" class="w-full py-2 px-4 rounded-2xl glass-sub text-xs font-medium">
@@ -585,12 +588,12 @@
 <div id="lineShareModal" class="hidden ios-sheet fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="glass-panel rounded-3xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto smooth-scroll-box">
     <div class="flex items-center justify-between mb-2">
-      <h3 class="font-bold text-lg text-[#06c755]">แชร์ใบงานพร้อมรูปภาพ (<span id="lineShareImgTotal">0</span> รูป)</h3>
+      <h3 class="font-bold text-lg text-[#05843a]">แชร์ใบงานพร้อมรูปภาพ (<span id="lineShareImgTotal">0</span> รูป)</h3>
       <button onclick="closeModal('lineShareModal')" class="px-2.5 py-1 rounded-xl glass-sub text-xs font-semibold">ปิด</button>
     </div>
     <p id="lineShareHint" class="text-xs theme-muted bg-emerald-500/10 border border-emerald-500/25 p-2.5 rounded-2xl mb-3 leading-relaxed"></p>
     <div class="flex flex-wrap gap-2 mb-3">
-      <button id="lineNativeShareBtn" onclick="triggerNativeShareFromModal()" class="hidden flex-1 py-2.5 px-3 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-bold shadow">ส่งไฟล์รูปเข้าแอป LINE</button>
+      <button id="lineNativeShareBtn" onclick="triggerNativeShareFromModal()" class="hidden flex-1 py-2.5 px-3 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white text-xs font-bold shadow">ส่งไฟล์รูปเข้าแอป LINE</button>
       <button onclick="downloadAllLineShareImages()" class="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">บันทึกรูปทั้งหมดรวดเดียว</button>
     </div>
     <div id="lineShareImagesBox" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3"></div>
@@ -598,7 +601,7 @@
     <textarea id="lineShareTextPreview" rows="4" readonly class="w-full p-2.5 rounded-xl glass-input text-xs mb-3"></textarea>
     <div class="flex flex-wrap gap-2 justify-end">
       <button onclick="copyLineShareText()" class="px-4 py-2 rounded-xl bg-tint-50 hover:bg-tint-100 text-slate-800 text-xs font-semibold">คัดลอกข้อความอีกครั้ง</button>
-      <a id="lineShareWebLink" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-bold">เปิด LINE เพื่อวางส่ง ↗</a>
+      <a id="lineShareWebLink" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white text-xs font-bold">เปิด LINE เพื่อวางส่ง ↗</a>
     </div>
   </div>
 </div>
@@ -680,11 +683,11 @@
           <img id="avatarPreview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%238E8E93'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E" alt="รูปโปรไฟล์" />
           <label class="cursor-pointer jt-btn2">
             <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>ถ่ายรูป
-            <input type="file" accept="image/*" capture="user" class="hidden" onchange="handleAvatarUpload(event)" />
+            <input type="file" accept="image/*" capture="user" class="sr-only" onchange="handleAvatarUpload(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" />
           </label>
           <label class="cursor-pointer jt-btn2">
             เลือกรูป
-            <input id="loginAvatarInput" type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)" />
+            <input id="loginAvatarInput" type="file" accept="image/*" class="sr-only" onchange="handleAvatarUpload(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" />
           </label>
         </div>
       </div>
@@ -1060,7 +1063,7 @@
     </div>
     <div id="summaryContent" class="flex-1 overflow-y-auto smooth-scroll-box text-sm space-y-4 pr-1"></div>
     <div class="pt-3 mt-3 border-t flex flex-wrap gap-2 justify-end" style="border-color: var(--border);">
-      <button onclick="copySummaryForLine()" class="px-4 py-2.5 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white font-bold text-xs">คัดลอกสรุปละเอียดส่ง LINE</button>
+      <button onclick="copySummaryForLine()" class="px-4 py-2.5 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white font-bold text-xs">คัดลอกสรุปละเอียดส่ง LINE</button>
       <button onclick="exportJobsPDF()" class="px-4 py-2.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white font-bold text-xs">บันทึก PDF / พิมพ์รายงาน</button>
       <button onclick="exportJobsCSV()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">ดาวน์โหลดไฟล์ Excel (CSV)</button>
     </div>
@@ -5261,7 +5264,7 @@
       actionsHtml += `<button onclick="openCloseJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-4 py-1.5 rounded-xl bg-[#0E1526] hover:bg-[#1C2740] text-white text-[13px] font-bold inline-flex items-center gap-1.5"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>ปิดงาน</button>`;
     }
     const lineBtnLabel = totalPhotosCount > 0 ? `แชร์รูปเข้า LINE (${totalPhotosCount} รูป)` : `แชร์ LINE`;
-    actionsHtml += `<button onclick="shareJobToLine(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-[13px] font-semibold">${lineBtnLabel}</button>`;
+    actionsHtml += `<button onclick="shareJobToLine(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white text-[13px] font-semibold">${lineBtnLabel}</button>`;
 
     // สีตามสถานะ: แถบซ้ายของการ์ด + ป้ายสถานะ (รอรับ=ส้มทอง กำลังทำ=ฟ้า เสร็จ=เขียว ล่าช้า=ส้มแดง ยกเลิก=เทา)
     const statusKey = isDone ? 'done' : isCancelled ? 'cancel' : j.status === 'กำลังทำ' ? 'doing' : 'wait';
