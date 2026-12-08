@@ -2,10 +2,14 @@
 // - หน้าเว็บและไฟล์ของเว็บ: ขอจากเน็ตก่อนเสมอ (ได้รุ่นล่าสุดทุกครั้ง) ถ้าเน็ตช้า/หลุดจึงใช้สำเนาในเครื่อง
 // - ไลบรารีและฟอนต์จาก CDN: ใช้สำเนาในเครื่อง (ไฟล์ไม่เปลี่ยน)
 // - ข้อมูลจาก Supabase (ใบงาน แชท เรียลไทม์ รูป): ไม่ยุ่งเลย ส่งตรงถึงเซิร์ฟเวอร์เหมือนเดิม
-const VERSION = 'jt-v1';
+const VERSION = 'jt-v2';
 const SHELL_CACHE = `${VERSION}-shell`;
 const CDN_CACHE = `${VERSION}-cdn`;
-const SHELL_FILES = ['./', 'tailwind.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
+const SHELL_FILES = ['./', 'tailwind.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
+  'vendor/motion.js', 'globe.js',
+  'fonts/ibm-plex-sans-thai-thai-400-normal.woff2', 'fonts/ibm-plex-sans-thai-thai-500-normal.woff2', 'fonts/ibm-plex-sans-thai-thai-600-normal.woff2', 'fonts/ibm-plex-sans-thai-thai-700-normal.woff2',
+  'fonts/ibm-plex-sans-thai-latin-400-normal.woff2', 'fonts/ibm-plex-sans-thai-latin-500-normal.woff2', 'fonts/ibm-plex-sans-thai-latin-600-normal.woff2', 'fonts/ibm-plex-sans-thai-latin-700-normal.woff2',
+  'fonts/ibm-plex-mono-latin-500-normal.woff2', 'fonts/ibm-plex-mono-latin-600-normal.woff2'];
 const NETWORK_TIMEOUT_MS = 4000;
 
 self.addEventListener('install', (event) => {

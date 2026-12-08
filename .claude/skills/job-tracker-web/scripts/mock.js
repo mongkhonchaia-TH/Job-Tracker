@@ -420,7 +420,7 @@ function createMock({ indexPath }) {
           if (rel && path.extname(rel)) return route.fulfill({ status: 404, body: 'not found' });
           return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(indexPath, 'utf8') });
         }
-        const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+        const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
         return route.fulfill({ status: 200, contentType: types[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
       }
       if (url.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js')) {

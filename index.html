@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ระบบรับ-ปิดใบงาน</title>
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
-  <meta name="theme-color" content="#F9F9F9" />
+  <meta name="theme-color" content="#05070C" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -14,34 +14,65 @@
   <meta name="apple-mobile-web-app-title" content="ใบงาน" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- ภาพเคลื่อนไหว (Motion) และลูกโลกหน้าล็อกอิน: โหลดทีหลังได้ ถ้าโหลดไม่ได้หน้าเว็บยังใช้งานได้ครบ -->
+  <script defer src="vendor/motion.js"></script>
+  <script defer src="globe.js"></script>
+  <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-600-normal.woff2" as="font" type="font/woff2" crossorigin />
   <style>
-    /* ธีมแบบ iOS: พื้นเทาอ่อน (systemGroupedBackground) การ์ดขาวมุมโค้ง แถบบน/ล่างแบบกระจกฝ้า สีหลักฟ้า iOS
-       ฟอนต์ระบบของเครื่อง: iPhone/Mac ได้ฟอนต์ไทยของ Apple, เครื่องอื่นใช้ Anuphan แทน */
+    /* ธีม "กลางคืน-กลางวัน": หน้าล็อกอินและหัวเว็บสีกลางคืนมีลูกโลกหมุน เนื้อหาเป็นแผ่นสีอ่อน การ์ดขาว แถบสีบอกสถานะ
+       ฟอนต์ IBM Plex Sans Thai (ไทย+อังกฤษ) และ IBM Plex Mono สำหรับตัวเลข เก็บไฟล์ไว้ในเว็บเอง (ไม่ต้องโหลดจากที่อื่น) */
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/ibm-plex-sans-thai-thai-400-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/ibm-plex-sans-thai-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/ibm-plex-sans-thai-thai-500-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/ibm-plex-sans-thai-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/ibm-plex-sans-thai-thai-600-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/ibm-plex-sans-thai-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/ibm-plex-sans-thai-thai-700-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
+    @font-face { font-family: 'IBM Plex Sans Thai'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/ibm-plex-sans-thai-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    @font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+    @font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
     :root {
-      --bg: #F2F2F7;
+      /* กลางคืน (หน้าล็อกอิน + หัวเว็บ) */
+      --night: #05070C;
+      --night-2: #0B1220;
+      --night-line: rgba(255, 255, 255, 0.09);
+      --on-night: #E8ECF2;
+      --on-night-muted: #9AA4B2;
+      /* กลางวัน (เนื้อหาเว็บ) */
+      --bg: #F3F5F9;
       --card: #ffffff;
-      --sub: rgba(118, 118, 128, 0.12);
-      --header: rgba(249, 249, 249, 0.82);
-      --border: rgba(60, 60, 67, 0.16);
-      --separator: rgba(60, 60, 67, 0.18);
+      --ink: #0E1526;
+      --ink-muted: #5A6578;
+      --hair: #E3E7EE;
+      --sub: rgba(14, 21, 38, 0.06);
+      --header: rgba(255, 255, 255, 0.9);
+      --border: #E3E7EE;
+      --separator: rgba(14, 21, 38, 0.12);
       --glass-highlight: transparent;
-      --shadow-glass: 0 1px 2px rgba(0, 0, 0, 0.04);
-      --text: #000000;
-      --muted: rgba(60, 60, 67, 0.62);
-      --input-bg: rgba(118, 118, 128, 0.12);
+      --shadow-glass: 0 1px 2px rgba(14, 21, 38, 0.06), 0 10px 28px -14px rgba(14, 21, 38, 0.22);
+      --text: #0E1526;
+      --muted: #5A6578;
+      --input-bg: #EEF1F6;
       --input-border: transparent;
-      --input-text: #000000;
-      --tint: #007AFF;
-      --ios-green: #34C759;
-      --ios-red: #FF3B30;
-      --ios-orange: #FF9500;
+      --input-text: #0E1526;
+      /* สีที่มีหน้าที่ */
+      --tint: #1D5FE0;
+      --primary-soft: #E8EFFE;
+      --primary-ink: #1747B5;
+      --route: #FF5A3C;
+      --late: #E2541E; --late-soft: #FDECE5; --late-ink: #B43A0E;
+      --wait: #B76E00; --wait-soft: #FFF4E0; --wait-ink: #8A5300;
+      --done: #138A54; --done-soft: #E3F5EC; --done-ink: #0E6B41;
+      --ios-green: #138A54;
+      --ios-red: #D9363E;
+      --ios-orange: #E08A00;
+      --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 26px;
+      --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
     * {
-      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Sukhumvit Set', 'Thonburi', 'Anuphan', 'Prompt', 'Helvetica Neue', sans-serif;
+      font-family: 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Sukhumvit Set', 'Thonburi', 'Helvetica Neue', sans-serif;
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
@@ -122,34 +153,40 @@
       contain: layout style;
     }
 
-    /* ตัวกรองแบบแคปซูล */
+    /* ตัวกรอง: แถบแบ่งช่อง เลื่อนซ้าย-ขวาได้ มีแคปซูลสีขาวเลื่อนตามช่องที่เลือก */
+    .jt-chips {
+      position: relative; display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #E7EBF2;
+      overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; max-width: 100%;
+    }
+    .jt-chips::-webkit-scrollbar { display: none; }
+    .jt-pill {
+      position: absolute; z-index: 0; top: 4px; left: 0; height: calc(100% - 8px); width: 0; border-radius: 10px;
+      background: #ffffff; box-shadow: 0 1px 2px rgba(14, 21, 38, 0.1), 0 2px 6px -2px rgba(14, 21, 38, 0.12); pointer-events: none;
+    }
     .glass-category-tile {
-      position: relative;
-      border-radius: 999px;
-      background: #ffffff;
+      position: relative; z-index: 1;
+      border-radius: 10px;
+      background: transparent;
       border: 0;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-      color: #1C1C1E;
-      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
-      transform: translateZ(0);
+      color: var(--ink-muted);
+      transition: color 0.16s ease;
     }
-    .glass-category-tile.is-active {
-      background: var(--tint);
-      color: #ffffff;
-    }
+    .glass-category-tile:hover { color: var(--ink); }
+    .glass-category-tile.is-active { color: var(--ink); }
+    .glass-category-tile .jt-count { font-family: var(--mono); }
 
     .glass-ticket-card {
       position: relative;
-      border-radius: 16px;
+      border-radius: var(--r-lg);
       background-color: #ffffff;
       border: 0;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      box-shadow: var(--shadow-glass);
       transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
       transform: translateZ(0);
       contain: layout style;
     }
     .glass-ticket-card.is-late {
-      box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.55), 0 1px 2px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 0 0 2px rgba(226, 84, 30, 0.5), var(--shadow-glass);
     }
 
     /* ใบงานที่อยู่นอกจอไม่ต้องวาดใหม่ ช่วยให้รายการยาวๆ เลื่อนลื่น */
@@ -159,10 +196,10 @@
     }
 
     /* ปัดการ์ดไปทางขวาเพื่อรับงาน (เหมือนปัดรายการใน iOS): ด้านหลังเป็นแถบสีเขียว */
-    .job-slot { position: relative; border-radius: 16px; }
+    .job-slot { position: relative; border-radius: var(--r-lg); }
     .job-slot.is-dragging, .job-slot.is-releasing, .job-slot.is-accepting { overflow: hidden; }
     .swipe-reveal {
-      position: absolute; inset: 0; border-radius: 16px; display: flex; align-items: center; gap: 10px;
+      position: absolute; inset: 0; border-radius: var(--r-lg); display: flex; align-items: center; gap: 10px;
       padding-left: 20px; color: #fff; font-weight: 600; font-size: 15px; opacity: 0;
       background: var(--ios-green); transition: opacity .12s ease;
     }
@@ -201,7 +238,7 @@
     }
     .celebrate-card {
       position: relative; overflow: hidden; border-radius: 22px; padding: 14px 16px; color: #fff;
-      background: linear-gradient(135deg, #007AFF, #5856D6); box-shadow: 0 18px 40px -14px rgba(0, 64, 160, .55);
+      background: linear-gradient(135deg, #0E1526 0%, #12245A 55%, #1D5FE0 100%); box-shadow: 0 18px 40px -14px rgba(14, 21, 38, .6);
       animation: celebrate-in .4s cubic-bezier(0.25, 1, 0.5, 1) both;
     }
     .celebrate-card.is-leaving { animation: celebrate-out .3s ease both; }
@@ -212,11 +249,10 @@
 
     /* แจ้งเตือนแบบแบนเนอร์ของ iOS */
     .ios-banner {
-      background: rgba(255, 255, 255, 0.86);
-      backdrop-filter: saturate(180%) blur(24px);
-      -webkit-backdrop-filter: saturate(180%) blur(24px);
-      border-radius: 18px;
-      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+      background: rgba(14, 21, 38, 0.94);
+      color: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
       animation: banner-in .35s cubic-bezier(0.25, 1, 0.5, 1) both;
     }
     @keyframes banner-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
@@ -224,12 +260,12 @@
     /* แถบเมนูล่าง (Tab Bar) แบบกระจกฝ้า */
     #mobileTabBar {
       padding-bottom: env(safe-area-inset-bottom, 0px);
-      background: rgba(249, 249, 249, 0.86);
+      background: rgba(255, 255, 255, 0.94);
       backdrop-filter: saturate(180%) blur(20px);
       -webkit-backdrop-filter: saturate(180%) blur(20px);
       border-top: 0.5px solid var(--separator);
     }
-    #mobileTabBar button { color: #8E8E93; }
+    #mobileTabBar button { color: var(--ink-muted); }
     #mobileTabBar button.is-active { color: var(--tint); }
 
     /* เว้นที่ด้านล่าง: มือถือมีแถบเมนูล่าง / จอใหญ่มีแถบแชทที่ย่ออยู่ ไม่ให้บังปุ่มของใบงานใบสุดท้าย */
@@ -296,6 +332,150 @@
   <!-- สไตล์ Tailwind สร้างไว้ล่วงหน้า (เล็กและเร็วกว่าตัวแปลงสดจาก CDN): ต้องอยู่ท้าย head ให้ลำดับเหมือนเดิม
        ถ้าโหลดไฟล์ไม่ได้ จะใช้ตัวแปลงสดจาก CDN แทนอัตโนมัติ -->
   <link rel="stylesheet" href="tailwind.css" onerror="var s=document.createElement('script');s.src='https://cdn.tailwindcss.com';document.head.appendChild(s);" />
+  <!-- ธีมกลางคืน-กลางวัน: ต้องอยู่หลัง tailwind.css เพื่อใช้แทนสีเดิมของบางส่วน -->
+  <style>
+    body { background-color: var(--bg); color: var(--text); }
+    .jt-mono, .tabular-nums { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    :focus-visible { outline: 2px solid #5B8CFF; outline-offset: 2px; }
+
+    /* ===================== หน้าล็อกอิน ===================== */
+    .jt-login { position: relative; min-height: 100vh; min-height: 100svh; background: var(--night); color: var(--on-night); isolation: isolate; }
+    #loginGlobe { position: fixed; inset: 0; z-index: 0; transform-origin: 70% 40%;
+      transition: transform 1.25s cubic-bezier(.65, 0, .25, 1), opacity .9s ease .35s; }
+    #loginGlobe canvas { width: 100%; height: 100%; display: block; }
+    .jt-vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(90deg, rgba(5,7,12,.92) 0%, rgba(5,7,12,.55) 38%, rgba(5,7,12,0) 62%); }
+    .jt-login-main { position: relative; z-index: 2; min-height: 100vh; min-height: 100svh; display: grid;
+      grid-template-columns: minmax(0, 560px); align-content: center; gap: 26px;
+      padding: calc(40px + env(safe-area-inset-top, 0px)) clamp(20px, 6vw, 88px) calc(40px + env(safe-area-inset-bottom, 0px)); }
+    .jt-login-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .jt-brand { display: flex; align-items: center; gap: 12px; }
+    .jt-brand b { font-size: 15px; font-weight: 600; }
+    .jt-logo { width: 40px; height: 40px; border-radius: 12px; background: var(--tint); display: grid; place-items: center; color: #fff; flex: none; }
+    #loginConnStatus { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; color: var(--on-night-muted); }
+    #loginConnStatus::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #FFB547; flex: none; }
+    #loginConnStatus.text-emerald-700::before { background: #3DDC97; box-shadow: 0 0 0 4px rgba(61, 220, 151, .16); }
+    #loginConnStatus.text-rose-600 { color: #FF9A9A; }
+    #loginConnStatus.text-rose-600::before { background: #FF7A7A; }
+    .jt-eyebrow { font: 600 13px var(--mono); letter-spacing: .16em; color: #8FB4FF; }
+    .jt-hl { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.3; font-weight: 700; margin-top: 6px; letter-spacing: -0.01em; }
+    .jt-hl .w { display: inline-block; padding-bottom: 0.08em; }
+    .jt-lead { color: var(--on-night-muted); max-width: 30em; margin-top: 12px; }
+    .jt-login-card { background: rgba(12, 17, 25, .86); border: 1px solid var(--night-line); border-radius: var(--r-lg);
+      padding: 22px; display: flex; flex-direction: column; gap: 16px; max-width: 440px;
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .jt-f { display: block; font-size: 13px; font-weight: 600; color: var(--on-night-muted); margin-bottom: 6px; }
+    .jt-f em { color: #FF7A7A; font-style: normal; }
+    .jt-inp { width: 100%; height: 50px; border-radius: var(--r-md); background: #070B12; color: var(--on-night);
+      border: 1px solid rgba(255, 255, 255, .12); padding: 0 14px; font-size: 16px; outline: none;
+      transition: border-color .15s, box-shadow .15s; }
+    .jt-inp::placeholder { color: #6B7584; }
+    .jt-inp:focus { border-color: #5B8CFF; box-shadow: 0 0 0 3px rgba(91, 140, 255, .25); }
+    select.jt-inp { appearance: none; -webkit-appearance: none; padding-right: 40px; background-repeat: no-repeat; background-position: right 14px center;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%239AA4B2' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+    select.jt-inp option { background: #0C1119; color: var(--on-night); }
+    .jt-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .jt-photo img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 1px solid var(--night-line); background: #1A2230; }
+    .jt-btn2 { height: 40px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid rgba(255, 255, 255, .16); background: transparent;
+      font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; color: var(--on-night); }
+    .jt-btn2:hover { background: rgba(255, 255, 255, .06); }
+    .jt-go { position: relative; overflow: hidden; height: 54px; border: 0; border-radius: var(--r-md); background: var(--tint); color: #fff;
+      font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+      transition: background-color .15s, transform .12s; }
+    .jt-go:hover { background: #2E6EF0; }
+    .jt-go:active { transform: scale(.97); opacity: 1; }
+    .jt-go .jt-shine { position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+      background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); }
+    .jt-quiet { background: none; border: 0; color: var(--on-night-muted); font-size: 13px; padding: 4px 8px; align-self: center; }
+    .jt-quiet:hover { color: var(--on-night); }
+    .jt-saved { padding: 12px; border-radius: var(--r-md); background: rgba(91, 140, 255, .1); border: 1px solid rgba(91, 140, 255, .25); }
+    .jt-saved img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255, 255, 255, .2); }
+    .jt-saved .jt-saved-k { font-size: 11px; font-weight: 600; color: #8FB4FF; }
+    .jt-saved .jt-saved-h { font-size: 11px; color: var(--on-night-muted); }
+    .jt-saved button { padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255, 122, 122, .4); background: transparent; color: #FF9A9A; font-size: 11px; font-weight: 600; flex: none; }
+    #horizon { position: fixed; left: 0; right: 0; top: 0; height: 260vh; z-index: 3; pointer-events: none; transform: translateY(100vh);
+      background: linear-gradient(180deg, rgba(29,95,224,0) 0%, rgba(18,52,170,.55) 5%, #0E2C8F 11%, #2456E8 20%, #7FA2F2 30%, #D6E0F4 41%, var(--bg) 50%, var(--bg) 100%); }
+    /* ตอนกดเข้าสู่ระบบ: หน้าล็อกอินลอยทับหน้าเว็บ (กดทะลุได้) ลูกโลกเลื่อนขึ้น แถบฟ้าไล่ขึ้นมาจนเป็นสีพื้นของหน้าเว็บ */
+    .jt-login.is-leaving { position: fixed; inset: 0; z-index: 39; pointer-events: none; overflow: hidden; }
+    .jt-login.is-leaving * { pointer-events: none !important; }
+    .jt-login.is-leaving.is-go #loginGlobe { transform: translateY(-28%) scale(1.18); opacity: 0; }
+    .jt-login.is-leaving.is-go #horizon { transition: transform 1.3s cubic-bezier(.65, 0, .25, 1) .1s; transform: translateY(-136vh); }
+    .jt-login.is-leaving .jt-login-main { transition: opacity .3s ease, filter .3s ease; }
+    .jt-login.is-leaving.is-go .jt-login-main { opacity: 0; filter: blur(6px); }
+    @media (max-width: 760px) {
+      .jt-vignette { background: linear-gradient(180deg, rgba(5,7,12,0) 0%, rgba(5,7,12,0) 34%, rgba(5,7,12,.85) 50%, var(--night) 62%); }
+      .jt-login-main { align-content: end; gap: 18px; padding: calc(76px + env(safe-area-inset-top, 0px)) 18px calc(22px + env(safe-area-inset-bottom, 0px)); }
+      .jt-login-top { position: absolute; top: calc(18px + env(safe-area-inset-top, 0px)); left: 18px; right: 18px; }
+      .jt-hl { font-size: 30px; margin-top: 0; }
+      .jt-eyebrow, .jt-lead { display: none; }
+      .jt-login-card { padding: 16px; gap: 13px; max-width: none; }
+      .jt-inp { height: 48px; }
+      .jt-go { height: 52px; }
+    }
+
+    /* ===================== หัวเว็บกลางคืน ===================== */
+    .jt-hero { position: relative; color: var(--on-night); overflow: hidden;
+      background: radial-gradient(120% 140% at 90% -10%, #0E1A33 0%, var(--night) 60%); }
+    .jt-hero #heroGlobe { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .jt-hero .jt-hero-shade { position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(90deg, rgba(5,7,12,.85) 0%, rgba(5,7,12,.45) 45%, rgba(5,7,12,0) 75%); }
+    .jt-hero .theme-muted { color: var(--on-night-muted); }
+    .jt-hero .jt-logo { width: 36px; height: 36px; border-radius: 10px; }
+    .jt-hero .text-emerald-700 { color: #5BE3A8; }
+    .jt-hero .text-sky-700 { color: #8FC2FF; }
+    .jt-hero .text-rose-600 { color: #FF9A9A; }
+    .jt-hero #liveBadge, .jt-hero #hzBadge { border-color: rgba(255, 255, 255, .14); }
+    .jt-hbtn { align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 36px;
+      padding: 6px 12px; white-space: nowrap; border-radius: 10px; font-size: 13px; font-weight: 600;
+      border: 1px solid var(--night-line); background: rgba(255, 255, 255, .05); color: var(--on-night); }
+    .jt-hbtn:hover { background: rgba(255, 255, 255, .1); }
+    .jt-hbtn.is-primary { background: var(--tint); border-color: transparent; color: #fff; }
+    .jt-hbtn.is-primary:hover { background: #2E6EF0; }
+    .jt-hbtn.is-danger { color: #FF9A9A; border-color: rgba(255, 122, 122, .28); background: rgba(255, 122, 122, .06); }
+    .jt-hero #onlineUsersList > button { background: rgba(255, 255, 255, .07); color: var(--on-night); }
+    .jt-hero #onlineUsersList > button:hover { background: rgba(255, 255, 255, .13); }
+    .jt-hero #headerUserAvatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, .14); }
+    .jt-today-big { font: 600 44px/1 var(--mono); letter-spacing: -.02em; color: #fff; }
+    .jt-today-big small { font-size: 20px; color: var(--on-night-muted); font-weight: 500; }
+    .jt-bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .09); display: flex; overflow: hidden; max-width: 560px; }
+    .jt-bar i { display: block; height: 100%; width: 0; transition: width .9s cubic-bezier(.22, 1, .36, 1); }
+    .jt-legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--on-night-muted); }
+    .jt-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .jt-legend b { color: var(--on-night); font: 600 13px var(--mono); }
+    .jt-legend i { width: 8px; height: 8px; border-radius: 2px; }
+    @media (min-width: 1024px) { .jt-today-big { font-size: 56px; } }
+
+    /* แผ่นเนื้อหาสีอ่อนซ้อนขึ้นมาบนหัวเว็บ */
+    .jt-sheet { position: relative; z-index: 1; margin-top: -36px; background: var(--bg); border-radius: var(--r-xl) var(--r-xl) 0 0; }
+
+    /* ===================== การ์ดใบงาน ===================== */
+    .jt-booth-num { font-family: var(--mono); font-weight: 600; letter-spacing: -0.01em; }
+    .jt-st { display: inline-flex; align-items: center; gap: 5px; }
+    .jt-st::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+    .jt-st.is-late::before { animation: jt-pulse 1.6s ease-in-out infinite; }
+    @keyframes jt-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.9); opacity: .35; } }
+    .jt-st-wait { background: var(--wait-soft); color: var(--wait-ink); }
+    .jt-st-doing { background: var(--primary-soft); color: var(--primary-ink); }
+    .jt-st-done { background: var(--done-soft); color: var(--done-ink); }
+    .jt-st-cancel { background: #F1F2F5; color: #5A6578; }
+    .jt-st-late { background: var(--late-soft); color: var(--late-ink); }
+    .jt-burst { position: absolute; right: 12px; top: 10px; z-index: 3; width: 30px; height: 30px; border-radius: 50%;
+      background: var(--done); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 4px #fff; pointer-events: none; }
+    .jt-act { transition: transform .12s ease, background-color .15s ease; }
+    .jt-act:active { transform: scale(.96); opacity: 1; }
+    .jt-flash > .glass-ticket-card { outline: 2px solid var(--late); outline-offset: 2px; }
+
+    /* ===================== แชท ===================== */
+    #lineChatWidget { border-color: var(--hair); }
+    #lineChatWidget > .glass-header { background: #ffffff; }
+    .jt-bot-card { position: relative; overflow: hidden; border-radius: var(--r-md); background: linear-gradient(180deg, #0E1526, #0B1220); color: var(--on-night); }
+    .jt-bot-card::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--route), transparent); }
+
+    @media (prefers-reduced-motion: reduce) {
+      #loginGlobe, .jt-login.is-leaving .jt-login-main, .jt-bar i { transition: none !important; }
+      .jt-st.is-late::before { animation: none; }
+    }
+  </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-tint-500 selection:text-white">
 
@@ -408,85 +588,93 @@
   </div>
 </div>
 
-<!-- LOGIN SCREEN -->
-<div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
-  <div class="w-full max-w-md glass-panel rounded-3xl p-6 sm:p-7">
-    <div class="flex items-center gap-3.5 mb-5">
-      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-tint-400 to-tint-700 text-white flex items-center justify-center shadow-lg shadow-tint-500/30"><svg class="shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-      <div>
-        <h1 class="text-xl font-bold tracking-tight">ระบบรับ-ปิดใบงาน</h1>
-        <p id="loginConnStatus" class="text-xs font-medium text-amber-600 mt-0.5">กำลังเชื่อมต่อระบบเรียลไทม์...</p>
+<!-- LOGIN SCREEN: กลางคืน + ลูกโลกหมุน (ลูกโลกวาดเองใน globe.js) -->
+<div id="loginScreen" class="jt-login">
+  <div id="loginGlobe" aria-hidden="true"><canvas></canvas></div>
+  <div class="jt-vignette" aria-hidden="true"></div>
+  <div class="jt-login-main">
+    <div class="jt-login-top rv">
+      <div class="jt-brand">
+        <span class="jt-logo"><svg class="shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+        <b>ระบบรับ-ปิดใบงาน</b>
       </div>
+      <p id="loginConnStatus" class="text-xs font-medium text-amber-600 mt-0.5" role="status">กำลังเชื่อมต่อระบบเรียลไทม์...</p>
     </div>
 
-    <div id="savedProfileBanner" class="hidden mb-4 p-3.5 rounded-2xl glass-sub">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-3">
-          <img id="bannerAvatar" src="" class="w-11 h-11 rounded-full object-cover border-2 border-white shadow-sm" />
-          <div>
-            <div class="text-[11px] font-semibold text-tint-700">จำโปรไฟล์ประจำเครื่องนี้แล้ว</div>
-            <div id="bannerNameRole" class="text-sm font-bold"></div>
-            <div class="text-[11px] theme-muted">กดปุ่มเข้าสู่ระบบด้านล่างได้ทันที</div>
+    <div>
+      <div class="jt-eyebrow rv">JOB TRACKER</div>
+      <h1 id="loginHeadline" class="jt-hl" aria-label="ทุกใบงาน ถึงทีมช่างทันที"><span class="w" aria-hidden="true">ทุกใบงาน</span><br><span class="w" aria-hidden="true">ถึงทีมช่าง</span><span class="w" aria-hidden="true">ทันที</span></h1>
+      <p class="jt-lead rv">ส่งใบงาน รับงาน ปิดงาน และคุยกับทีม ได้จากทุกเครื่องในเวลาเดียวกัน</p>
+    </div>
+
+    <div id="loginCard" class="jt-login-card rv">
+      <div id="savedProfileBanner" class="hidden jt-saved fi">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <img id="bannerAvatar" src="" alt="" />
+            <div class="min-w-0">
+              <div class="jt-saved-k">จำโปรไฟล์ประจำเครื่องนี้แล้ว</div>
+              <div id="bannerNameRole" class="text-sm font-bold truncate"></div>
+              <div class="jt-saved-h">กดปุ่มเข้าสู่ระบบด้านล่างได้ทันที</div>
+            </div>
           </div>
+          <button onclick="clearSavedDeviceProfile()" type="button">ล้างค่าจำ</button>
         </div>
-        <button onclick="clearSavedDeviceProfile()" type="button" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-medium shrink-0 transition">
-          ล้างค่าจำ
-        </button>
-      </div>
-    </div>
-
-    <div class="space-y-4">
-      <div>
-        <label class="block text-xs font-semibold theme-muted mb-1.5">ชื่อเล่นผู้ใช้งาน <span class="text-rose-600">*</span></label>
-        <input id="loginName" type="text" onkeydown="if(event.key==='Enter') handleLogin()" placeholder="เช่น พี่ปอน, ก๊อฟ, อ๊อฟ, Big" class="w-full p-3 rounded-2xl glass-input text-base outline-none focus:ring-2 focus:ring-tint-500/40 transition" />
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold theme-muted mb-1.5">กลุ่มงาน / สิทธิ์การใช้งาน <span class="text-rose-600">*</span></label>
-        <select id="loginRole" class="w-full p-3 rounded-2xl glass-input text-base outline-none focus:ring-2 focus:ring-tint-500/40 transition">
+      <div class="fi">
+        <label class="jt-f" for="loginName">ชื่อเล่นผู้ใช้งาน <em>*</em></label>
+        <input id="loginName" type="text" autocomplete="nickname" aria-describedby="loginNameErr" onkeydown="if(event.key==='Enter') handleLogin()" placeholder="เช่น พี่ปอน, ก๊อฟ, อ๊อฟ, Big" class="jt-inp" />
+        <div id="loginNameErr" class="hidden text-[13px] mt-1.5" style="color:#FF9A9A;" role="alert">กรุณากรอกชื่อเล่นก่อนเข้าสู่ระบบ</div>
+      </div>
+
+      <div class="fi">
+        <label class="jt-f" for="loginRole">กลุ่มงาน / สิทธิ์การใช้งาน <em>*</em></label>
+        <select id="loginRole" class="jt-inp">
           <option value="กลุ่ม Counter">กลุ่ม Counter (ส่งใบงาน / แก้ไข / ยกเลิก / กดตามงาน)</option>
           <option value="Electrical">Electrical (รับใบงาน / ปิดงาน)</option>
           <option value="ผู้เยี่ยมชม">ผู้เยี่ยมชม (ดูสถานะอย่างเดียว)</option>
         </select>
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold theme-muted mb-1.5">รูปโปรไฟล์ (บันทึกในเครื่องอัตโนมัติ)</label>
-        <div class="flex items-center gap-3 flex-wrap">
-          <img id="avatarPreview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%238E8E93'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E" class="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm" />
-          <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-xs font-semibold transition">
-            ถ่ายรูป
+      <div class="fi">
+        <span class="jt-f">รูปโปรไฟล์ (บันทึกในเครื่องอัตโนมัติ)</span>
+        <div class="jt-photo">
+          <img id="avatarPreview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%238E8E93'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E" alt="รูปโปรไฟล์" />
+          <label class="cursor-pointer jt-btn2">
+            <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>ถ่ายรูป
             <input type="file" accept="image/*" capture="user" class="hidden" onchange="handleAvatarUpload(event)" />
           </label>
-          <label class="cursor-pointer px-3.5 py-2 rounded-xl glass-sub hover:bg-tint-100 text-xs font-medium transition">
+          <label class="cursor-pointer jt-btn2">
             เลือกรูป
             <input id="loginAvatarInput" type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)" />
           </label>
         </div>
       </div>
 
-      <button onclick="handleLogin()" class="w-full min-h-[50px] py-3.5 bg-tint-600 hover:bg-tint-500 active:scale-[0.99] text-white font-bold rounded-2xl shadow-lg shadow-tint-600/30 text-base transition">
-        เข้าสู่ระบบ
-      </button>
+      <button type="button" onclick="handleLogin()" class="jt-go fi"><span class="jt-shine" aria-hidden="true"></span>เข้าสู่ระบบ<svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
 
-      <button onclick="openKeyModal()" class="w-full py-1 text-xs theme-muted hover:text-tint-700 transition">
+      <button type="button" onclick="openKeyModal()" class="jt-quiet fi">
         ตั้งค่า Supabase API Key
       </button>
     </div>
   </div>
+  <div id="horizon" aria-hidden="true"></div>
 </div>
 
 <!-- MAIN APP SCREEN -->
 <div id="appScreen" class="hidden">
-  <!-- หัวเว็บ: มือถือเลื่อนตามหน้า (ไม่กินพื้นที่จอ) / จอใหญ่ค้างอยู่ด้านบน · ปุ่มออกจากระบบอยู่แถวบนสุดเห็นตลอด -->
-  <header class="relative sm:sticky top-0 z-30 glass-header">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+  <!-- หัวเว็บกลางคืน มีลูกโลกเล็กต่อจากหน้าล็อกอิน: เลื่อนตามหน้า ปุ่มออกจากระบบอยู่แถวบนสุด -->
+  <header id="appHero" class="jt-hero relative">
+    <canvas id="heroGlobe" aria-hidden="true"></canvas>
+    <div class="jt-hero-shade" aria-hidden="true"></div>
+    <div class="relative max-w-7xl mx-auto px-3 sm:px-6 pb-14 sm:pb-16" style="padding-top: calc(12px + env(safe-area-inset-top, 0px));">
+      <div class="ha flex flex-wrap items-center gap-x-3 gap-y-2">
         <div class="flex items-center gap-2.5 min-w-0 flex-1 lg:flex-none">
-          <div class="w-9 h-9 rounded-[10px] bg-gradient-to-b from-tint-400 to-tint-600 text-white flex items-center justify-center shadow-sm shrink-0"><svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+          <span class="jt-logo"><svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <h1 class="text-[17px] sm:text-lg font-semibold tracking-tight">ระบบรับ-ปิดใบงาน</h1>
+              <h1 class="text-[16px] sm:text-[17px] font-semibold tracking-tight">ระบบรับ-ปิดใบงาน</h1>
               <span id="liveBadge" onclick="forceManualSyncAndReconnect()" class="cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 border border-emerald-500/25">
                 Live &lt;50ms
               </span>
@@ -505,40 +693,45 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <img id="headerUserAvatar" src="" class="w-9 h-9 rounded-full object-cover" />
-          <button onclick="handleLogout()" class="inline-flex items-center justify-center gap-1.5 shrink-0 min-h-[36px] px-3 py-1.5 whitespace-nowrap rounded-full text-[13px] font-medium transition min-h-[38px] bg-rose-50 hover:bg-rose-100 text-rose-600">
+          <img id="headerUserAvatar" src="" alt="" class="w-9 h-9 rounded-full object-cover" />
+          <button onclick="handleLogout()" class="inline-flex jt-hbtn is-danger">
             <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>ออก<span class="hidden sm:inline">จากระบบ</span></span>
           </button>
         </div>
       </div>
 
+      <!-- งานวันนี้: ปิดแล้วกี่ใบ + แถบสัดส่วนสถานะ (เติมโดย renderHeroToday) -->
+      <div id="heroToday" class="ha mt-5 sm:mt-7" aria-live="polite"></div>
+
       <!-- แถบปุ่ม: จอใหญ่แสดงครบ / มือถือ เมนูหลักย้ายไปแถบล่าง เหลือปุ่มเต็มจอและรีเซ็ต -->
-      <div class="flex flex-wrap items-center gap-1.5 mt-2 pt-2 border-t" style="border-color: var(--border);">
-        <button onclick="openSummaryModal()" class="hidden sm:inline-flex inline-flex items-center justify-center gap-1.5 shrink-0 min-h-[36px] px-3 py-1.5 whitespace-nowrap rounded-full text-[13px] font-medium transition bg-tint-50 hover:bg-tint-100 text-tint-600">
+      <div class="ha flex flex-wrap items-center gap-1.5 mt-4">
+        <button onclick="openSummaryModal()" class="hidden sm:inline-flex jt-hbtn">
           <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>สรุปใบงาน
         </button>
-        <button onclick="toggleLineChat(true)" class="hidden sm:inline-flex relative inline-flex items-center justify-center gap-1.5 shrink-0 min-h-[36px] px-3 py-1.5 whitespace-nowrap rounded-full text-[13px] font-medium transition bg-tint-600 hover:bg-tint-500 text-white ">
+        <button onclick="toggleLineChat(true)" class="hidden sm:inline-flex relative jt-hbtn is-primary">
           <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>แชททีม
           <span id="chatUnreadBadge" class="hidden -top-1.5 -right-1.5 absolute bg-rose-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
         </button>
-        <button onclick="openSettingsModal()" class="hidden sm:inline-flex inline-flex items-center justify-center gap-1.5 shrink-0 min-h-[36px] px-3 py-1.5 whitespace-nowrap rounded-full text-[13px] font-medium transition bg-tint-50 hover:bg-tint-100 text-tint-600">
+        <button onclick="openSettingsModal()" class="hidden sm:inline-flex jt-hbtn">
           <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>เสียง / กรอบ
         </button>
-        <button onclick="toggleFullscreen()" class="inline-flex items-center justify-center gap-1.5 shrink-0 min-h-[36px] px-3 py-1.5 whitespace-nowrap rounded-full text-[13px] font-medium transition bg-tint-50 hover:bg-tint-100 text-tint-600">
+        <button onclick="toggleFullscreen()" class="inline-flex jt-hbtn">
           <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>เต็มจอ
         </button>
-        <button id="btnResetJobs" onclick="openResetModal()" class="inline-flex items-center justify-center gap-1.5 shrink-0 min-h-[36px] px-3 py-1.5 whitespace-nowrap rounded-full text-[13px] font-medium transition bg-rose-50 hover:bg-rose-100 text-rose-600">
+        <button id="btnResetJobs" onclick="openResetModal()" class="inline-flex jt-hbtn is-danger">
           <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>รีเซ็ตนับ 1
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4">
+  <main class="jt-sheet">
+   <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-5">
     <div class="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-4 items-start">
       <!-- ภาพรวมของวัน: วงแหวนความคืบหน้า + ทีมวันนี้ -->
       <aside id="glassyStatsSection" class="flex flex-col gap-4 min-w-0">
-        <div id="glassyProgressCard" class="glass-panel rounded-3xl p-4"></div>
+        <!-- ความคืบหน้าย้ายขึ้นไปอยู่บนหัวเว็บ (heroToday) -->
+        <div id="glassyProgressCard" class="hidden"></div>
         <div id="glassyKpiGrid" class="glass-panel rounded-3xl p-4"></div>
       </aside>
 
@@ -612,7 +805,7 @@
 
         <!-- ตัวกรองใบงาน (10 หมวด) -->
         <section>
-          <div id="categoryCards" class="flex flex-wrap gap-2"></div>
+          <div id="categoryCards" class="jt-chips" role="group" aria-label="กรองใบงาน"></div>
         </section>
 
         <!-- ค้นหา + รายการใบงาน -->
@@ -632,6 +825,7 @@
         </section>
       </div>
     </div>
+   </div>
   </main>
 
   <!-- แถบเมนูล่าง (มือถือจอแนวตั้ง): กดถึงด้วยนิ้วโป้ง -->
@@ -2814,6 +3008,56 @@
     return Math.max(1, Math.round((j.completedAt - start) / 60000));
   }
 
+  // ตัวเลขบนหัวเว็บ: สร้างโครงครั้งเดียว แล้วเปลี่ยนเฉพาะตัวเลข/ความกว้างแถบ (ไม่วาดใหม่ทั้งก้อน)
+  const heroShown = { done: 0, anim: null };
+  function renderHeroToday(st) {
+    const box = document.getElementById('heroToday');
+    if (!box) return;
+    if (!box.firstElementChild) {
+      box.innerHTML = `
+        <div class="flex items-end gap-x-4 gap-y-1 flex-wrap">
+          <div class="jt-today-big"><span data-k="done">0</span><small>/<span data-k="total">0</span></small></div>
+          <div class="pb-1">
+            <div class="text-sm font-semibold" style="color: var(--on-night);">ปิดงานแล้ว <span data-k="pct" class="jt-mono">0</span>%</div>
+            <div data-k="note" class="text-[13px] theme-muted"></div>
+          </div>
+        </div>
+        <div class="jt-bar mt-3.5" aria-hidden="true"><i data-k="bDone" style="background:#3DDC97"></i><i data-k="bDoing" style="background:#5B8CFF"></i><i data-k="bWait" style="background:#FFB547"></i><i data-k="bLate" style="background:#FF7A4D"></i></div>
+        <div class="jt-legend mt-2.5">
+          <span><i style="background:#5B8CFF"></i>กำลังทำ <b data-k="active">0</b></span>
+          <span><i style="background:#FFB547"></i>รอรับ <b data-k="waiting">0</b></span>
+          <span><i style="background:#FF7A4D"></i>ล่าช้า <b data-k="overdue">0</b></span>
+          <span data-k="cancelWrap" class="hidden"><i style="background:#6B7584"></i>ยกเลิก <b data-k="cancelled">0</b></span>
+        </div>`;
+    }
+    const q = (k) => box.querySelector(`[data-k="${k}"]`);
+    const setText = (k, v) => { const el = q(k); if (el && el.textContent !== String(v)) el.textContent = v; };
+    const M = jtMotion();
+    // นับขึ้นแบบเคลื่อนไหวเฉพาะตัวเลขใหญ่ และเฉพาะตอนหน้าเว็บแสดงอยู่
+    if (heroShown.anim) { try { heroShown.anim.stop(); } catch (e) {} heroShown.anim = null; }
+    if (M && !document.hidden && heroShown.done !== st.done) {
+      const from = Number(q('done').textContent) || 0, el = q('done');
+      heroShown.anim = M.animate(from, st.done, { duration: 0.8, ease: [0.22, 1, 0.36, 1], onUpdate: v => { el.textContent = Math.round(v); } });
+    } else {
+      setText('done', st.done);
+    }
+    heroShown.done = st.done;
+    setText('total', st.activeBase);
+    setText('pct', st.completionPct);
+    setText('note', st.remaining ? `เหลืออีก ${st.remaining} ใบ` : (st.activeBase ? 'เคลียร์งานครบแล้ว' : 'ยังไม่มีใบงาน'));
+    setText('active', st.active);
+    setText('waiting', st.waiting);
+    setText('overdue', st.overdue);
+    setText('cancelled', st.cancelled);
+    q('cancelWrap').classList.toggle('hidden', !st.cancelled);
+    const base = Math.max(1, st.activeBase);
+    const w = (n) => (Math.max(0, n) / base * 100).toFixed(2) + '%';
+    [['bDone', st.done], ['bDoing', st.doing], ['bWait', st.wait], ['bLate', st.late]].forEach(([k, n]) => {
+      const el = q(k), v = w(n);
+      if (el.style.width !== v) el.style.width = v;
+    });
+  }
+
   function renderGlassyStats() {
     const kpiGrid = document.getElementById('glassyKpiGrid');
     const progCard = document.getElementById('glassyProgressCard');
@@ -2829,42 +3073,11 @@
     const completionPct = activeBase > 0 ? Math.round((done / activeBase) * 100) : 0;
     const remaining = waiting + active;
 
-    // วงแหวนความคืบหน้า
-    const C = 2 * Math.PI * 50;
-    const dash = (C * completionPct / 100).toFixed(1);
-    const tile = (label, value, cls, dot) => `
-      <div class="rounded-2xl px-2.5 py-2 ${cls}">
-        <div class="flex items-center gap-1 text-[11px] font-semibold opacity-80"><span class="w-1.5 h-1.5 rounded-full ${dot}"></span>${label}</div>
-        <div class="text-xl font-extrabold tabular-nums leading-tight">${value}</div>
-      </div>`;
-    setHtmlIfChanged(progCard, `
-      <div class="flex items-start justify-between gap-2 mb-3">
-        <div>
-          <div class="text-sm font-bold tracking-tight">ความคืบหน้าของทีม</div>
-          <div class="text-[11px] theme-muted">ออนไลน์ ${onlineUsers.length} คน${cancelled ? ` • ยกเลิก ${cancelled} ใบ` : ''}</div>
-        </div>
-        ${overdue > 0 ? `<span class="shrink-0 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[11px] font-bold">⏰ ล่าช้า ${overdue}</span>` : ''}
-      </div>
-      <div class="flex items-center gap-4">
-        <svg class="day-ring shrink-0" width="108" height="108" viewBox="0 0 120 120" role="img" aria-label="ปิดงานแล้ว ${completionPct} เปอร์เซ็นต์">
-          <defs><linearGradient id="jtRingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5AC8FA"/><stop offset="1" stop-color="#007AFF"/></linearGradient></defs>
-          <circle cx="60" cy="60" r="50" fill="none" stroke="#E5E5EA" stroke-width="12"/>
-          <circle class="prog" cx="60" cy="60" r="50" fill="none" stroke="url(#jtRingGrad)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash} ${C.toFixed(1)}" transform="rotate(-90 60 60)"${completionPct === 0 ? ' opacity="0"' : ''}/>
-          <text x="60" y="60" text-anchor="middle" font-size="26" font-weight="800" fill="#000000">${completionPct}%</text>
-          <text x="60" y="80" text-anchor="middle" font-size="11" fill="#8E8E93">สำเร็จ</text>
-        </svg>
-        <div class="min-w-0">
-          <div class="text-sm theme-muted">ปิดงานแล้ว</div>
-          <div class="text-2xl font-extrabold tabular-nums leading-tight">${done} <span class="text-base font-semibold theme-muted">/ ${activeBase} ใบ</span></div>
-          <div class="text-xs mt-1 ${remaining ? 'text-tint-700 font-semibold' : 'text-emerald-700 font-semibold'}">${remaining ? `เหลืออีก ${remaining} ใบ` : (activeBase ? 'เคลียร์งานครบแล้ว 🎉' : 'ยังไม่มีใบงาน')}</div>
-        </div>
-      </div>
-      <div class="grid grid-cols-3 gap-2 mt-3.5">
-        ${tile('รอรับ', waiting, 'bg-orange-50 text-orange-700', 'bg-orange-500')}
-        ${tile('กำลังทำ', active, 'bg-amber-50 text-amber-700', 'bg-amber-500')}
-        ${tile('ล่าช้า', overdue, overdue ? 'bg-rose-50 text-rose-600' : 'bg-tint-50 text-slate-500', overdue ? 'bg-rose-500' : 'bg-slate-300')}
-      </div>
-    `);
+    // งานวันนี้บนหัวเว็บ: ปิดแล้ว x/y + แถบสัดส่วนสถานะ
+    const lateActive = jobs.filter(j => j.status === 'กำลังทำ' && isJobOverdue(j)).length;
+    const lateWaiting = jobs.filter(j => j.status === 'รอรับใบงาน' && isJobOverdue(j)).length;
+    renderHeroToday({ done, activeBase, remaining, cancelled, overdue, completionPct,
+      doing: active - lateActive, wait: waiting - lateWaiting, late: lateActive + lateWaiting, active, waiting });
 
     // อันดับคนปิดงาน + ปิดงานไวสุด
     const byTech = new Map();
@@ -2969,7 +3182,16 @@
     const name = document.getElementById('loginName').value.trim();
     const role = document.getElementById('loginRole').value;
     const avatar = safeImgSrc(document.getElementById('avatarPreview').src);
-    if (!name) return alert('กรุณากรอกชื่อเล่นก่อนเข้าสู่ระบบ');
+    const nameErr = document.getElementById('loginNameErr');
+    if (!name) {
+      if (nameErr) nameErr.classList.remove('hidden');
+      const M = jtMotion();
+      if (M) M.animate('#loginCard', { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.45 });
+      try { document.getElementById('loginName').focus(); } catch (e) {}
+      return;
+    }
+    if (nameErr) nameErr.classList.add('hidden');
+    if (loginLeaveTimer) return; // กำลังเลื่อนเข้าหน้าเว็บอยู่แล้ว
 
     const userId = makeDeterministicUserId(name);
     currentUser = { id: userId, name, role, avatar };
@@ -3033,8 +3255,147 @@
     }, 12000);
   }
 
+  // ==================== ภาพเคลื่อนไหว (Motion) + ลูกโลก ====================
+  // ทุกอย่างในส่วนนี้เป็นของตกแต่ง: ถ้าไฟล์ Motion/ลูกโลกโหลดไม่ได้ หรือเครื่องตั้ง "ลดการเคลื่อนไหว" ไว้ หน้าเว็บทำงานครบเหมือนเดิม
+  const JT_REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function jtMotion() {
+    return (!JT_REDUCE && window.Motion && typeof window.Motion.animate === 'function') ? window.Motion : null;
+  }
+  const JT_EASE = [0.22, 1, 0.36, 1];
+  let loginGlobeCtl = null;
+  let heroGlobeCtl = null;
+  let loginLeaveTimer = 0;
+  let loginShineTimer = 0;
+
+  function loginGlobePlace(W, H) {
+    if (W > 760) { const R = Math.min(H * 0.47, W * 0.4); return { R, cx: W - R * 0.62, cy: H * 0.5 }; }
+    const R = Math.min(W * 0.62, H * 0.27);
+    return { R, cx: W * 0.64, cy: R * 1.12 };
+  }
+  function heroGlobePlace(W, H) {
+    const R = W > 760 ? Math.min(W * 0.22, 300) : W * 0.5;
+    return { R, cx: W - R * 0.55, cy: H * 0.08 + R * 0.15 };
+  }
+  function startLoginGlobe() {
+    if (!window.JTGlobe) return;
+    try {
+      if (!loginGlobeCtl) loginGlobeCtl = JTGlobe.create(document.querySelector('#loginGlobe canvas'), loginGlobePlace, { speed: 3.2 });
+      loginGlobeCtl.start();
+    } catch (e) {}
+  }
+  function stopLoginGlobe() { if (loginGlobeCtl) loginGlobeCtl.stop(); }
+  // ลูกโลกบนหัวเว็บหมุน 8 วินาทีแรก (20 ภาพ/วินาที) แล้วค้างภาพไว้ ใช้งานทั้งวันไม่กินแบตเตอรี่และไม่แย่งเครื่องตอนโหลดใบงาน
+  function startHeroGlobe() {
+    if (!window.JTGlobe) return;
+    try {
+      if (!heroGlobeCtl) heroGlobeCtl = JTGlobe.create(document.getElementById('heroGlobe'), heroGlobePlace, { speed: 2.4, runFor: 8000, fps: 20 });
+      heroGlobeCtl.start();
+    } catch (e) {}
+  }
+  function stopHeroGlobe() { if (heroGlobeCtl) heroGlobeCtl.stop(); }
+
+  // หน้าล็อกอินค่อยๆ ปรากฏ: ลูกโลก หัวข้อทีละคำ ช่องกรอกทีละช่อง แล้วแสงวิ่งผ่านปุ่มเข้าสู่ระบบ
+  function playLoginIntro() {
+    const ls = document.getElementById('loginScreen');
+    if (!ls || ls.classList.contains('hidden')) return;
+    startLoginGlobe();
+    const M = jtMotion();
+    if (!M) return;
+    try {
+      M.animate('#loginGlobe', { opacity: [0, 1], scale: [1.06, 1] }, { duration: 1.4, ease: JT_EASE });
+      M.animate('#loginScreen .rv', { opacity: [0, 1], y: [14, 0] }, { duration: 0.6, delay: M.stagger(0.08, { startDelay: 0.15 }), ease: JT_EASE });
+      M.animate('#loginHeadline .w', { opacity: [0, 1], y: ['0.35em', 0], filter: ['blur(10px)', 'blur(0px)'] }, { duration: 0.7, delay: M.stagger(0.09, { startDelay: 0.3 }), ease: JT_EASE });
+      M.animate('#loginCard .fi', { opacity: [0, 1], y: [10, 0] }, { duration: 0.5, delay: M.stagger(0.06, { startDelay: 0.55 }) });
+      clearTimeout(loginShineTimer);
+      loginShineTimer = setTimeout(() => {
+        const sh = document.querySelector('#loginScreen .jt-shine');
+        const MM = jtMotion();
+        if (sh && MM && !document.getElementById('loginScreen').classList.contains('hidden')) MM.animate(sh, { x: ['-120%', '120%'] }, { duration: 1.1, ease: 'easeInOut' });
+      }, 1400);
+    } catch (e) {}
+  }
+
+  // กดเข้าสู่ระบบ: หน้าเว็บแสดงทันที (ใช้งาน/ทดสอบได้เลย) หน้าล็อกอินลอยทับแบบกดทะลุได้ 1.3 วินาที
+  // ลูกโลกเลื่อนขึ้น แถบฟ้าไล่ขึ้นจนเป็นสีพื้น แล้วหัวเว็บเลื่อนลงมา แผ่นเนื้อหาเลื่อนขึ้น
+  function leaveLoginScreen(animated) {
+    const ls = document.getElementById('loginScreen');
+    clearTimeout(loginLeaveTimer);
+    clearTimeout(loginShineTimer);
+    const finish = () => {
+      loginLeaveTimer = 0;
+      ls.classList.add('hidden');
+      ls.classList.remove('is-leaving', 'is-go');
+      ls.inert = false;
+      stopLoginGlobe();
+    };
+    if (!animated || !jtMotion() || ls.classList.contains('hidden')) { finish(); return false; }
+    const g = document.getElementById('loginGlobe');
+    g.style.transform = '';
+    g.style.opacity = '';
+    ls.inert = true;
+    ls.classList.add('is-leaving');
+    prepareAppEntrance();
+    void ls.offsetWidth; // ให้เบราว์เซอร์เห็นสถานะเริ่มต้นก่อน การเลื่อนจึงเริ่มจากจุดเดิม
+    ls.classList.add('is-go');
+    window.scrollTo(0, 0);
+    loginLeaveTimer = setTimeout(() => { finish(); playAppEntrance(); }, 1300);
+    return true;
+  }
+
+  function appEntranceTargets() {
+    return {
+      hero: document.getElementById('appHero'),
+      sheet: document.querySelector('#appScreen > main'),
+      tab: document.getElementById('mobileTabBar'),
+      bits: Array.from(document.querySelectorAll('#appHero .ha'))
+    };
+  }
+  // ตั้งตำแหน่งเริ่มของหัวเว็บ/แผ่นเนื้อหาไว้ก่อน (ยังถูกหน้าล็อกอินบังอยู่) ภาพจึงไม่กระตุก
+  function prepareAppEntrance() {
+    const t = appEntranceTargets();
+    if (t.hero) t.hero.style.transform = 'translateY(-100%)';
+    if (t.sheet) t.sheet.style.transform = 'translateY(60px)';
+    if (t.tab) t.tab.style.transform = 'translateY(110%)';
+    t.bits.forEach(el => { el.style.opacity = '0'; });
+  }
+  function clearAppEntrance() {
+    const t = appEntranceTargets();
+    [t.hero, t.sheet, t.tab].forEach(el => { if (el) el.style.transform = ''; });
+    t.bits.forEach(el => { el.style.opacity = ''; el.style.transform = ''; });
+    const hg = document.getElementById('heroGlobe');
+    if (hg) hg.style.opacity = '';
+  }
+  function playAppEntrance() {
+    const M = jtMotion();
+    if (!M || !currentUser) { clearAppEntrance(); return; }
+    const t = appEntranceTargets();
+    const settle = (el) => () => { if (el) { el.style.transform = ''; el.style.opacity = ''; } };
+    try {
+      if (t.hero) M.animate(t.hero, { y: ['-100%', '0%'] }, { type: 'spring', bounce: 0.12, duration: 0.8 }).then(settle(t.hero));
+      M.animate('#heroGlobe', { opacity: [0, 1] }, { duration: 1.2, delay: 0.2 }).then(settle(document.getElementById('heroGlobe')));
+      if (t.bits.length) M.animate(t.bits, { opacity: [0, 1], y: [-10, 0] }, { duration: 0.5, delay: M.stagger(0.07, { startDelay: 0.25 }) }).then(() => t.bits.forEach(el => settle(el)()));
+      if (t.sheet) M.animate(t.sheet, { y: [60, 0] }, { type: 'spring', bounce: 0.15, duration: 0.8 }).then(settle(t.sheet));
+      if (t.tab) M.animate(t.tab, { y: ['110%', '0%'] }, { type: 'spring', bounce: 0.2, duration: 0.6, delay: 0.35 }).then(settle(t.tab));
+      // ใบงานบนสุดไม่กี่ใบค่อยๆ ลอยขึ้นมาทีละใบ (ไม่ยุ่งกับใบที่อยู่นอกจอ)
+      const cards = Array.from(document.getElementById('jobsList').children).filter(el => el.hasAttribute('data-job-card')).slice(0, 6);
+      if (cards.length) M.animate(cards, { opacity: [0, 1], y: [28, 0] }, { type: 'spring', bounce: 0.18, duration: 0.7, delay: M.stagger(0.07, { startDelay: 0.35 }) }).then(() => cards.forEach(el => settle(el)()));
+    } catch (e) {
+      clearAppEntrance();
+    }
+  }
+  function cancelLoginTransition() {
+    if (loginLeaveTimer) {
+      clearTimeout(loginLeaveTimer);
+      loginLeaveTimer = 0;
+      const ls = document.getElementById('loginScreen');
+      ls.classList.remove('is-leaving', 'is-go');
+      ls.inert = false;
+    }
+    clearAppEntrance();
+  }
+
   function enterApp(shouldFetchFresh = true, isExplicitLogin = false) {
-    document.getElementById('loginScreen').classList.add('hidden');
+    leaveLoginScreen(isExplicitLogin);
     document.getElementById('appScreen').classList.remove('hidden');
     document.getElementById('lineChatWidget').classList.remove('hidden');
     // จำว่าผู้ใช้เปิดหรือย่อแชทไว้ ถ้ายังไม่เคยเลือก: มือถือเริ่มแบบย่อ (จอเล็ก) คอมพิวเตอร์เริ่มแบบเปิด
@@ -3064,6 +3425,7 @@
     if (shouldFetchFresh && sb) loadAllData();
     startBackgroundLoops();
     setTimeout(moveMyAvatarToStorage, 3000);
+    startHeroGlobe();
   }
 
   function updateLightweightTimers() {
@@ -3151,11 +3513,15 @@
     }
     localStorage.removeItem('jt_active_session');
     currentUser = null;
+    cancelLoginTransition();
+    stopHeroGlobe();
     document.getElementById('appScreen').classList.add('hidden');
     document.getElementById('lineChatWidget').classList.add('hidden');
     syncChatOpenSpacing();
     loadSavedDeviceProfile();
     document.getElementById('loginScreen').classList.remove('hidden');
+    window.scrollTo(0, 0);
+    playLoginIntro();
   }
 
   let hiddenSinceAt = 0;
@@ -4476,24 +4842,71 @@
       { name: 'ใบงานที่ถูกยกเลิก', count: jobs.filter(j => j.status === 'ยกเลิกใบงาน').length, dot: 'bg-slate-400' }
     ];
 
-    setHtmlIfChanged(document.getElementById('categoryCards'), categories.map(c => {
+    const box = document.getElementById('categoryCards');
+    const before = box ? box.__lastHtml : null;
+    setHtmlIfChanged(box, '<span class="jt-pill" aria-hidden="true"></span>' + categories.map(c => {
       const isSelected = selectedFilter === c.name;
-      const countCls = isSelected ? 'bg-white/20 text-white' : (c.alert && c.count > 0 ? 'bg-rose-500 text-white' : 'bg-tint-50 text-slate-600');
+      const countCls = isSelected ? 'bg-tint-50 text-tint-700' : (c.alert && c.count > 0 ? 'bg-rose-500 text-white' : 'bg-black/5 text-slate-600');
       return `
-        <button onclick="selectCategory('${c.name}')"
-                class="glass-category-tile min-h-[38px] pl-3 pr-1.5 py-1.5 flex items-center gap-1.5 text-xs font-semibold active:scale-95 ${isSelected ? 'is-active' : 'hover:border-tint-300'}">
+        <button type="button" onclick="selectCategory('${c.name}')" aria-pressed="${isSelected ? 'true' : 'false'}"
+                class="glass-category-tile shrink-0 min-h-[38px] pl-3 pr-1.5 py-1.5 flex items-center gap-1.5 text-[13px] font-semibold${isSelected ? ' is-active' : ''}">
           ${c.dot ? `<span class="w-2 h-2 rounded-full shrink-0 ${c.dot}"></span>` : ''}
           <span class="whitespace-nowrap">${c.name}</span>
-          <span class="min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums text-center ${countCls}">${c.count}</span>
+          <span class="jt-count min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums text-center ${countCls}">${c.count}</span>
         </button>
       `;
     }).join(''));
+    if (box && box.__lastHtml !== before) scheduleFilterPill(false);
   }
+
+  // แคปซูลสีขาวเลื่อนไปอยู่ใต้ตัวกรองที่เลือก (อ่านตำแหน่งแค่ปุ่มเดียว ในเฟรมถัดไป)
+  let filterPillPos = null;
+  let filterPillRaf = 0;
+  let filterPillAnimate = false;
+  function scheduleFilterPill(animate) {
+    if (animate) filterPillAnimate = true;
+    if (filterPillRaf) return;
+    filterPillRaf = requestAnimationFrame(() => {
+      filterPillRaf = 0;
+      const anim = filterPillAnimate;
+      filterPillAnimate = false;
+      const box = document.getElementById('categoryCards');
+      const pill = box && box.querySelector('.jt-pill');
+      const active = box && box.querySelector('.glass-category-tile.is-active');
+      if (!pill || !active) return;
+      const to = { x: active.offsetLeft, w: active.offsetWidth };
+      if (!to.w) return;
+      const M = jtMotion();
+      if (anim && M && filterPillPos && (filterPillPos.x !== to.x || filterPillPos.w !== to.w)) {
+        try {
+          M.animate(pill, { x: [filterPillPos.x, to.x], width: [filterPillPos.w + 'px', to.w + 'px'] }, { type: 'spring', bounce: 0.2, duration: 0.45 });
+        } catch (e) {
+          pill.style.width = to.w + 'px';
+          pill.style.transform = `translateX(${to.x}px)`;
+        }
+      } else {
+        pill.style.width = to.w + 'px';
+        pill.style.transform = `translateX(${to.x}px)`;
+      }
+      filterPillPos = to;
+      if (anim) {
+        const left = to.x - 16, right = to.x + to.w + 16;
+        const behavior = M ? 'smooth' : 'auto';
+        if (left < box.scrollLeft) box.scrollTo({ left, behavior });
+        else if (right > box.scrollLeft + box.clientWidth) box.scrollTo({ left: right - box.clientWidth, behavior });
+      }
+    });
+  }
+
+  // ขนาดปุ่มเปลี่ยนเมื่อหมุนจอ/ฟอนต์โหลดเสร็จ: วางแคปซูลใหม่ให้ตรง
+  window.addEventListener('resize', () => scheduleFilterPill(false));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => scheduleFilterPill(false)).catch(() => {});
 
   function selectCategory(name) {
     selectedFilter = name;
     document.getElementById('listTitle').textContent = `รายการใบงาน: ${name}`;
     renderCategoryCards();
+    scheduleFilterPill(true);
     scheduleRenderJobs(true);
   }
 
@@ -4653,13 +5066,15 @@
       const el = tpl.content.firstElementChild;
       el.setAttribute('data-job-card', String(j.id));
       el.__renderKey = key;
+      el.__status = j.status;
       // อ่านตำแหน่งเลื่อนของแชทในใบงานเดิมเฉพาะการ์ดที่อยู่บนจอ (การ์ดนอกจอไม่ต้องคำนวณ ประหยัดเวลามาก)
       const oldChat = existing && existing.__onScreen ? existing.querySelector('[data-ticket-chat-id]') : null;
       replaced.push({
         el,
         scrollTop: oldChat ? oldChat.scrollTop : null,
         atBottom: oldChat ? (oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight) < 36 : true,
-        onScreen: !!(existing && existing.__onScreen)
+        onScreen: !!(existing && existing.__onScreen),
+        fx: !existing ? 'new' : (existing.__onScreen && existing.__status !== j.status ? j.status : '')
       });
       if (existing) forgetJobCardNode(existing);
       nextNodes.push(el);
@@ -4672,6 +5087,7 @@
     });
     while (container.children.length > nextNodes.length) container.lastElementChild.remove();
 
+    playJobCardEffects(replaced);
     replaced.forEach(({ el, scrollTop, atBottom, onScreen }) => {
       watchJobCardNode(el);
       const chat = el.querySelector('[data-ticket-chat-id]');
@@ -4696,6 +5112,41 @@
           try { restoredInput.setSelectionRange(activeSelStart, activeSelEnd); } catch (e) {}
         }
       }
+    }
+  }
+
+  // ภาพเคลื่อนไหวของการ์ด: ใบใหม่ลอยขึ้นมา (ไม่เกิน 6 ใบต่อครั้ง) / ใบที่อยู่บนจอเปลี่ยนสถานะ: เด้งเบาๆ ปิดงานมีวงเช็กสีเขียว
+  // ไม่อ่านตำแหน่ง/ความสูงของการ์ด (การ์ดนอกจอใช้ค่าประมาณ อ่านแล้วช้า)
+  let jobCardsShownOnce = false;
+  function playJobCardEffects(list) {
+    const M = jtMotion();
+    const firstTime = !jobCardsShownOnce;
+    jobCardsShownOnce = true;
+    if (!M || firstTime || document.hidden || loginLeaveTimer) return;
+    let entering = 0;
+    for (const item of list) {
+      const el = item.el;
+      try {
+        if (item.fx === 'new') {
+          if (entering >= 6) continue;
+          M.animate(el, { opacity: [0, 1], y: [16, 0] }, { type: 'spring', bounce: 0.18, duration: 0.6, delay: entering * 0.05 })
+            .then(() => { el.style.opacity = ''; el.style.transform = ''; });
+          entering++;
+        } else if (item.fx) {
+          const card = el.querySelector('.glass-ticket-card');
+          if (!card) continue;
+          M.animate(card, { scale: [0.985, 1] }, { type: 'spring', bounce: 0.4, duration: 0.5 }).then(() => { card.style.transform = ''; });
+          if (item.fx === 'งานเสร็จแล้ว') {
+            const b = document.createElement('span');
+            b.className = 'jt-burst';
+            b.setAttribute('aria-hidden', 'true');
+            b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+            card.appendChild(b);
+            M.animate(b, { scale: [0, 1.25, 1], rotate: [-30, 0] }, { type: 'spring', bounce: 0.5, duration: 0.6 });
+            M.animate(b, { opacity: [1, 0], scale: 0.6 }, { duration: 0.3, delay: 1.3 }).then(() => b.remove());
+          }
+        }
+      } catch (e) {}
     }
   }
 
@@ -4741,7 +5192,7 @@
             <span class="text-[10px] text-slate-500 font-medium mb-0.5 ml-7">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[88%]">
               <img src="${avatarSrc}" class="w-6 h-6 rounded-full object-cover border border-white" />
-              <div class="px-3 py-1.5 rounded-[16px] rounded-bl-[5px] text-[13px] leading-snug bg-[#E9E9EB] text-black">
+              <div class="px-3 py-1.5 rounded-[16px] rounded-bl-[5px] text-[13px] leading-snug bg-[#EEF1F6] text-[#0E1526]">
                 ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
                 ${noteImgHtml}
               </div>
@@ -4756,29 +5207,26 @@
 
     let actionsHtml = '';
     if (currentUser.role === 'กลุ่ม Counter' && isOpen) {
-      actionsHtml += `<button onclick="openEditJobModal(${jsArg(j.id)})" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-white border border-tint-100 hover:bg-tint-50 text-slate-700 text-xs font-semibold transition">แก้ไข</button>`;
-      actionsHtml += `<button onclick="sendFollowUpAlert(${jsArg(j.id)})" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold shadow-sm transition">ตามงาน (${Number(j.followUpCount) || 0})</button>`;
-      actionsHtml += `<button onclick="openCancelJobModal(${jsArg(j.id)})" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-semibold transition">ยกเลิกใบงาน</button>`;
+      actionsHtml += `<button onclick="openEditJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[13px] font-semibold">แก้ไข</button>`;
+      actionsHtml += `<button onclick="sendFollowUpAlert(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#0E1526] hover:bg-[#1C2740] text-white text-[13px] font-semibold inline-flex items-center gap-1.5"><svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>ตามงาน (${Number(j.followUpCount) || 0})</button>`;
+      actionsHtml += `<button onclick="openCancelJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-[13px] font-semibold">ยกเลิกใบงาน</button>`;
     }
     if (currentUser.role === 'กลุ่ม Counter' && isCancelled) {
-      actionsHtml += `<button onclick="restoreCancelledJob(${jsArg(j.id)})" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">กู้คืนใบงาน</button>`;
+      actionsHtml += `<button onclick="restoreCancelledJob(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-[13px] font-semibold">กู้คืนใบงาน</button>`;
     }
     if (currentUser.role === 'Electrical' && isOpen) {
       if (j.status === 'รอรับใบงาน') {
-        actionsHtml += `<button onclick="acceptJob(${jsArg(j.id)})" class="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-xs font-bold shadow-sm shadow-tint-500/30 transition">รับใบงาน</button>`;
+        actionsHtml += `<button onclick="acceptJob(${jsArg(j.id)})" class="jt-act min-h-[40px] px-4 py-1.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-[13px] font-bold shadow-sm shadow-tint-500/30 inline-flex items-center gap-1.5"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>รับใบงาน</button>`;
       }
-      actionsHtml += `<button onclick="openCloseJobModal(${jsArg(j.id)})" class="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition">ปิดงาน</button>`;
+      actionsHtml += `<button onclick="openCloseJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-4 py-1.5 rounded-xl bg-[#0E1526] hover:bg-[#1C2740] text-white text-[13px] font-bold inline-flex items-center gap-1.5"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>ปิดงาน</button>`;
     }
     const lineBtnLabel = totalPhotosCount > 0 ? `แชร์รูปเข้า LINE (${totalPhotosCount} รูป)` : `แชร์ LINE`;
-    actionsHtml += `<button onclick="shareJobToLine(${jsArg(j.id)})" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-xs font-semibold transition">${lineBtnLabel}</button>`;
+    actionsHtml += `<button onclick="shareJobToLine(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#06c755] hover:bg-[#05b34c] text-white text-[13px] font-semibold">${lineBtnLabel}</button>`;
 
-    const statusBadgeClass = isDone
-      ? 'bg-emerald-500/15 text-emerald-700'
-      : isCancelled
-      ? 'bg-rose-500/15 text-rose-600'
-      : j.status === 'กำลังทำ'
-      ? 'bg-amber-500/15 text-amber-700'
-      : 'bg-orange-500/15 text-orange-700';
+    // สีตามสถานะ: แถบซ้ายของการ์ด + ป้ายสถานะ (รอรับ=ส้มทอง กำลังทำ=ฟ้า เสร็จ=เขียว ล่าช้า=ส้มแดง ยกเลิก=เทา)
+    const statusKey = isDone ? 'done' : isCancelled ? 'cancel' : j.status === 'กำลังทำ' ? 'doing' : 'wait';
+    const statusBadgeClass = 'jt-st jt-st-' + statusKey;
+    const railColor = isCancelled ? '#A0A8B6' : overdue ? 'var(--late)' : ({ done: 'var(--done)', doing: 'var(--tint)', wait: 'var(--wait)' })[statusKey];
 
     // ช่าง (Electrical) ปัดการ์ดไปทางขวาเพื่อรับงานที่ยังรอรับได้
     const canSwipe = currentUser.role === 'Electrical' && j.status === 'รอรับใบงาน';
@@ -4786,22 +5234,21 @@
     return `
       <div class="job-slot${canSwipe ? ' can-swipe' : ''}">
       ${canSwipe ? `<div class="swipe-reveal" aria-hidden="true"><b>✓</b>ปล่อยเพื่อรับงาน</div>` : ''}
-      <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4${overdue ? ' is-late' : ''}${isCancelled ? ' opacity-80' : ''}"
-           style="background-image: ${catStyle.surfaceBg};">
-        <div class="absolute left-0 top-0 bottom-0 w-1.5" style="background: ${catStyle.leftBarBg};"></div>
+      <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4${overdue ? ' is-late' : ''}${isCancelled ? ' opacity-80' : ''}">
+        <div class="absolute left-0 top-0 bottom-0 w-1" style="background: ${railColor};"></div>
 
         <div class="flex items-start gap-3 mb-2">
           ${j.booth ? `
           <div class="shrink-0 min-w-[58px] max-w-[96px] px-2 py-1.5 rounded-2xl text-center" style="background: ${catStyle.tint};">
             <div class="text-[10px] font-semibold theme-muted leading-none">บูธ</div>
-            <div class="text-lg font-extrabold leading-tight tracking-tight break-all ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.booth)}</div>
+            <div class="jt-booth-num text-xl leading-tight break-all ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.booth)}</div>
           </div>` : ''}
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap mb-1">
               <span class="font-extrabold text-sm tracking-tight ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.jobLabel)}</span>
               <span class="px-2.5 py-0.5 rounded-full ${catStyle.badgeBg} text-xs font-semibold">${escapeHtml(j.category)}</span>
               <span class="px-2.5 py-0.5 rounded-full ${statusBadgeClass} text-xs font-semibold">${escapeHtml(j.status)}</span>
-              ${overdue ? `<span class="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-semibold">⏰ ล่าช้าเกิน 30 นาที</span>` : ''}
+              ${overdue ? `<span class="px-2.5 py-0.5 rounded-full jt-st jt-st-late is-late text-xs font-semibold">ล่าช้าเกิน 30 นาที</span>` : ''}
               ${schedDisplay ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold">นัด ${escapeHtml(schedDisplay)}</span>` : ''}
               ${j.editedBy ? `<span class="px-2 py-0.5 rounded-full glass-sub text-[11px] font-medium">แก้ไขโดย ${escapeHtml(j.editedBy)} (${escapeHtml(j.editedTimeStr || '')})</span>` : ''}
             </div>
@@ -5015,12 +5462,12 @@
         <div class="text-3xl leading-none">🎉</div>
         <div class="min-w-0 flex-1">
           <div class="font-extrabold text-base leading-tight">ปิดงานสำเร็จ!</div>
-          <div class="text-xs text-tint-200 truncate">${escapeHtml(job.jobLabel || '')}${job.booth ? ` • บูธ ${escapeHtml(job.booth)}` : ''}</div>
-          <div class="text-[11px] text-tint-200 truncate">โดย ${escapeHtml(job.completedBy || '-')}${mins !== null ? ` • ใช้เวลา ${mins} นาที` : ''}</div>
+          <div class="text-xs text-white/75 truncate">${escapeHtml(job.jobLabel || '')}${job.booth ? ` • บูธ ${escapeHtml(job.booth)}` : ''}</div>
+          <div class="text-[11px] text-white/75 truncate">โดย ${escapeHtml(job.completedBy || '-')}${mins !== null ? ` • ใช้เวลา ${mins} นาที` : ''}</div>
         </div>
         <div class="text-right shrink-0">
-          <div class="text-xl font-extrabold text-amber-300 leading-none">+1</div>
-          <div class="text-[10px] text-tint-200 mt-1">ทีมปิดแล้ว ${doneCount} ใบ</div>
+          <div class="text-xl font-semibold jt-mono leading-none" style="color:#3DDC97;">+1</div>
+          <div class="text-[10px] text-white/75 mt-1">ทีมปิดแล้ว ${doneCount} ใบ</div>
         </div>
       </div>`;
     layer.replaceChildren(card);
@@ -5089,22 +5536,22 @@
     } else {
       const who = j.acceptedBy ? `${escapeHtml(j.acceptedBy)} รับงานแล้ว แต่ยังไม่ปิดงาน` : 'ยังไม่มีใครรับงาน';
       const followBtn = currentUser?.role === 'กลุ่ม Counter'
-        ? `<button type="button" onclick="sendFollowUpAlert(${jsArg(j.id)})" class="min-h-[32px] px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold transition">ตามงาน (${Number(j.followUpCount) || 0})</button>`
+        ? `<button type="button" onclick="sendFollowUpAlert(${jsArg(j.id)})" class="jt-act min-h-[34px] px-3 py-1 rounded-[10px] bg-[#FF5A3C] hover:bg-[#FF6E52] text-white text-[13px] font-semibold">ตามงาน (${Number(j.followUpCount) || 0})</button>`
         : '';
       body = `
-        <div class="font-bold text-rose-600">⏰ ${where} ล่าช้าเกิน 30 นาที</div>
-        <div class="text-[11px] text-slate-600 mt-0.5">${who}</div>
-        <div class="flex flex-wrap gap-1.5 mt-2">
+        <div class="font-semibold text-[14px] leading-snug" style="color: var(--on-night);">${where} ล่าช้าเกิน 30 นาที</div>
+        <div class="text-[12px] mt-0.5" style="color: var(--on-night-muted);">${who}</div>
+        <div class="flex flex-wrap gap-1.5 mt-2.5">
           ${followBtn}
-          <button type="button" onclick="focusJobCard(${jsArg(j.id)})" class="min-h-[32px] px-3 py-1 rounded-xl bg-white hover:bg-tint-50 border border-tint-200 text-tint-700 text-xs font-semibold transition">ดูงาน</button>
+          <button type="button" onclick="focusJobCard(${jsArg(j.id)})" class="jt-act min-h-[34px] px-3 py-1 rounded-[10px] bg-white hover:bg-slate-100 text-[#0E1526] text-[13px] font-semibold inline-flex items-center gap-1.5">ดูงาน<svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </div>`;
     }
     return `
       <div class="flex items-start gap-1.5">
-        <span class="w-7 h-7 rounded-full bg-gradient-to-br from-tint-400 to-tint-700 text-white flex items-center justify-center text-sm shrink-0 shadow-sm">🤖</span>
+        <span class="w-7 h-7 rounded-full bg-[#0E1526] text-[#FF9A7A] flex items-center justify-center shrink-0 shadow-sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
         <div class="max-w-[85%] min-w-0">
-          <div class="text-[10px] text-slate-500 font-medium mb-0.5">ผู้ช่วยเตือนงาน • ${t}</div>
-          <div class="px-3 py-2 rounded-2xl rounded-tl-none text-xs sm:text-sm shadow-sm ${isDone ? 'bg-emerald-50 border border-emerald-200' : isCancelled ? 'bg-slate-50 border border-slate-200' : 'bg-amber-50 border border-amber-200'} text-slate-800">
+          <div class="text-[10px] text-slate-500 font-medium mb-0.5">ผู้ช่วยเตือนงานช้า • <span class="jt-mono">${t}</span></div>
+          <div class="${isDone ? 'px-3 py-2 rounded-2xl rounded-tl-none text-xs sm:text-sm bg-emerald-50 border border-emerald-200 text-slate-800' : isCancelled ? 'px-3 py-2 rounded-2xl rounded-tl-none text-xs sm:text-sm bg-slate-50 border border-slate-200 text-slate-800' : 'jt-bot-card px-3.5 py-3 rounded-tl-none'}">
             ${body}
           </div>
         </div>
@@ -5139,6 +5586,8 @@
       if (card) {
         card.classList.add('ring-2', 'ring-tint-500');
         setTimeout(() => card.classList.remove('ring-2', 'ring-tint-500'), 1800);
+        const M = jtMotion();
+        if (M) { try { M.animate(card, { scale: [1, 1.02, 1] }, { duration: 0.5, delay: 0.35 }).then(() => { card.style.transform = ''; }); } catch (e) {} }
       }
     };
     if (find()) return go();
@@ -5257,6 +5706,8 @@
       if (el.__msgId && !prevNodes.has(el.__msgId)) prevNodes.set(el.__msgId, el);
       else el.remove();
     });
+    const hadMessages = prevNodes.size > 0;
+    const freshMsgNodes = [];
     const nextNodes = getChatRenderList().map(m => {
       const key = m.bot ? botMessageRenderKey(m) : [
         m.id, m.sender, m.role, m.text || '', m.timestamp, m.sender === currentUser?.name ? 1 : 0,
@@ -5272,6 +5723,7 @@
       const el = tpl.content.firstElementChild;
       el.__msgId = m.id;
       el.__msgKey = key;
+      if (!existing) freshMsgNodes.push(el);
       return el;
     });
     prevNodes.forEach(el => el.remove());
@@ -5285,6 +5737,17 @@
       box.scrollTop = box.scrollHeight;
     } else {
       box.scrollTop = prevScrollTop;
+    }
+
+    // ข้อความใหม่เด้งขึ้นมา (เฉพาะตอนกล่องแชทเปิดอยู่ และไม่เกิน 3 ข้อความล่าสุด)
+    const M = jtMotion();
+    if (M && hadMessages && isChatExpanded && !document.hidden && freshMsgNodes.length && freshMsgNodes.length <= 3) {
+      freshMsgNodes.forEach((el, i) => {
+        try {
+          M.animate(el, { opacity: [0, 1], y: [16, 0], scale: [0.94, 1] }, { type: 'spring', bounce: 0.35, duration: 0.5, delay: i * 0.05 })
+            .then(() => { el.style.opacity = ''; el.style.transform = ''; });
+        } catch (e) {}
+      });
     }
   }
 
@@ -5314,7 +5777,7 @@
             <span class="text-[10px] text-slate-500 font-medium mb-0.5 ml-9">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
               <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white shadow-sm" />
-              <div class="px-3 py-2 rounded-[18px] rounded-bl-[6px] text-[15px] leading-snug bg-[#E9E9EB] text-black">
+              <div class="px-3 py-2 rounded-[18px] rounded-bl-[6px] text-[15px] leading-snug bg-[#EEF1F6] text-[#0E1526]">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
               </div>
@@ -5751,11 +6214,16 @@
   function showToast(title, msg) {
     const container = document.getElementById('toastContainer');
     const div = document.createElement('div');
-    div.className = "pointer-events-auto ios-banner p-3 flex items-start gap-3 text-black transition-opacity duration-200";
-    div.innerHTML = `<div class="w-9 h-9 rounded-[9px] bg-gradient-to-b from-tint-400 to-tint-600 text-white flex items-center justify-center shrink-0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>`
-      + `<div class="min-w-0 flex-1"><div class="flex items-baseline justify-between gap-2"><span class="font-semibold text-[14px] leading-snug">${escapeHtml(title)}</span><span class="text-[11px] theme-muted shrink-0">ตอนนี้</span></div>`
-      + `<div class="text-[13px] leading-snug text-slate-800 break-words">${escapeHtml(msg)}</div></div>`;
+    div.className = "pointer-events-auto ios-banner p-3 flex items-start gap-3 text-white transition-opacity duration-200";
+    div.innerHTML = `<div class="w-9 h-9 rounded-[10px] bg-tint-600 text-white flex items-center justify-center shrink-0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>`
+      + `<div class="min-w-0 flex-1"><div class="flex items-baseline justify-between gap-2"><span class="font-semibold text-[14px] leading-snug">${escapeHtml(title)}</span><span class="text-[11px] text-white/60 shrink-0">ตอนนี้</span></div>`
+      + `<div class="text-[13px] leading-snug text-white/80 break-words">${escapeHtml(msg)}</div></div>`;
     container.appendChild(div);
+    const M = jtMotion();
+    if (M) {
+      div.style.animation = 'none';
+      try { M.animate(div, { opacity: [0, 1], y: [-18, 0], scale: [0.96, 1] }, { type: 'spring', bounce: 0.35, duration: 0.5 }); } catch (e) {}
+    }
     // งานเข้าถี่ ๆ ไม่ให้แจ้งเตือนกองเต็มจอ: แสดงล่าสุดไม่เกิน 4 อัน
     while (container.children.length > 4) container.firstElementChild.remove();
     setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 250); }, 4200);
@@ -5990,6 +6458,8 @@
 
     if (currentUser) {
       enterApp(false, false);
+    } else {
+      playLoginIntro();
     }
   });
 </script>
