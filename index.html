@@ -4682,18 +4682,12 @@
     const job = jobs.find(j => j.id === jobId);
     if (!job) return;
 
-    const createdStr = new Date(job.createdAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-    const schedStr = formatThaiSchedule(job.scheduledDate, job.scheduledTime);
+    // ส่งเข้า LINE แค่ ใบงานครั้งที่ / บูธ / ประเภท / รายละเอียด (ไม่บอกสถานะ ผู้แจ้ง ผู้รับ ผู้ปิดงาน)
     const textLines = [
-      `📋 ${job.jobLabel} (${job.status})`,
+      `📋 ${job.jobLabel}`,
       job.booth ? `📍 บูธ: ${job.booth}` : '',
       `🏷️ ประเภท: ${job.category}`,
-      schedStr ? `⏰ วัน/เวลานัดหมาย: ${schedStr}` : '',
-      `📝 รายละเอียด: ${job.details}`,
-      `👤 ผู้แจ้งงาน: ${job.createdBy} (เวลา ${createdStr} น.)`,
-      `🛠️ ผู้รับงาน: ${job.acceptedBy || job.completedBy || 'ยังไม่มีผู้รับงาน'}`,
-      job.status === 'ยกเลิกใบงาน' ? `❌ ยกเลิกโดย: ${job.cancelledBy} (${job.cancelReason || '-'})` : '',
-      job.completedBy ? `✅ ผู้ปิดงาน: ${job.completedBy} | หมายเหตุ: ${job.closeNote || '-'}` : ''
+      `📝 รายละเอียด: ${job.details}`
     ].filter(Boolean).join('\n');
 
     const photos = collectJobSharePhotos(job);

@@ -144,9 +144,12 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
     const label = document.querySelector(`[data-job-card="${id}"] button[onclick^="shareJobToLine"]`)?.textContent.trim();
     return { open: !document.getElementById('lineShareModal').classList.contains('hidden'), imgs: shown.length,
       isJobPhoto: shown.length === 1 && shown[0] === safeMediaSrc(job.images[0]), label,
-      text: /รายละเอียด: ปลั๊กเสีย/.test(document.getElementById('lineShareTextPreview').value) };
+      text: /รายละเอียด: ปลั๊กเสีย/.test(document.getElementById('lineShareTextPreview').value),
+      // only label / booth / category / details: no status, creator, acceptor or closer
+      onlyFour: (() => { const t = document.getElementById('lineShareTextPreview').value.split('\n');
+        return t[0] === `📋 ${job.jobLabel}` && t.length <= 4 && t.every(l => /^(📋|📍 บูธ:|🏷️ ประเภท:|📝 รายละเอียด:)/.test(l)); })() };
   }, jobId);
-  record('LINE share sends only the job photo, with the summary text', modal.open && modal.imgs === 1 && modal.isJobPhoto && modal.text && modal.label === 'แชร์รูปเข้า LINE (1 รูป)', JSON.stringify(modal));
+  record('LINE share sends only the job photo, with the summary text', modal.open && modal.imgs === 1 && modal.isJobPhoto && modal.text && modal.onlyFour && modal.label === 'แชร์รูปเข้า LINE (1 รูป)', JSON.stringify(modal));
   await B.page.evaluate(() => { document.getElementById('lineShareModal').classList.add('hidden'); });
   // phone share sheet (navigator.share): also only the job photo, with the text
   const native = await B.page.evaluate(async (id) => {
