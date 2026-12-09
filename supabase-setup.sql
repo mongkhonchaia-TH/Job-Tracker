@@ -534,7 +534,8 @@ end $$;
 -- 11) แจ้งเตือนแบบพุช (เด้งบนมือถือแม้ปัดแอปออกแล้ว)
 --    - แต่ละเครื่องที่กด "เปิดการแจ้งเตือน" ถูกเก็บใน private.push_subscriptions
 --      (หน้าเว็บบันทึก/ลบได้ผ่านฟังก์ชันเท่านั้น อ่านรายชื่อไม่ได้)
---    - เมื่อมีใบงานใหม่ / รับงาน / ปิดงาน / แชทใหม่ ฐานข้อมูลจดเหตุการณ์ไว้
+--    - เมื่อมีใบงานใหม่ / รับงาน / ปิดงาน / ยกเลิกใบงาน / แชทในใบงาน / กดตามงาน / แชททีม
+--      ฐานข้อมูลจดเหตุการณ์ไว้
 --      ใน private.push_events แล้วเรียกตัวส่ง (Edge Function "send-push")
 --    - ทุก 1 นาที (pg_cron) ตรวจงานนัดหมายที่อีก 15 นาทีถึงเวลา และงานที่ล่าช้าเกิน 30 นาที
 --    - เหตุการณ์เดียวกันส่งได้ครั้งเดียว (กันส่งซ้ำ) และไม่ส่งของเก่าเกิน 30 นาที
@@ -651,7 +652,7 @@ begin
 end;
 $$;
 
--- ใบงาน: ใบใหม่ / รับงาน / ปิดงาน
+-- ใบงาน: ใบใหม่ / รับงาน / ปิดงาน / ยกเลิก / แชทในใบงาน
 create or replace function private.push_on_job_change()
 returns trigger
 language plpgsql
@@ -662,6 +663,8 @@ declare
   d      jsonb := coalesce(new.data::jsonb, '{}'::jsonb);
   o      jsonb;
   now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
+  n_new  int;
+  n_old  int;
 begin
   begin
     if current_setting('jobtracker.restoring', true) = 'on' then
@@ -682,7 +685,16 @@ begin
           perform private.push_queue('job_accepted', new.id, d->>'acceptedBy');
         elsif d->>'status' = 'งานเสร็จแล้ว' then
           perform private.push_queue('job_done', new.id, d->>'completedBy');
+        elsif d->>'status' = 'ยกเลิกใบงาน' then
+          -- ยกเลิก > กู้คืน > ยกเลิกอีกครั้ง ก็แจ้งใหม่ (ดูจากเวลาที่ยกเลิก)
+          perform private.push_queue('job_cancelled', new.id || ':' || coalesce(d->>'cancelledAt', ''), d->>'cancelledBy');
         end if;
+      end if;
+      -- แชทในใบงาน: ข้อความที่คนพิมพ์มีช่องรูป (image) ส่วนบันทึกอัตโนมัติ (แก้ไข/ยกเลิก/กู้คืน) ไม่มี
+      n_new := case when jsonb_typeof(d->'notes') = 'array' then jsonb_array_length(d->'notes') else 0 end;
+      n_old := case when jsonb_typeof(o->'notes') = 'array' then jsonb_array_length(o->'notes') else 0 end;
+      if n_new > n_old and (d->'notes'->(n_new - 1)) ? 'image' then
+        perform private.push_queue('job_note', new.id || ':' || n_new, d->'notes'->(n_new - 1)->>'sender');
       end if;
     end if;
   exception when others then
@@ -717,6 +729,34 @@ begin
   return null;
 end;
 $$;
+
+-- ปุ่ม "ตามงาน": หน้าเว็บบันทึกลง system_alerts
+create or replace function private.push_on_alert_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  d      jsonb := coalesce(new.data::jsonb, '{}'::jsonb);
+  now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
+begin
+  begin
+    if d->>'timestamp' ~ '^\d{1,15}$' and (d->>'timestamp')::bigint < now_ms - 30 * 60000 then
+      return null;
+    end if;
+    perform private.push_queue('followup', new.id, d->>'sender');
+  exception when others then
+    raise warning 'push_on_alert_insert: %', sqlerrm;
+  end;
+  return null;
+end;
+$$;
+
+drop trigger if exists alerts_push_notify on public.system_alerts;
+create trigger alerts_push_notify
+  after insert on public.system_alerts
+  for each row execute function private.push_on_alert_insert();
 
 drop trigger if exists jobs_push_notify on public.jobs;
 create trigger jobs_push_notify
@@ -802,10 +842,13 @@ security definer
 set search_path = ''
 as $$
 declare
-  e      private.push_events;
-  v_job  jsonb;
-  v_chat jsonb;
-  v_subs jsonb;
+  e       private.push_events;
+  v_job   jsonb;
+  v_chat  jsonb;
+  v_alert jsonb;
+  v_note  jsonb;
+  v_subs  jsonb;
+  v_n     int;
 begin
   update private.push_events set sent_at = now()
   where id = p_event_id and sent_at is null
@@ -819,10 +862,27 @@ begin
              'hasImage', coalesce(data->>'image', '') <> '', 'timestamp', data->>'timestamp')
       into v_chat
       from public.chat_messages where id = e.ref;
+  elsif e.kind = 'followup' then
+    select jsonb_build_object(
+             'sender', data->>'sender', 'message', data->>'message', 'jobId', data->>'jobId',
+             'jobLabel', data->>'jobLabel', 'booth', data->>'booth')
+      into v_alert
+      from public.system_alerts where id = e.ref;
+    select (data::jsonb - 'images' - 'closeImages' - 'notes') || jsonb_build_object('id', id)
+      into v_job
+      from public.jobs where id = v_alert->>'jobId';
   else
     select (data::jsonb - 'images' - 'closeImages' - 'notes') || jsonb_build_object('id', id)
       into v_job
       from public.jobs where id = split_part(e.ref, ':', 1);
+    if e.kind = 'job_note' and split_part(e.ref, ':', 2) ~ '^\d{1,6}$' then
+      v_n := split_part(e.ref, ':', 2)::int;
+      select jsonb_build_object(
+               'sender', n->>'sender', 'text', n->>'text', 'hasImage', coalesce(n->>'image', '') <> '')
+        into v_note
+        from public.jobs, lateral (select data::jsonb->'notes'->(v_n - 1) as n) x
+        where id = split_part(e.ref, ':', 1);
+    end if;
   end if;
   select coalesce(jsonb_agg(jsonb_build_object(
            'endpoint', endpoint, 'p256dh', p256dh, 'auth', auth, 'name', user_name, 'role', user_role)), '[]'::jsonb)
@@ -831,7 +891,7 @@ begin
   return jsonb_build_object(
     'id', e.id, 'kind', e.kind, 'ref', e.ref, 'actor', e.actor,
     'age_ms', (extract(epoch from (now() - e.created_at)) * 1000)::bigint,
-    'job', v_job, 'chat', v_chat, 'subs', v_subs,
+    'job', v_job, 'chat', v_chat, 'alert', v_alert, 'note', v_note, 'subs', v_subs,
     'vapid', (select jsonb_build_object(
                 'publicKey', max(value) filter (where key = 'push_vapid_public'),
                 'privateKey', max(value) filter (where key = 'push_vapid_private'),

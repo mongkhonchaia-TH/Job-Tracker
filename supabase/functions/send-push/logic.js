@@ -4,6 +4,9 @@
 //   job_new       new job            -> everyone except the person who sent it (same as the in-app toast)
 //   job_accepted  job accepted       -> the person who created the job
 //   job_done      job closed         -> the person who created the job
+//   job_cancelled job cancelled      -> everyone except the person who cancelled (same as the in-app toast)
+//   job_note      chat inside a job  -> everyone except the sender (same as the in-app toast)
+//   followup      "ตามงาน" button    -> Electrical and visitors, except the sender (same as the in-app alert)
 //   chat          team chat message  -> everyone except the sender
 //   sched_soon    appointment in 15 minutes -> Electrical
 //   overdue       job late over 30 minutes  -> Electrical (same as the in-app alert)
@@ -58,6 +61,22 @@ export function buildNotification(ev) {
     };
   }
 
+  if (ev.kind === 'followup') {
+    const a = ev.alert;
+    if (!a) return null;
+    const fj = ev.job || {};
+    if (CLOSED.has(fj.status)) return null;
+    const fLabel = clip(a.jobLabel || fj.jobLabel, 60) || 'ใบงาน';
+    return {
+      title: `ตามงาน: ${fLabel}`,
+      body: [`${clip(a.sender, 40) || '-'} ตามงาน`, a.booth || fj.booth ? `บูธ ${clip(a.booth || fj.booth, 30)}` : '', clip(a.message, 120)].filter(Boolean).join(' · '),
+      tag: `followup-${ev.ref}`,
+      data: { jobId: a.jobId, quietIfOpen: true },
+      ttl: 3600,
+      audience: { type: 'roles', roles: ['Electrical', 'ผู้เยี่ยมชม'], exclude: a.sender || ev.actor },
+    };
+  }
+
   const j = ev.job;
   if (!j) return null;
   const label = clip(j.jobLabel, 60) || 'ใบงาน';
@@ -91,6 +110,25 @@ export function buildNotification(ev) {
         tag, data, ttl: 12 * 3600,
         audience: { type: 'name', name: j.createdBy, exclude: ev.actor },
       };
+    case 'job_cancelled':
+      return {
+        title: `ยกเลิกใบงาน: ${label}`,
+        body: [`ยกเลิกโดย: ${j.cancelledBy || ev.actor || '-'}`, `เหตุผล: ${clip(j.cancelReason, 80) || '-'}`, booth].filter(Boolean).join(' · '),
+        tag, data, ttl: 12 * 3600,
+        audience: { type: 'all', exclude: ev.actor || j.cancelledBy },
+      };
+    case 'job_note': {
+      const n = ev.note;
+      if (!n) return null;
+      const text = clip(n.text, 140);
+      return {
+        title: `แชทใน${label}${j.booth ? ` [บูธ ${clip(j.booth, 30)}]` : ''}`,
+        body: `${clip(n.sender, 40) || '-'}: ${text ? (n.hasImage ? `${text} (แนบรูปภาพ)` : text) : 'ส่งรูปภาพในใบงาน'}`,
+        tag: `jobnote-${ev.ref}`,
+        data, ttl: 6 * 3600,
+        audience: { type: 'all', exclude: n.sender || ev.actor },
+      };
+    }
     case 'sched_soon':
       if (CLOSED.has(j.status)) return null;
       return {
@@ -124,6 +162,7 @@ export function pickRecipients(subs, audience) {
     if (exclude && key === exclude) return false;
     if (audience.type === 'all') return true;
     if (audience.type === 'role') return s.role === audience.role;
+    if (audience.type === 'roles') return audience.roles.includes(s.role);
     if (audience.type === 'name') return Boolean(key) && key === nameKey(audience.name);
     return false;
   });

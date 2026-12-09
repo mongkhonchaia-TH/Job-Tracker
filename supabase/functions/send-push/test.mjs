@@ -75,6 +75,15 @@ ok('appointment soon: Electrical only, with date', n.title === 'อีก 15 น
 ok('appointment soon stays visible even with the app open', n.data.quietIfOpen === undefined);
 n = buildNotification({ kind: 'overdue', ref: 'job_1:1', actor: '', age_ms: 0, job });
 ok('overdue: Electrical only', n.title === 'งานล่าช้าเกิน 30 นาที: ใบงานพิมพ์ครั้งที่ 5' && ends(n) === 'e2,e4');
+n = buildNotification({ kind: 'job_cancelled', ref: 'job_1:111', actor: 'แอน', age_ms: 0, job: { ...job, status: 'ยกเลิกใบงาน', cancelledBy: 'แอน', cancelReason: 'ลูกค้ายกเลิก' } });
+ok('cancelled: everyone except who cancelled, with reason', n.title === 'ยกเลิกใบงาน: ใบงานพิมพ์ครั้งที่ 5' && n.body === 'ยกเลิกโดย: แอน · เหตุผล: ลูกค้ายกเลิก · บูธ A12' && ends(n) === 'e2,e4,e5', n.body + ' ' + ends(n));
+n = buildNotification({ kind: 'job_note', ref: 'job_1:3', actor: 'ก๊อฟ', age_ms: 0, job, note: { sender: 'ก๊อฟ', text: 'ขอปลั๊กเพิ่ม', hasImage: false } });
+ok('job chat: like the in-app toast, everyone except the sender', n.title === 'แชทในใบงานพิมพ์ครั้งที่ 5 [บูธ A12]' && n.body === 'ก๊อฟ: ขอปลั๊กเพิ่ม' && ends(n) === 'e1,e3,e4,e5' && n.data.jobId === 'job_1', n.title + ' ' + ends(n));
+n = buildNotification({ kind: 'job_note', ref: 'job_1:4', actor: 'บิ๊ก', age_ms: 0, job, note: { sender: 'บิ๊ก', text: '', hasImage: true } });
+ok('job chat photo only', n.body === 'บิ๊ก: ส่งรูปภาพในใบงาน' && n.tag === 'jobnote-job_1:4');
+n = buildNotification({ kind: 'followup', ref: 'alt_1', actor: 'แอน', age_ms: 0, job, alert: { sender: 'แอน', jobId: 'job_1', jobLabel: 'ใบงานพิมพ์ครั้งที่ 5', booth: 'A12', message: 'ปลั๊กไฟไม่ติด (ติดตามครั้งที่ 2)' } });
+ok('follow-up: Electrical and visitors, not the sender', n.title === 'ตามงาน: ใบงานพิมพ์ครั้งที่ 5' && n.body === 'แอน ตามงาน · บูธ A12 · ปลั๊กไฟไม่ติด (ติดตามครั้งที่ 2)' && ends(n) === 'e2,e4,e5', n.body + ' ' + ends(n));
+ok('follow-up of a closed job: nothing', buildNotification({ kind: 'followup', ref: 'a', age_ms: 0, job: { ...job, status: 'งานเสร็จแล้ว' }, alert: { sender: 'แอน', jobId: 'job_1' } }) === null);
 ok('overdue of a closed job: nothing', buildNotification({ kind: 'overdue', ref: 'x', age_ms: 0, job: { ...job, status: 'งานเสร็จแล้ว' } }) === null);
 ok('event older than 10 minutes: nothing', buildNotification({ kind: 'job_new', ref: 'x', age_ms: 11 * 60000, job }) === null);
 ok('job deleted (reset): nothing', buildNotification({ kind: 'job_new', ref: 'x', age_ms: 0, job: null }) === null);
