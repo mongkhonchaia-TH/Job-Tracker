@@ -1,0 +1,245 @@
+// อ่านข้อความใบงานที่แชร์/คัดลอกมาจาก LINE แล้วแยก บูธ / ประเภทงาน / วัน-เวลานัด / รายละเอียด
+// ใช้ได้ทั้งในหน้าเว็บ (window.LineParse) และในการทดสอบด้วย Node (require)
+// หลักการ: ไม่แน่ใจให้เว้นว่างดีกว่าเดาผิด ผู้ส่งใบงานแก้ได้ทุกช่องก่อนกดส่ง
+(function (root) {
+  'use strict';
+
+  // ---------- คำที่ใช้จัดประเภท (เพิ่มคำใหม่ได้ที่นี่) ----------
+  // เรียงตามลำดับความสำคัญ: นัดหมาย > เร่งด่วน > แก้ไข > เพิ่มเติม > ทั่วไป
+  const URGENT_WORDS = ['ด่วน', 'ไฟดับ', 'ไม่มีไฟ', 'ไฟไม่ติด', 'ไฟไม่เข้า', 'ไฟไม่มา', 'ใช้ไม่ได้', 'ช็อต', 'ช๊อต', 'ช็อท', 'ช้อต',
+    'ทริป', 'ทริบ', 'ตัดบ่อย', 'เบรกเกอร์ตัด', 'เบรคเกอร์ตัด', 'เบรกเกอร์ทริป', 'เบรคเกอร์ทริป', 'ไฟตก', 'ไฟรั่ว', 'ไฟดูด',
+    'ไฟกระพริบ', 'ไฟกะพริบ', 'ไหม้', 'ควัน'];
+  const CHANGE_WORDS = ['แก้', 'เก็บ', 'ย้าย', 'เปลี่ยน', 'ถอด', 'รื้อ', 'ลดขนาด', 'ลด', 'ปรับ'];
+  const ADD_WORDS = ['เพิ่ม'];
+  // ตัวอักษรนำหน้าตัวเลขที่เป็นชนิดสาย/อุปกรณ์/หน่วย ไม่ใช่เลขบูธ
+  const NOT_BOOTH_PREFIXES = new Set(['VCT', 'THW', 'NYY', 'VAF', 'IEC', 'MCB', 'MCCB', 'RCBO', 'RCD', 'ELCB', 'LED', 'NO', 'QTY',
+    'PCS', 'SQ', 'MM', 'CM', 'KW', 'KVA', 'HP', 'AC', 'DC', 'TV', 'PC']);
+
+  const CATEGORY = { appt: 'งานนัดหมาย', urgent: 'งานเร่งด่วน', change: 'งานแก้ไข', add: 'งานเพิ่มเติม', general: 'งานทั่วไป' };
+
+  // ---------- ตัวช่วย ----------
+  const THAI_DIGITS = '๐๑๒๓๔๕๖๗๘๙';
+  function normalizeDigits(s) {
+    return s.replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d)));
+  }
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  function validDate(y, m, d) {
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+  function toYear(yStr, now) {
+    if (!yStr) return now.getFullYear();
+    let y = parseInt(yStr, 10);
+    if (y < 100) y += y >= 40 ? 2500 : 2000; // 69 -> 2569 (พ.ศ.), 26 -> 2026
+    if (y > 2400) y -= 543;
+    return y;
+  }
+
+  // คำเลขไทย 1-12 (ชั่วโมง)
+  const HOUR_WORDS = { 'หนึ่ง': 1, 'นึง': 1, 'สอง': 2, 'สาม': 3, 'สี่': 4, 'ห้า': 5, 'หก': 6, 'เจ็ด': 7, 'แปด': 8, 'เก้า': 9,
+    'สิบ': 10, 'สิบเอ็ด': 11, 'สิบสอง': 12 };
+  const HOUR = '(สิบเอ็ด|สิบสอง|สิบ|หนึ่ง|นึง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|\\d{1,2})';
+  // นาที: "ครึ่ง", คำเลขที่ลงท้ายด้วยสิบ/สิบห้า (เช่น ห้าสิบ, สี่สิบห้า), หรือ ตัวเลข/คำเลข + "นาที"
+  const UNIT_WORD = '(?:เอ็ด|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า)';
+  const MIN = `(ครึ่ง|(?:\\d{1,2}|(?:(?:ยี่|สาม|สี่|ห้า)?สิบ)?${UNIT_WORD}?)\\s*นาที|(?:ยี่|สาม|สี่|ห้า)?สิบ(?:ห้า)?)`;
+
+  function hourValue(s) {
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    return HOUR_WORDS[s];
+  }
+  function thaiNumber(s) { // 0-59
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    const units = { 'เอ็ด': 1, 'หนึ่ง': 1, 'สอง': 2, 'สาม': 3, 'สี่': 4, 'ห้า': 5, 'หก': 6, 'เจ็ด': 7, 'แปด': 8, 'เก้า': 9 };
+    let n = 0;
+    const m = s.match(/^(?:(ยี่|สาม|สี่|ห้า)?(สิบ))?(.*)$/);
+    if (m && m[2]) n += m[1] ? { 'ยี่': 2, 'สาม': 3, 'สี่': 4, 'ห้า': 5 }[m[1]] * 10 : 10;
+    const rest = m ? m[3] : s;
+    if (rest) {
+      if (units[rest] === undefined) return null;
+      n += units[rest];
+    }
+    return n;
+  }
+  function minuteValue(s) {
+    if (!s) return 0;
+    if (s === 'ครึ่ง') return 30;
+    const n = thaiNumber(s.replace(/\s*นาที$/, ''));
+    return n !== null && n >= 0 && n <= 59 ? n : null;
+  }
+  function clock(h, m) {
+    if (h === null || h === undefined || isNaN(h) || h < 0 || h > 23 || m === null || m < 0 || m > 59) return null;
+    return `${pad(h)}:${pad(m)}`;
+  }
+
+  // หาเวลาทุกแบบในข้อความ: คืน [{ index, end, time, unclear }]
+  function findTimes(s) {
+    const out = [];
+    const add = (m, time, unclear) => out.push({ index: m.index, end: m.index + m[0].length, time: time || '', unclear: Boolean(unclear) });
+    let m;
+
+    // บ่าย: บ่ายโมง, บ่ายสาม, บ่าย 3 โมงครึ่ง, บ่ายสามห้าสิบ, บ่าย 3.20
+    const reAfternoon = new RegExp(`บ่าย\\s*(?:(โมง)|${HOUR}\\s*(?:โมง)?)\\s*(?:[:.]\\s*(\\d{2})|${MIN})?`, 'g');
+    while ((m = reAfternoon.exec(s))) {
+      let h = m[1] ? 1 : hourValue(m[2]);
+      if (h >= 1 && h <= 6) h += 12;
+      const min = m[3] ? parseInt(m[3], 10) : minuteValue(m[4]);
+      add(m, clock(h, min));
+    }
+    // ทุ่ม: ทุ่มนึง, 2 ทุ่ม, สองทุ่มครึ่ง
+    const reEvening = new RegExp(`(?:${HOUR}\\s*ทุ่ม|ทุ่ม\\s*(?:นึง|หนึ่ง)?)\\s*${MIN}?`, 'g');
+    while ((m = reEvening.exec(s))) {
+      const n = m[1] ? hourValue(m[1]) : 1;
+      add(m, n >= 1 && n <= 5 ? clock(18 + n, minuteValue(m[2])) : null);
+    }
+    // ตี 1-5
+    const reNight = new RegExp(`ตี\\s*${HOUR}\\s*${MIN}?`, 'g');
+    while ((m = reNight.exec(s))) {
+      const n = hourValue(m[1]);
+      if (n >= 1 && n <= 5) add(m, clock(n, minuteValue(m[2])));
+    }
+    // เที่ยง / เที่ยงคืน
+    const reNoon = new RegExp(`เที่ยง(คืน)?\\s*${MIN}?`, 'g');
+    while ((m = reNoon.exec(s))) add(m, clock(m[1] ? 0 : 12, minuteValue(m[2])));
+    // X โมง (เช้า/เย็น/ตรง) (นาที) (เย็น)
+    const reHour = new RegExp(`(?<!บ่าย\\s*)${HOUR}\\s*โมง\\s*(เช้า|เย็น|ตรง)?\\s*${MIN}?\\s*(เช้า|เย็น)?`, 'g');
+    while ((m = reHour.exec(s))) {
+      if (/บ่าย\s*$/.test(s.slice(0, m.index))) continue;
+      const n = hourValue(m[1]);
+      const part = m[2] || m[4] || '';
+      const min = minuteValue(m[3]);
+      let h = null;
+      let unclear = false;
+      if (part === 'เช้า') h = n >= 1 && n <= 12 ? n : null;
+      else if (part === 'เย็น') h = n >= 1 && n <= 11 ? n + 12 : null;
+      else if (n >= 13 && n <= 23) h = n;
+      else if (n >= 7 && n <= 12) h = n;
+      else unclear = true; // 1-6 โมง: เช้าหรือบ่ายไม่ชัด
+      add(m, unclear ? null : clock(h, min), unclear);
+    }
+    // 15:50 / 15.50 น. (ไม่นับขนาดสาย 2x2.50 หรือ 1.50 เมตร)
+    const reClock = /(?<![\dx×*.:\/])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![\d])(?!\s*(?:เมตร|ม\.|มม|ซม|mm|cm|sq|ตร|A\b|แอมป์|V\b|โวลต์))/g;
+    while ((m = reClock.exec(s))) {
+      if (/(บ่าย|ตี)\s*$/.test(s.slice(0, m.index))) continue; // ส่วนหนึ่งของ "บ่าย 3.20" ที่นับไปแล้ว
+      add(m, clock(parseInt(m[1], 10), parseInt(m[2], 10)));
+    }
+    // 15 นาฬิกา
+    const reOclock = /(?<![\d.])(\d{1,2})\s*นาฬิกา/g;
+    while ((m = reOclock.exec(s))) add(m, clock(parseInt(m[1], 10), 0));
+
+    // ซ้อนกัน: เก็บอันที่เริ่มก่อน / ยาวกว่า
+    out.sort((a, b) => a.index - b.index || (b.end - b.index) - (a.end - a.index));
+    const kept = [];
+    for (const t of out) {
+      if (kept.length && t.index < kept[kept.length - 1].end) continue;
+      kept.push(t);
+    }
+    return kept;
+  }
+
+  const MONTHS = [
+    ['ม.ค.', 'มกรา'], ['ก.พ.', 'กุมภา'], ['มี.ค.', 'มีนา'], ['เม.ย.', 'เมษา'], ['พ.ค.', 'พฤษภา'], ['มิ.ย.', 'มิถุนา'],
+    ['ก.ค.', 'กรกฎา'], ['ส.ค.', 'สิงหา'], ['ก.ย.', 'กันยา'], ['ต.ค.', 'ตุลา'], ['พ.ย.', 'พฤศจิกา'], ['ธ.ค.', 'ธันวา']
+  ];
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const MONTH_RE = MONTHS.map(([a, b]) => `${esc(a)}|${b}(?:คม|ยน|พันธ์)?`).join('|');
+
+  function findDate(s, now) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const shift = (days) => ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days));
+    if (/มะรืน/.test(s)) return shift(2);
+    if (/พรุ่งนี้/.test(s)) return shift(1);
+    let m = s.match(/(?<![\d\/.])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?![\d\/])/);
+    if (m) {
+      const y = toYear(m[3], now), mo = parseInt(m[2], 10), d = parseInt(m[1], 10);
+      if (validDate(y, mo, d)) return `${y}-${pad(mo)}-${pad(d)}`;
+    }
+    m = s.match(new RegExp(`(?<!\\d)(\\d{1,2})\\s*(${MONTH_RE})\\s*(\\d{2,4})?(?!\\d)`));
+    if (m) {
+      const mo = MONTHS.findIndex(([a, b]) => m[2] === a || m[2].startsWith(b)) + 1;
+      const y = toYear(m[3], now), d = parseInt(m[1], 10);
+      if (mo > 0 && validDate(y, mo, d)) return `${y}-${pad(mo)}-${pad(d)}`;
+    }
+    m = s.match(/วันที่\s*(\d{1,2})(?![\d\/])/);
+    if (m) {
+      const d = parseInt(m[1], 10);
+      if (validDate(now.getFullYear(), now.getMonth() + 1, d)) return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(d)}`;
+    }
+    if (/วันนี้/.test(s)) return shift(0);
+    return '';
+  }
+
+  // เลขบูธ: ตัวอักษร 1-3 ตัว + ตัวเลข เช่น HA 11, HA5, JK45, hc-10 (ไม่นับ 5A, 15A/S, VCT 2x2.5)
+  function findBooths(s) {
+    const re = /(?<![A-Za-z0-9\/])([A-Za-z]{1,3})[ \-]?(\d{1,4})(?![A-Za-z0-9\/])(?![.x×*]\d)/g;
+    const found = [];
+    let m;
+    while ((m = re.exec(s))) {
+      const prefix = m[1].toUpperCase();
+      if (NOT_BOOTH_PREFIXES.has(prefix)) continue;
+      const before = s.slice(Math.max(0, m.index - 16), m.index);
+      const preferred = /(บูธ|booth|คูหา)\s*(?:no\.?|เลขที่|ที่|:)?\s*$/i.test(before);
+      found.push({ code: prefix + m[2], preferred, index: m.index });
+    }
+    found.sort((a, b) => (b.preferred - a.preferred) || (a.index - b.index));
+    return [...new Set(found.map((f) => f.code))];
+  }
+
+  function cleanText(raw) {
+    let s = String(raw || '').replace(/\r\n?/g, '\n').replace(/[​-‍﻿]/g, '').replace(/ /g, ' ');
+    s = normalizeDigits(s);
+    s = s.replace(/(^|[\s,(])@[^\s@,]+/g, '$1'); // ชื่อที่แท็กใน LINE
+    return s.split('\n').map((line) => line.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function firstWord(s, words) {
+    let best = null;
+    for (const w of words) {
+      const i = s.indexOf(w);
+      if (i >= 0 && (best === null || i < best.i)) best = { i, w };
+    }
+    return best ? best.w : '';
+  }
+
+  function parseLineJob(raw, now) {
+    now = now || new Date();
+    const text = cleanText(raw);
+    const booths = findBooths(text);
+
+    // นัดหมาย: มีคำว่า "นัด" (ไม่ใช่ "ถนัด") หรือมีเวลาต่อจาก "ตอน"/"เวลา"
+    const times = findTimes(text);
+    const apptWord = text.search(/(?<!ถ)นัด/);
+    let picked = null;
+    if (apptWord >= 0) {
+      picked = times.find((t) => t.index >= apptWord) || times[0] || null;
+    } else {
+      picked = times.find((t) => /(ตอน|เวลา)\s*$/.test(text.slice(Math.max(0, t.index - 8), t.index))) || null;
+    }
+    const isAppointment = apptWord >= 0 || picked !== null;
+    const scheduledTime = isAppointment && picked && picked.time ? picked.time : '';
+    const scheduledDate = isAppointment ? (findDate(text, now) || ymd(now)) : '';
+
+    let category = CATEGORY.general;
+    let reason = '';
+    if (isAppointment) { category = CATEGORY.appt; reason = apptWord >= 0 ? 'นัด' : 'เวลา'; }
+    else if ((reason = firstWord(text, URGENT_WORDS))) category = CATEGORY.urgent;
+    else if ((reason = firstWord(text, CHANGE_WORDS))) category = CATEGORY.change;
+    else if ((reason = firstWord(text, ADD_WORDS))) category = CATEGORY.add;
+
+    return {
+      text,
+      booth: booths[0] || '',
+      booths,
+      category,
+      reason,
+      isAppointment,
+      scheduledDate,
+      scheduledTime,
+      timeUnclear: isAppointment && !scheduledTime
+    };
+  }
+
+  const api = { parseLineJob, findBooths, findTimes, findDate, cleanText };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.LineParse = api;
+})(typeof window !== 'undefined' ? window : this);
