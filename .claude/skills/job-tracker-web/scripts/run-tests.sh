@@ -9,12 +9,14 @@
 #   test-line-parse.js  reading a job copied/shared from LINE: booth, category, appointment time (no browser)
 #   test7.js  sharing from LINE into the new-job form (paste, button, Android share menu, login, roles)
 #   test8.js  list order: open jobs on top, closed jobs below by close time (latest first)
+#   test-booth-items.js  booth history: reading added/removed items and quantities from job text (no browser)
+#   test9.js  booth history popup: grouping, totals, status, search, CSV, LINE copy, live update, entry points
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). test2.js takes ~2 minutes (waits for an appointment alert).
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 "$here/setup.sh" >/dev/null || exit 1
 cd "$here"
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js)
 failed=0
 for t in "${tests[@]}"; do
   out=$(timeout 600 node "$t" 2>&1); code=$?

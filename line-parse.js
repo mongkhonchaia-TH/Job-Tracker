@@ -239,7 +239,87 @@
     };
   }
 
-  const api = { parseLineJob, findBooths, findTimes, findDate, cleanText };
+  // ---------- ประวัติบูธ: อ่านว่า "เพิ่ม/เก็บ อะไร กี่ชิ้น" จากข้อความใบงาน ----------
+  // ไม่แน่ใจให้ข้ามดีกว่าเดาผิด: อ่านไม่ออกก็ยังเห็นใบงานนั้นใน "ทุกงาน" พร้อมข้อความเต็ม
+  const ITEM_VERBS = [
+    { w: 'เพิ่ม', kind: 'add' },
+    { w: 'เก็บ', kind: 'remove' }, { w: 'ถอด', kind: 'remove' }, { w: 'รื้อ', kind: 'remove' }
+  ];
+  const ITEM_UNITS = 'ตัว|ดวง|จุด|ชุด|อัน|เส้น|ตู้|ช่อง|หัว|ลูก|แผง|ม้วน|เมตร';
+  const NUM_WORDS = { 'หนึ่ง': 1, 'นึง': 1, 'สอง': 2, 'สาม': 3, 'สี่': 4, 'ห้า': 5, 'หก': 6, 'เจ็ด': 7, 'แปด': 8, 'เก้า': 9, 'สิบ': 10 };
+  const QTY_RE = new RegExp(
+    `(?:จำนวน\\s*)?(?<![\\d.])(\\d{1,4}|${Object.keys(NUM_WORDS).join('|')})\\s*(${ITEM_UNITS})` +
+    `|(?<![\\dA-Za-z])[x×]\\s*(\\d{1,4})(?![\\d.])`);
+  // คำที่บอกว่าชื่ออุปกรณ์จบแล้ว
+  const ITEM_STOPS = ['ลงให้', 'ให้', 'ลง', 'ค่ะ', 'คะ', 'ครับ', 'นะ', 'ลูกค้า', 'รบกวน', 'ตรง', 'หน้า', 'จุดที่', 'ด้วย', 'ก่อน',
+    'หน่อย', 'เพราะ', 'เนื่องจาก', 'ที่', 'ไว้', 'เพื่อ', 'สำหรับ', 'ใน', 'ไป', 'จ้า', 'จ้ะ', 'ค่า', 'ขอบคุณ'];
+
+  function normalizeBooth(s) {
+    return String(s || '').toUpperCase().replace(/[\s\-_.]/g, '');
+  }
+
+  function stripBoothCodes(s) {
+    s = s.replace(/(?<![A-Za-z0-9\/])([A-Za-z]{1,3})[ \-]?(\d{1,4})(?![A-Za-z0-9\/])(?![.x×*]\d)/g, (m, p) => {
+      const P = p.toUpperCase();
+      return (P === 'X' || NOT_BOOTH_PREFIXES.has(P)) ? m : ' ';
+    });
+    return s.replace(/(บูธ|booth|คูหา)\s*(no\.?|เลขที่|:)?/gi, ' ');
+  }
+
+  function readItem(kind, rest) {
+    rest = rest.replace(/^\s*เติม/, ''); // "เพิ่มเติม" ไม่ใช่การเพิ่มของ
+    let stop = rest.length;
+    for (const w of ITEM_STOPS) {
+      const i = rest.indexOf(w);
+      if (i >= 0 && i < stop) stop = i;
+    }
+    const q = QTY_RE.exec(rest);
+    let nameEnd = stop;
+    let qty = 1, unit = '', qtyGuessed = true;
+    if (q && (q.index < stop || q.index - stop <= 12)) {
+      if (q.index < stop) nameEnd = q.index;
+      if (q[3]) qty = parseInt(q[3], 10);
+      else { qty = /^\d+$/.test(q[1]) ? parseInt(q[1], 10) : NUM_WORDS[q[1]]; unit = q[2]; }
+      qtyGuessed = false;
+    }
+    const name = rest.slice(0, nameEnd).replace(/\s+/g, ' ').replace(/^[\s:\-]+|[\s:\-.]+$/g, '').slice(0, 40).trim();
+    if (!name || !qty) return null;
+    return { kind, name, qty, unit, qtyGuessed };
+  }
+
+  function parseBoothItems(raw) {
+    const text = stripBoothCodes(cleanText(raw));
+    const out = [];
+    let lastKind = '';
+    for (const part of text.split(/และ|กับ|[\n,;]/)) {
+      // ตำแหน่งคำกริยาทั้งหมดในท่อนนี้ (ไม่นับ "ไม่ต้องเก็บ")
+      const hits = [];
+      for (const v of ITEM_VERBS) {
+        let i = part.indexOf(v.w);
+        while (i >= 0) {
+          if (!/ไม่(ต้อง)?\s*$/.test(part.slice(Math.max(0, i - 8), i))) hits.push({ i, len: v.w.length, kind: v.kind });
+          i = part.indexOf(v.w, i + 1);
+        }
+      }
+      hits.sort((a, b) => a.i - b.i);
+      if (!hits.length) {
+        if (lastKind && QTY_RE.test(part)) {
+          const it = readItem(lastKind, part);
+          if (it) out.push(it);
+        }
+        continue;
+      }
+      hits.forEach((h, k) => {
+        const end = k + 1 < hits.length ? hits[k + 1].i : part.length;
+        lastKind = h.kind;
+        const it = readItem(h.kind, part.slice(h.i + h.len, end));
+        if (it) out.push(it);
+      });
+    }
+    return out;
+  }
+
+  const api = { parseLineJob, findBooths, findTimes, findDate, cleanText, parseBoothItems, normalizeBooth };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LineParse = api;
 })(typeof window !== 'undefined' ? window : this);

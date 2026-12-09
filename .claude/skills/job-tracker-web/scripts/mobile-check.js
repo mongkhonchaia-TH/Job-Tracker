@@ -78,6 +78,7 @@ const DEVICES = ['iPhone SE', 'iPhone 13', 'iPhone 13 landscape', 'Galaxy S9+', 
 
     const popups = {
       summaryModal: () => openSummaryModal(),
+      boothHistoryModal: () => { openBoothHistory(); setBoothHistoryMode('all'); },
       settingsModal: () => openSettingsModal(),
       resetModal: () => openResetModal(),
       editJobModal: () => openEditJobModal(jobs[0].id),

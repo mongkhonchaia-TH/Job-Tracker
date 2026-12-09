@@ -1069,6 +1069,7 @@
           <option value="done">เฉพาะงานที่เสร็จแล้ว</option>
           <option value="cancelled">เฉพาะใบงานที่ถูกยกเลิก</option>
         </select>
+        <button id="summaryBoothHistoryBtn" type="button" onclick="openBoothHistory()" class="px-3 py-2 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-xs font-semibold">ประวัติบูธ</button>
         <button onclick="closeModal('summaryModal')" class="px-3 py-2 rounded-xl glass-sub text-xs font-semibold">ปิด</button>
       </div>
     </div>
@@ -1077,6 +1078,31 @@
       <button onclick="copySummaryForLine()" class="px-4 py-2.5 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white font-bold text-xs">คัดลอกสรุปละเอียดส่ง LINE</button>
       <button onclick="exportJobsPDF()" class="px-4 py-2.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white font-bold text-xs">บันทึก PDF / พิมพ์รายงาน</button>
       <button onclick="exportJobsCSV()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">ดาวน์โหลดไฟล์ Excel (CSV)</button>
+    </div>
+  </div>
+</div>
+
+<div id="boothHistoryModal" class="hidden ios-sheet fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="glass-panel rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col p-4 sm:p-6 shadow-2xl">
+    <div class="flex justify-between items-start gap-2 mb-3">
+      <div class="min-w-0">
+        <h3 class="font-bold text-lg">ประวัติบูธ</h3>
+        <p id="boothHistoryTimestamp" class="text-xs theme-muted"></p>
+      </div>
+      <button onclick="closeModal('boothHistoryModal')" class="shrink-0 px-3 py-2 rounded-xl glass-sub text-xs font-semibold">ปิด</button>
+    </div>
+    <div class="flex flex-wrap gap-2 mb-2">
+      <input id="boothHistorySearch" type="text" oninput="scheduleBoothHistoryRender()" placeholder="ค้นหาเลขบูธ เช่น HA11" class="flex-1 min-w-[160px] p-2 rounded-xl glass-input text-base sm:text-sm" />
+      <div class="flex p-1 rounded-2xl glass-sub text-xs font-semibold shrink-0">
+        <button id="boothModeItems" type="button" onclick="setBoothHistoryMode('items')" class="px-3.5 py-1.5 rounded-xl bg-white text-tint-700 shadow-sm transition">เพิ่ม / เก็บ</button>
+        <button id="boothModeAll" type="button" onclick="setBoothHistoryMode('all')" class="px-3.5 py-1.5 rounded-xl theme-muted hover:opacity-80 transition">ทุกงาน</button>
+      </div>
+    </div>
+    <p id="boothHistoryCount" class="text-xs theme-muted mb-2"></p>
+    <div id="boothHistoryList" class="flex-1 overflow-y-auto smooth-scroll-box text-sm pr-1 grid gap-2.5 grid-cols-1 sm:grid-cols-2 content-start"></div>
+    <div class="pt-3 mt-3 border-t flex flex-wrap gap-2 justify-end" style="border-color: var(--border);">
+      <button id="boothHistoryLineBtn" type="button" onclick="copyBoothHistoryForLine()" class="px-4 py-2.5 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white font-bold text-xs">คัดลอกส่ง LINE</button>
+      <button id="boothHistoryCsvBtn" type="button" onclick="exportBoothHistoryCSV()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">ดาวน์โหลดไฟล์ Excel (CSV)</button>
     </div>
   </div>
 </div>
@@ -3644,7 +3670,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      ['onlineUserModal', 'lightboxModal', 'lineShareModal', 'keySetupModal', 'editJobModal', 'cancelJobModal', 'closeJobModal', 'summaryModal', 'settingsModal', 'resetModal'].forEach(id => {
+      ['onlineUserModal', 'lightboxModal', 'lineShareModal', 'keySetupModal', 'editJobModal', 'cancelJobModal', 'closeJobModal', 'summaryModal', 'boothHistoryModal', 'settingsModal', 'resetModal'].forEach(id => {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) closeModal(id);
       });
@@ -5082,6 +5108,7 @@
 
   function renderJobs() {
     if (!currentUser) return;
+    if (boothHistoryIsOpen()) scheduleBoothHistoryRender();
     const container = document.getElementById('jobsList');
     if (!container) return;
 
@@ -5092,6 +5119,7 @@
     const activeSelEnd = activeInputId ? activeEl.selectionEnd : null;
 
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const qBooth = boothKey(q);
     const now = Date.now();
 
     let filtered = jobs.filter(j => {
@@ -5110,6 +5138,7 @@
       filtered = filtered.filter(j =>
         (j.jobLabel || '').toLowerCase().includes(q) ||
         (j.booth || '').toLowerCase().includes(q) ||
+        (qBooth && boothKey(j.booth).includes(qBooth)) ||
         (j.details || '').toLowerCase().includes(q) ||
         (j.createdBy || '').toLowerCase().includes(q) ||
         (j.acceptedBy || '').toLowerCase().includes(q) ||
@@ -5342,7 +5371,7 @@
 
         <div class="flex items-start gap-3 mb-2">
           ${j.booth ? `
-          <div class="shrink-0 min-w-[58px] max-w-[96px] px-2 py-1.5 rounded-2xl text-center" style="background: ${catStyle.tint};">
+          <div data-booth-history role="button" tabindex="0" title="ดูประวัติบูธ" onclick="event.stopPropagation(); openBoothHistory(${jsArg(j.booth)})" class="shrink-0 min-w-[58px] max-w-[96px] px-2 py-1.5 rounded-2xl text-center cursor-pointer" style="background: ${catStyle.tint};">
             <div class="text-[10px] font-semibold theme-muted leading-none">บูธ</div>
             <div class="jt-booth-num text-xl leading-tight break-all ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.booth)}</div>
           </div>` : ''}
@@ -5892,6 +5921,211 @@
   }
 
   // ==================== DETAILED SUMMARY, PDF/CSV EXPORT & FULL SUPABASE DISK RESET ====================
+  // ==================== ประวัติบูธ ====================
+  // รวมจากใบงานอัตโนมัติ (ไม่เก็บข้อมูลเพิ่มในฐานข้อมูล): บูธไหน เพิ่ม/เก็บ อะไร กี่ชิ้น เมื่อไร
+  let boothHistoryMode = 'items'; // 'items' = เฉพาะเพิ่ม/เก็บ, 'all' = ทุกงาน
+  let boothHistoryTimer = null;
+  const boothItemsCache = new Map(); // job id -> { details, items }
+
+  function boothKey(s) {
+    // สำเนาเก่าของ line-parse.js (แคชในเครื่อง) อาจยังไม่มีฟังก์ชันนี้: ใช้วิธีเดียวกันแทน
+    return window.LineParse && LineParse.normalizeBooth ? LineParse.normalizeBooth(s) : String(s || '').toUpperCase().replace(/[\s\-_.]/g, '');
+  }
+  function boothItemsOf(j) {
+    const details = j.details || '';
+    const hit = boothItemsCache.get(j.id);
+    if (hit && hit.details === details) return hit.items;
+    const items = window.LineParse && LineParse.parseBoothItems && details ? LineParse.parseBoothItems(details) : [];
+    boothItemsCache.set(j.id, { details, items });
+    return items;
+  }
+  function boothRowTime(j) {
+    return j.status === 'งานเสร็จแล้ว'
+      ? (Number(j.completedAt) || Number(j.updatedAt) || Number(j.createdAt) || 0)
+      : (Number(j.createdAt) || 0);
+  }
+  function boothTimeText(t) {
+    if (!t) return '-';
+    const d = new Date(t);
+    return `${d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })} ${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  function boothStatusText(j, kind) {
+    if (j.status === 'งานเสร็จแล้ว') return kind === 'add' ? 'ติดตั้งแล้ว' : kind === 'remove' ? 'เก็บแล้ว' : 'เสร็จแล้ว';
+    if (j.status === 'กำลังทำ') return 'กำลังทำ';
+    return 'รอช่าง';
+  }
+
+  // กลุ่มตามบูธ: [{ key, rows:[{ job, item|null, time }], totals:{ add:[[name,qty]], remove:[[name,qty]] }, jobCount, latest }]
+  function boothHistoryGroups(mode, query) {
+    const qKey = boothKey(query);
+    const groups = new Map();
+    jobs.forEach(j => {
+      if (j.status === 'ยกเลิกใบงาน') return;
+      const key = boothKey(j.booth) || 'ไม่ระบุบูธ';
+      if (qKey && !key.includes(qKey)) return;
+      const items = j.jobMode === 'photo' ? [] : boothItemsOf(j);
+      const showPhoto = j.jobMode === 'photo' && j.category === 'งานเพิ่มเติม';
+      if (mode === 'items' && !items.length && !showPhoto) return;
+      const time = boothRowTime(j);
+      let g = groups.get(key);
+      if (!g) { g = { key, rows: [], jobIds: new Set(), latest: 0 }; groups.set(key, g); }
+      g.jobIds.add(j.id);
+      g.latest = Math.max(g.latest, time);
+      if (items.length) items.forEach(it => g.rows.push({ job: j, item: it, time }));
+      else g.rows.push({ job: j, item: null, time });
+    });
+    return [...groups.values()].map(g => {
+      g.rows.sort((a, b) => a.time - b.time);
+      // ยอดรวมต่อรายการ เรียงตามเวลาที่เกิดก่อน
+      const sumMap = new Map();
+      g.rows.forEach(r => {
+        if (!r.item) return;
+        const sk = r.item.kind + '|' + r.item.name.toLowerCase().replace(/\s+/g, ' ');
+        const cur = sumMap.get(sk) || { kind: r.item.kind, name: r.item.name, qty: 0 };
+        cur.qty += r.item.qty;
+        sumMap.set(sk, cur);
+      });
+      const sums = [...sumMap.values()];
+      return { key: g.key, rows: g.rows, jobCount: g.jobIds.size, latest: g.latest,
+        totals: { add: sums.filter(x => x.kind === 'add'), remove: sums.filter(x => x.kind === 'remove') } };
+    }).sort((a, b) => b.latest - a.latest || a.key.localeCompare(b.key));
+  }
+
+  function boothHistoryIsOpen() {
+    const m = document.getElementById('boothHistoryModal');
+    return !!m && !m.classList.contains('hidden');
+  }
+  function scheduleBoothHistoryRender() {
+    clearTimeout(boothHistoryTimer);
+    boothHistoryTimer = setTimeout(renderBoothHistory, 120);
+  }
+  function openBoothHistory(booth) {
+    closeModal('summaryModal');
+    document.getElementById('boothHistorySearch').value = booth ? boothKey(booth) : '';
+    renderBoothHistory();
+    document.getElementById('boothHistoryModal').classList.remove('hidden');
+  }
+  function setBoothHistoryMode(mode) {
+    boothHistoryMode = mode === 'all' ? 'all' : 'items';
+    const on = 'px-3.5 py-1.5 rounded-xl bg-white text-tint-700 shadow-sm transition';
+    const off = 'px-3.5 py-1.5 rounded-xl theme-muted hover:opacity-80 transition';
+    document.getElementById('boothModeItems').className = boothHistoryMode === 'items' ? on : off;
+    document.getElementById('boothModeAll').className = boothHistoryMode === 'all' ? on : off;
+    renderBoothHistory();
+  }
+
+  function renderBoothHistory() {
+    clearTimeout(boothHistoryTimer);
+    const list = document.getElementById('boothHistoryList');
+    if (!list) return;
+    const groups = boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value);
+    const rowCount = groups.reduce((n, g) => n + g.rows.length, 0);
+    document.getElementById('boothHistoryTimestamp').textContent = `กรอกอัตโนมัติจากใบงาน · อัปเดต ${new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })} ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
+    document.getElementById('boothHistoryCount').textContent = groups.length
+      ? `${groups.length} บูธ · ${rowCount} รายการ · เรียงตามเวลาล่าสุด`
+      : '';
+    if (!groups.length) {
+      list.innerHTML = `<p class="text-sm theme-muted py-6 text-center sm:col-span-2">${boothHistoryMode === 'items' ? 'ยังไม่มีงานเพิ่มหรือเก็บอุปกรณ์' : 'ยังไม่มีใบงาน'}</p>`;
+      return;
+    }
+    const scroll = list.scrollTop;
+    list.innerHTML = groups.map(g => {
+      const chips = [
+        ...g.totals.add.map(x => `<span class="bh-chip px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-200">+ ${escapeHtml(x.name)} ×${x.qty}</span>`),
+        ...g.totals.remove.map(x => `<span class="bh-chip px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200">− ${escapeHtml(x.name)} ×${x.qty}</span>`)
+      ].join('');
+      const rows = g.rows.map(r => {
+        const j = r.job;
+        const it = r.item;
+        const kind = it ? it.kind : '';
+        const sign = kind === 'add'
+          ? '<div class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center font-extrabold bg-blue-100 text-blue-700">+</div>'
+          : kind === 'remove'
+            ? '<div class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center font-extrabold bg-rose-100 text-rose-700">−</div>'
+            : `<div class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center bg-slate-100 text-slate-600">${j.jobMode === 'photo'
+              ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>'
+              : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>'}</div>`;
+        const title = it ? escapeHtml(it.name) : (j.jobMode === 'photo' ? 'ใบงานแบบรูป' : escapeHtml(j.category || 'ใบงาน'));
+        const qty = it ? `<span class="font-bold text-slate-700">${it.qty}${it.unit ? ' ' + escapeHtml(it.unit) : ''}</span>` : '';
+        const stText = boothStatusText(j, kind);
+        const stCls = j.status === 'งานเสร็จแล้ว' ? 'bg-emerald-100 text-emerald-700' : j.status === 'กำลังทำ' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800';
+        const tech = j.completedBy || j.acceptedBy;
+        const src = (j.details || '').replace(/\s+/g, ' ').trim();
+        return `<div data-bh-row class="flex gap-2.5 items-start">
+          ${sign}
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span class="font-bold">${title}</span>${qty}<span class="bh-status px-2 py-0.5 rounded-full text-[11px] font-bold ${stCls}">${stText}</span></div>
+            <div class="text-xs theme-muted mt-0.5">${boothTimeText(r.time)} · ${escapeHtml(j.jobLabel || '')}${tech ? ` · ช่าง${escapeHtml(tech)}` : ''}</div>
+            <div class="text-xs theme-muted mt-0.5 truncate ${src ? 'italic' : ''}">${src ? `“${escapeHtml(src)}”` : 'ไม่มีข้อความ · กดดูใบงานเพื่อดูรูป'}</div>
+          </div>
+        </div>`;
+      }).join('');
+      return `<div data-booth-key="${escapeHtml(g.key)}" class="min-w-0 rounded-2xl border p-3 sm:p-3.5 bg-white/70" style="border-color: var(--border);">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-baseline gap-2 min-w-0"><span class="text-lg font-extrabold tracking-wide break-all">${escapeHtml(g.key)}</span><span class="text-xs theme-muted shrink-0">${g.jobCount} ใบงาน</span></div>
+          <button type="button" onclick="showBoothJobs(${jsArg(g.key)})" class="bh-show-jobs shrink-0 min-h-[32px] px-2 text-xs font-semibold text-blue-600 hover:underline">ดูใบงาน ›</button>
+        </div>
+        ${chips ? `<div class="flex flex-wrap gap-1.5 mt-2">${chips}</div>` : ''}
+        <div class="mt-2.5 flex flex-col gap-2.5">${rows}</div>
+      </div>`;
+    }).join('');
+    list.scrollTop = scroll;
+  }
+
+  function showBoothJobs(key) {
+    closeModal('boothHistoryModal');
+    document.getElementById('searchInput').value = key === 'ไม่ระบุบูธ' ? '' : key;
+    if (selectedFilter !== 'งานทั้งหมด') selectCategory('งานทั้งหมด');
+    else scheduleRenderJobs(true);
+    document.getElementById('jobsList')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function boothHistoryRowsFlat() {
+    const out = [];
+    boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value).forEach(g => {
+      g.rows.forEach(r => out.push({ g, r }));
+    });
+    return out;
+  }
+
+  function copyBoothHistoryForLine() {
+    const groups = boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value);
+    const lines = [`📋 ประวัติบูธ (${new Date().toLocaleDateString('th-TH')})`];
+    groups.forEach(g => {
+      lines.push('', `▪ ${g.key}`);
+      const totals = [...g.totals.add.map(x => `+ ${x.name} ×${x.qty}`), ...g.totals.remove.map(x => `− ${x.name} ×${x.qty}`)];
+      if (totals.length) lines.push(`  รวม: ${totals.join(', ')}`);
+      g.rows.forEach(r => {
+        const it = r.item;
+        const what = it ? `${it.kind === 'add' ? '+' : '−'} ${it.name} ${it.qty}${it.unit ? ' ' + it.unit : ''}` : (r.job.jobMode === 'photo' ? 'ใบงานแบบรูป' : (r.job.details || '').replace(/\s+/g, ' ').trim());
+        lines.push(`  • ${boothTimeText(r.time)} ${what} (${boothStatusText(r.job, it ? it.kind : '')}) ${r.job.jobLabel || ''}`);
+      });
+    });
+    if (!groups.length) lines.push('', 'ไม่มีรายการ');
+    copyTextToClipboard(lines.join('\n')).then(ok => {
+      if (ok) showToast('คัดลอกสำเร็จ', 'คัดลอกประวัติบูธแล้ว วางใน LINE ได้เลย');
+      else showToast('คัดลอกไม่สำเร็จ', 'เบราว์เซอร์ไม่อนุญาตให้คัดลอก ลองใช้ปุ่มดาวน์โหลดไฟล์ Excel แทน');
+    });
+  }
+
+  function exportBoothHistoryCSV() {
+    const header = ['บูธ', 'เพิ่ม/เก็บ', 'รายการ', 'จำนวน', 'หน่วย', 'สถานะ', 'เวลา', 'ใบงาน', 'ช่าง', 'ข้อความในใบงาน'];
+    const rows = boothHistoryRowsFlat().map(({ g, r }) => {
+      const j = r.job, it = r.item;
+      return [g.key, it ? (it.kind === 'add' ? 'เพิ่ม' : 'เก็บ') : '', it ? it.name : (j.jobMode === 'photo' ? 'ใบงานแบบรูป' : ''),
+        it ? it.qty : '', it ? it.unit : '', boothStatusText(j, it ? it.kind : ''), boothTimeText(r.time), j.jobLabel || '',
+        j.completedBy || j.acceptedBy || '', (j.details || '').replace(/\r?\n/g, ' ')];
+    });
+    const csv = [header, ...rows].map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob(["﻿" + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `booth-history-${Date.now()}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
   function openSummaryModal() {
     document.getElementById('summaryTimestamp').textContent = `อัปเดตข้อมูลล่าสุด ณ วันที่ ${new Date().toLocaleDateString('th-TH')} เวลา ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`;
     renderSummaryContent();
