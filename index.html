@@ -5062,6 +5062,24 @@
     });
   }
 
+  // ลำดับในรายการ: ใบที่ยังไม่ปิดอยู่บน (ใบใหม่อยู่บนเหมือนเดิม) ใบที่ปิดแล้ว (งานเสร็จ / ยกเลิก) ต่อท้าย
+  // เรียงตามเวลาปิด: ปิดทีหลังอยู่บน ปิดก่อนอยู่ล่าง
+  function jobClosedTime(j) {
+    const t = j.status === 'งานเสร็จแล้ว' ? j.completedAt : j.cancelledAt;
+    return Number(t) || Number(j.updatedAt) || Number(j.createdAt) || 0;
+  }
+  function orderJobsForList(list) {
+    const open = [];
+    const closed = [];
+    list.forEach((j, i) => {
+      if (j.status === 'งานเสร็จแล้ว' || j.status === 'ยกเลิกใบงาน') closed.push({ j, i, t: jobClosedTime(j) });
+      else open.push(j);
+    });
+    if (closed.length === 0) return list;
+    closed.sort((a, b) => b.t - a.t || a.i - b.i);
+    return open.concat(closed.map(c => c.j));
+  }
+
   function renderJobs() {
     if (!currentUser) return;
     const container = document.getElementById('jobsList');
@@ -5098,6 +5116,8 @@
         (j.completedBy || '').toLowerCase().includes(q)
       );
     }
+
+    filtered = orderJobsForList(filtered);
 
     const countBadge = document.getElementById('filteredCountBadge');
     if (countBadge) countBadge.textContent = filtered.length;
