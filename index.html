@@ -763,6 +763,16 @@
 
   <main class="jt-sheet">
    <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-5">
+    <!-- ชวนเปิดแจ้งเตือนแบบพุช (ซ่อนเมื่อเปิดแล้ว หรือกดปิดแถบนี้ไว้) -->
+    <div id="pushBanner" class="hidden mb-4 glass-panel rounded-2xl p-3 flex items-center gap-3">
+      <span class="shrink-0 w-9 h-9 rounded-full bg-tint-50 text-tint-600 flex items-center justify-center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+      <div class="min-w-0 flex-1">
+        <div class="font-semibold text-sm">เปิดการแจ้งเตือนบนเครื่องนี้</div>
+        <p id="pushBannerText" class="text-xs theme-muted">ใบงานใหม่และแชทจะเด้งเตือน แม้ปัดแอปออกแล้ว</p>
+      </div>
+      <button id="pushBannerBtn" type="button" onclick="enablePushNotifications()" class="shrink-0 px-3.5 py-2 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-xs font-bold">เปิด</button>
+      <button type="button" onclick="dismissPushBanner()" aria-label="ซ่อนแถบนี้" class="shrink-0 w-9 h-9 rounded-full hover:bg-black/5 theme-muted text-lg leading-none">&times;</button>
+    </div>
     <div class="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-4 items-start">
       <!-- ภาพรวมของวัน: วงแหวนความคืบหน้า + ทีมวันนี้ -->
       <aside id="glassyStatsSection" class="order-last lg:order-none flex flex-col gap-4 min-w-0">
@@ -1116,6 +1126,16 @@
         <div class="font-semibold">5. ติดตั้งเป็นแอปบนหน้าจอ</div>
         <p id="installAppHint" class="text-[11px] theme-muted"></p>
         <button id="installAppBtn" type="button" onclick="installAsApp()" class="hidden w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">ติดตั้งแอปบนเครื่องนี้</button>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-white space-y-2">
+        <div class="font-semibold">6. แจ้งเตือนแม้ปัดแอปออก (เหมือน LINE)</div>
+        <p id="pushStatusText" class="text-[11px] theme-muted"></p>
+        <button id="pushEnableBtn" type="button" onclick="enablePushNotifications()" class="w-full py-2.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white font-bold text-xs">เปิดการแจ้งเตือนบนเครื่องนี้</button>
+        <div id="pushOnBtns" class="hidden grid grid-cols-2 gap-2">
+          <button type="button" onclick="testPushNotification()" class="py-2.5 rounded-xl bg-tint-50 hover:bg-tint-100 text-tint-600 font-semibold text-xs">ทดสอบแจ้งเตือน</button>
+          <button type="button" onclick="disablePushNotifications()" class="py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-xs">ปิดที่เครื่องนี้</button>
+        </div>
       </div>
     </div>
     <button onclick="closeModal('settingsModal')" class="w-full mt-4 py-3 rounded-2xl bg-tint-600 hover:bg-tint-500 text-white font-bold text-sm">บันทึกและปิดหน้าต่าง</button>
@@ -3463,6 +3483,8 @@
     announcePresenceJoin(isExplicitLogin);
     if (shouldFetchFresh && sb) loadAllData();
     startBackgroundLoops();
+    syncPushOnEnter();
+    handleOpenParamFromNotification();
     setTimeout(moveMyAvatarToStorage, 3000);
     startHeroGlobe();
   }
@@ -3550,8 +3572,10 @@
     if (sb && currentUser) {
       sb.from('online_users').delete().eq('id', currentUser.id).then(() => {}, () => {});
     }
+    forgetPushOnLogout();
     localStorage.removeItem('jt_active_session');
     currentUser = null;
+    document.getElementById('pushBanner').classList.add('hidden');
     cancelLoginTransition();
     stopHeroGlobe();
     document.getElementById('appScreen').classList.add('hidden');
@@ -6369,6 +6393,7 @@
 
   function openSettingsModal() {
     updateInstallAppUi();
+    refreshPushState();
     document.getElementById('settingsModal').classList.remove('hidden');
   }
 
@@ -6429,6 +6454,232 @@
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker:', err?.message || err));
     });
+    // แตะแจ้งเตือนตอนแอปเปิดค้างอยู่: service worker บอกให้พาไปที่แชท/ใบงาน
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'jt-open') openFromNotification(e.data.data || {});
+    });
+  }
+
+  // ==================== แจ้งเตือนแบบพุช (เด้งแม้ปัดแอปออก เหมือน LINE) ====================
+  // เครื่องที่กดเปิดจะถูกบันทึกใน Supabase (save_push_subscription) แล้วฐานข้อมูลสั่งตัวส่ง (Edge Function
+  // "send-push") ให้เด้งเมื่อมีใบงานใหม่ / รับงาน / ปิดงาน / แชท / นัดหมายใกล้ถึง / งานล่าช้า
+  // คีย์นี้เป็นคีย์สาธารณะ (คีย์ลับอยู่ใน Supabase เท่านั้น)
+  const PUSH_PUBLIC_KEY = 'BEqG0yyuRipdmGx_zWTgY0hSFlnZsU5tsmfLuBEWgu_F2FCmkeZngGMQHmYhYAmPOyhGP3lbYkSc9n2x2D04yIs';
+  const PUSH_BANNER_HIDE_MS = 7 * 86400000;
+  let pushUiState = 'off'; // off | on | busy | denied | ios-install | unsupported
+
+  function isIosDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function getPushSupport() {
+    if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return 'unsupported';
+    // iPhone/iPad: แจ้งเตือนได้เฉพาะแอปที่เพิ่มไว้บนหน้าจอโฮม (iOS 16.4 ขึ้นไป)
+    if (isIosDevice() && !isStandaloneApp()) return 'ios-install';
+    if (!('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    return 'ok';
+  }
+
+  function getSwRegistration(timeoutMs = 8000) {
+    return Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs))
+    ]);
+  }
+
+  function pushKeyToBytes(b64) {
+    const s = b64.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
+    return Uint8Array.from(bin, c => c.charCodeAt(0));
+  }
+
+  // บันทึกซ้ำเมื่อเปลี่ยนคน/กลุ่มงาน หรือวันละครั้ง (ให้ฐานข้อมูลรู้ว่าเครื่องนี้ยังใช้อยู่)
+  function pushSaveSignature(endpoint) {
+    return `${endpoint}|${currentUser?.name || ''}|${currentUser?.role || ''}|${new Date().toISOString().slice(0, 10)}`;
+  }
+
+  async function savePushSubscriptionToServer(sub) {
+    if (!sb || !currentUser || !sub) return 'error';
+    const j = sub.toJSON();
+    try {
+      const { data, error } = await sb.rpc('save_push_subscription', {
+        p_endpoint: j.endpoint, p_p256dh: j.keys?.p256dh || '', p_auth: j.keys?.auth || '',
+        p_name: currentUser.name, p_role: currentUser.role
+      });
+      if (error) return error.code === 'PGRST202' ? 'missing' : 'error';
+      if (data !== 'ok') return 'error';
+      localStorage.setItem('jt_push_endpoint', j.endpoint);
+      localStorage.setItem('jt_push_saved', pushSaveSignature(j.endpoint));
+      return 'ok';
+    } catch (e) {
+      return 'error';
+    }
+  }
+
+  async function refreshPushState() {
+    const support = getPushSupport();
+    if (support !== 'ok') {
+      pushUiState = support;
+    } else {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        pushUiState = sub && Notification.permission === 'granted' && localStorage.getItem('jt_push_endpoint') === sub.endpoint ? 'on' : 'off';
+      } catch (e) {
+        pushUiState = 'off';
+      }
+    }
+    updatePushUi();
+  }
+
+  function updatePushUi() {
+    const st = pushUiState;
+    const texts = {
+      on: 'เปิดอยู่: เครื่องนี้จะเด้งเตือนใบงานใหม่ การรับ/ปิดงานของใบที่คุณส่ง แชททีม และงานนัดหมาย/ล่าช้า (กลุ่ม Electrical) แม้ปัดแอปออกแล้ว',
+      off: 'ยังไม่ได้เปิด: กดปุ่มด้านล่าง แล้วกด "อนุญาต" เมื่อเครื่องถาม',
+      busy: 'กำลังเปิดการแจ้งเตือน...',
+      denied: 'เครื่องนี้บล็อกการแจ้งเตือนของเว็บนี้ไว้: เปิดได้ที่การตั้งค่าเว็บไซต์ของเบราว์เซอร์ > การแจ้งเตือน > อนุญาต แล้วกดปุ่มอีกครั้ง',
+      'ios-install': 'iPhone/iPad: ต้องเพิ่มแอปไว้บนหน้าจอโฮมก่อน (กดปุ่มแชร์ > "เพิ่มไปยังหน้าจอโฮม") แล้วเปิดจากไอคอนนั้น จึงกดเปิดการแจ้งเตือนได้ (iOS 16.4 ขึ้นไป)',
+      unsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนแบบพุช ลองเปิดด้วย Chrome หรือ Edge'
+    };
+    const text = document.getElementById('pushStatusText');
+    if (text) text.textContent = texts[st] || '';
+    const enableBtn = document.getElementById('pushEnableBtn');
+    if (enableBtn) {
+      enableBtn.classList.toggle('hidden', !['off', 'busy', 'denied'].includes(st));
+      enableBtn.disabled = st === 'busy';
+    }
+    document.getElementById('pushOnBtns')?.classList.toggle('hidden', st !== 'on');
+
+    const banner = document.getElementById('pushBanner');
+    if (!banner) return;
+    const hiddenAt = Number(localStorage.getItem('jt_push_banner_hidden') || 0);
+    const show = Boolean(currentUser) && (st === 'off' || st === 'ios-install') && Date.now() - hiddenAt > PUSH_BANNER_HIDE_MS;
+    banner.classList.toggle('hidden', !show);
+    if (show) {
+      document.getElementById('pushBannerText').textContent = st === 'ios-install'
+        ? 'iPhone: เพิ่มแอปไว้บนหน้าจอโฮม แล้วเปิดจากไอคอน จึงจะเด้งเตือนแม้ปัดแอปออก'
+        : 'ใบงานใหม่และแชทจะเด้งเตือน แม้ปัดแอปออกแล้ว';
+      document.getElementById('pushBannerBtn').textContent = st === 'ios-install' ? 'วิธีทำ' : 'เปิด';
+    }
+  }
+
+  function dismissPushBanner() {
+    localStorage.setItem('jt_push_banner_hidden', String(Date.now()));
+    updatePushUi();
+  }
+
+  async function enablePushNotifications() {
+    const support = getPushSupport();
+    if (support === 'ios-install') { openSettingsModal(); return; }
+    if (support === 'unsupported') {
+      showToast('เครื่องนี้เปิดแจ้งเตือนไม่ได้', 'ลองใช้ Chrome หรือ Edge (iPhone ต้องเพิ่มแอปไว้บนหน้าจอโฮม)');
+      return;
+    }
+    if (pushUiState === 'busy') return;
+    pushUiState = 'busy';
+    updatePushUi();
+    try {
+      // ต้องถามสิทธิ์ทันทีจากการกดปุ่ม (iPhone ไม่ยอมถ้าถามทีหลัง)
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') {
+        showToast('ยังไม่ได้อนุญาตการแจ้งเตือน', perm === 'denied'
+          ? 'เปิดได้ที่การตั้งค่าเว็บไซต์ของเบราว์เซอร์ > การแจ้งเตือน > อนุญาต'
+          : 'กดปุ่มเปิดการแจ้งเตือนอีกครั้ง แล้วเลือก "อนุญาต"');
+        return;
+      }
+      const reg = await getSwRegistration();
+      if (!reg) { showToast('เปิดการแจ้งเตือนไม่สำเร็จ', 'แอปยังโหลดไม่เสร็จ ลองรีเฟรชหน้าแล้วกดอีกครั้ง'); return; }
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyToBytes(PUSH_PUBLIC_KEY) });
+      localStorage.setItem('jt_push_wanted', '1');
+      const r = await savePushSubscriptionToServer(sub);
+      if (r === 'ok') showToast('เปิดการแจ้งเตือนแล้ว', 'ปัดแอปออกแล้วก็ยังเด้งเตือนบนเครื่องนี้');
+      else if (r === 'missing') showToast('ยังเปิดการแจ้งเตือนไม่ได้', 'ฐานข้อมูลยังไม่ได้ตั้งค่าการแจ้งเตือน (ผู้ดูแลต้องรันไฟล์ supabase-setup.sql)');
+      else showToast('บันทึกการแจ้งเตือนไม่สำเร็จ', 'ตรวจอินเทอร์เน็ตแล้วกดเปิดอีกครั้ง');
+    } catch (err) {
+      showToast('เปิดการแจ้งเตือนไม่สำเร็จ', err?.message || 'ลองรีเฟรชหน้าแล้วกดอีกครั้ง');
+    } finally {
+      if (pushUiState === 'busy') pushUiState = 'off';
+      await refreshPushState();
+    }
+  }
+
+  async function disablePushNotifications() {
+    localStorage.removeItem('jt_push_wanted');
+    const endpoint = localStorage.getItem('jt_push_endpoint');
+    localStorage.removeItem('jt_push_endpoint');
+    localStorage.removeItem('jt_push_saved');
+    try {
+      if (sb && endpoint) await sb.rpc('delete_push_subscription', { p_endpoint: endpoint });
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) await sub.unsubscribe();
+    } catch (e) {}
+    showToast('ปิดการแจ้งเตือนที่เครื่องนี้แล้ว', 'กดเปิดใหม่ได้ทุกเมื่อที่ ตั้งค่า');
+    await refreshPushState();
+  }
+
+  async function testPushNotification() {
+    try {
+      const reg = await getSwRegistration();
+      await reg.showNotification('ทดสอบการแจ้งเตือน', {
+        body: 'ถ้าเห็นข้อความนี้ เครื่องนี้แสดงแจ้งเตือนได้แล้ว', icon: 'icons/icon-192.png', tag: 'jt-test'
+      });
+    } catch (e) {
+      showToast('แสดงแจ้งเตือนไม่ได้', e?.message || '');
+    }
+  }
+
+  // ตอนเข้าแอป: ถ้าเครื่องนี้เคยเปิดไว้ บันทึกชื่อ/กลุ่มงานปัจจุบันให้ฐานข้อมูล (ไม่ถามอะไรผู้ใช้)
+  async function syncPushOnEnter() {
+    await refreshPushState();
+    if (getPushSupport() !== 'ok' || Notification.permission !== 'granted' || !currentUser) return;
+    try {
+      const reg = await getSwRegistration();
+      if (!reg) return;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub && localStorage.getItem('jt_push_wanted') === '1') {
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyToBytes(PUSH_PUBLIC_KEY) });
+      }
+      if (sub && localStorage.getItem('jt_push_saved') !== pushSaveSignature(sub.endpoint)) {
+        if (localStorage.getItem('jt_push_wanted') !== '1' && localStorage.getItem('jt_push_endpoint') !== sub.endpoint) return;
+        await savePushSubscriptionToServer(sub);
+      }
+    } catch (e) {}
+    await refreshPushState();
+  }
+
+  // ออกจากระบบ: เครื่องนี้เลิกรับแจ้งเตือนของคนนี้ (คนต่อไปที่เข้าสู่ระบบจะถูกบันทึกใหม่เอง)
+  function forgetPushOnLogout() {
+    const endpoint = localStorage.getItem('jt_push_endpoint');
+    localStorage.removeItem('jt_push_saved');
+    if (sb && endpoint) sb.rpc('delete_push_subscription', { p_endpoint: endpoint }).then(() => {}, () => {});
+  }
+
+  // แตะแจ้งเตือน: พาไปที่แชท หรือใบงานนั้น
+  function openFromNotification(data) {
+    if (!currentUser || !data) return;
+    if (data.chat) { toggleLineChat(true); return; }
+    if (data.jobId) {
+      const el = document.querySelector(`[data-job-card="${CSS.escape(String(data.jobId))}"]`);
+      if (el) scrollJobCardIntoView(el);
+    }
+  }
+
+  function handleOpenParamFromNotification() {
+    let open = '';
+    try {
+      const params = new URLSearchParams(location.search);
+      open = params.get('open') || '';
+      if (!open) return;
+      params.delete('open');
+      const q = params.toString();
+      history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+    } catch (e) { return; }
+    const data = open === 'chat' ? { chat: true } : (open.startsWith('job:') ? { jobId: open.slice(4) } : null);
+    if (data) setTimeout(() => openFromNotification(data), 900);
   }
   function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 

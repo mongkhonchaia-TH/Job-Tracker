@@ -16,6 +16,7 @@ function createMock({ indexPath }) {
   let phxRef = 1;
   let rpcAvailable = true;
   let resetPin = '9999';
+  const pushSubs = new Map();
   const counters = { photo: 0, text: 0 };
   const storage = new Map(); // path -> { body: Buffer, contentType, createdAt }
 
@@ -261,6 +262,18 @@ function createMock({ indexPath }) {
         counters.photo = 0; counters.text = 0;
         return respond(200, 'ok');
       }
+      // push notifications: devices that asked for notifications (real DB keeps them in private.push_subscriptions)
+      if (fn === 'save_push_subscription' && rpcAvailable) {
+        const a = JSON.parse(request.postData() || '{}');
+        if (!/^https:\/\//.test(a.p_endpoint || '') || !a.p_p256dh || !a.p_auth) return respond(200, 'invalid');
+        pushSubs.set(a.p_endpoint, { p256dh: a.p_p256dh, auth: a.p_auth, name: a.p_name, role: a.p_role, label });
+        return respond(200, 'ok');
+      }
+      if (fn === 'delete_push_subscription' && rpcAvailable) {
+        const a = JSON.parse(request.postData() || '{}');
+        pushSubs.delete(a.p_endpoint);
+        return respond(200, 'ok');
+      }
       return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
     }
     const table = db[p];
@@ -447,7 +460,7 @@ function createMock({ indexPath }) {
     });
   }
 
-  return { db, stats, attach, sockets, storage, counters, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+  return { db, stats, attach, sockets, storage, counters, pushSubs, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
 }
 
 module.exports = { createMock };

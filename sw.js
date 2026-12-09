@@ -99,3 +99,49 @@ self.addEventListener('fetch', (event) => {
   }
   // อย่างอื่นทั้งหมด (Supabase, LINE ฯลฯ) ไม่ผ่าน service worker
 });
+
+// ==================== แจ้งเตือนแบบพุช (เด้งแม้ปัดแอปออกแล้ว) ====================
+// ข้อความมาจากตัวส่งใน Supabase (Edge Function "send-push") ต้องแสดงทุกครั้งที่ได้รับ
+// (iPhone/Chrome กำหนดไว้ ถ้าไม่แสดงจะถูกตัดสิทธิ์แจ้งเตือน)
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch (e) { msg = { body: event.data ? event.data.text() : '' }; }
+  const title = msg.title || 'ระบบรับ-ปิดใบงาน';
+  const data = msg.data || {};
+  const options = {
+    body: msg.body || '',
+    icon: 'icons/icon-192.png',
+    data,
+    timestamp: Date.now(),
+    vibrate: [200, 100, 200],
+  };
+  if (msg.tag) { options.tag = msg.tag; options.renotify = true; }
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, options);
+    // กำลังเปิดแอปดูอยู่: หน้าเว็บเด้งข้อความ + เสียงให้เองแล้ว จึงเก็บอันที่ซ้ำ (ยกเว้นเตือนนัดหมายล่วงหน้า ซึ่งหน้าเว็บไม่มี)
+    if (msg.tag && data.quietIfOpen) {
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (wins.some((w) => w.visibilityState === 'visible' && w.focused)) {
+        (await self.registration.getNotifications({ tag: msg.tag })).forEach((n) => n.close());
+      }
+    }
+  })());
+});
+
+// แตะแจ้งเตือน: เปิดแอป (หรือสลับไปหน้าที่เปิดอยู่) แล้วพาไปที่แชทหรือใบงานนั้น
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => w.url.startsWith(scope)) || wins[0];
+    if (win) {
+      try { await win.focus(); } catch (e) {}
+      win.postMessage({ type: 'jt-open', data });
+      return;
+    }
+    const open = data.chat ? 'chat' : (data.jobId ? 'job:' + data.jobId : '');
+    await self.clients.openWindow(scope + (open ? '?open=' + encodeURIComponent(open) : ''));
+  })());
+});

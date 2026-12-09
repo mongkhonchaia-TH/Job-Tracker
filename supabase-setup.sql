@@ -26,7 +26,8 @@
 --    8. ที่เก็บรูปภาพ (Supabase Storage)
 --    9. เปิด Realtime ให้ 4 ตาราง
 --   10. (ถ้ามี pg_cron) ตั้งงานล้างข้อมูลขยะอัตโนมัติทุกคืน
---   11. ตรวจผลและแสดงสรุปท้ายไฟล์
+--   11. แจ้งเตือนแบบพุช (เด้งบนมือถือแม้ปัดแอปออก) เปิด pg_net และ pg_cron ให้เอง
+--   12. ตรวจผลและแสดงสรุปท้ายไฟล์
 --
 --  เปลี่ยนรหัสรีเซ็ต / กู้คืนข้อมูลหลังรีเซ็ต: ดูคำสั่งในข้อ 5 และข้อ 7
 -- =====================================================================
@@ -530,7 +531,342 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 11) ตรวจผล
+-- 11) แจ้งเตือนแบบพุช (เด้งบนมือถือแม้ปัดแอปออกแล้ว)
+--    - แต่ละเครื่องที่กด "เปิดการแจ้งเตือน" ถูกเก็บใน private.push_subscriptions
+--      (หน้าเว็บบันทึก/ลบได้ผ่านฟังก์ชันเท่านั้น อ่านรายชื่อไม่ได้)
+--    - เมื่อมีใบงานใหม่ / รับงาน / ปิดงาน / แชทใหม่ ฐานข้อมูลจดเหตุการณ์ไว้
+--      ใน private.push_events แล้วเรียกตัวส่ง (Edge Function "send-push")
+--    - ทุก 1 นาที (pg_cron) ตรวจงานนัดหมายที่อีก 15 นาทีถึงเวลา และงานที่ล่าช้าเกิน 30 นาที
+--    - เหตุการณ์เดียวกันส่งได้ครั้งเดียว (กันส่งซ้ำ) และไม่ส่งของเก่าเกิน 30 นาที
+--      (เช่น ตอนกู้คืนข้อมูลหลังรีเซ็ต จะไม่เด้งย้อนหลัง)
+--    - ถ้าการแจ้งเตือนมีปัญหา การบันทึกใบงานและแชทยังทำงานปกติ
+--    ค่าที่ตัวส่งใช้ เก็บใน private.app_settings (หน้าเว็บอ่านไม่ได้):
+--      push_function_url  = 'https://<project-ref>.supabase.co/functions/v1/send-push'
+--      push_vapid_public  = คีย์สาธารณะ (ต้องตรงกับ PUSH_PUBLIC_KEY ใน index.html)
+--      push_vapid_private = คีย์ลับคู่กัน (ห้ามใส่ในหน้าเว็บ)
+--    รันไฟล์นี้ซ้ำจะไม่ลบค่าที่ตั้งไว้แล้ว
+-- ---------------------------------------------------------------------
+create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_cron with schema pg_catalog;
+
+insert into private.app_settings (key, value) values
+  ('push_function_url', ''),
+  ('push_vapid_public', ''),
+  ('push_vapid_private', ''),
+  ('push_vapid_subject', 'https://mongkhonchaia-th.github.io')
+on conflict (key) do nothing;
+
+create table if not exists private.push_subscriptions (
+  endpoint   text primary key,
+  p256dh     text not null,
+  auth       text not null,
+  user_name  text not null default '',
+  user_role  text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists private.push_events (
+  id         bigserial primary key,
+  kind       text not null,
+  ref        text not null,
+  actor      text not null default '',
+  created_at timestamptz not null default now(),
+  sent_at    timestamptz,
+  unique (kind, ref)
+);
+create index if not exists push_events_created_at_idx on private.push_events (created_at);
+
+-- หน้าเว็บเรียก: บันทึกเครื่องนี้ให้รับแจ้งเตือน (ชื่อ/กลุ่มงานล่าสุดของคนที่ล็อกอิน)
+create or replace function public.save_push_subscription(
+  p_endpoint text, p_p256dh text, p_auth text, p_name text, p_role text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_endpoint is null or p_endpoint !~ '^https://' or length(p_endpoint) > 1000
+     or coalesce(length(p_p256dh), 0) not between 20 and 200
+     or coalesce(length(p_auth), 0) not between 8 and 100 then
+    return 'invalid';
+  end if;
+  insert into private.push_subscriptions (endpoint, p256dh, auth, user_name, user_role, updated_at)
+  values (p_endpoint, p_p256dh, p_auth, left(coalesce(p_name, ''), 100), left(coalesce(p_role, ''), 50), now())
+  on conflict (endpoint) do update
+    set p256dh = excluded.p256dh, auth = excluded.auth,
+        user_name = excluded.user_name, user_role = excluded.user_role, updated_at = now();
+  -- กันตารางโตไม่จำกัด: เก็บไว้ไม่เกิน 500 เครื่องล่าสุด
+  delete from private.push_subscriptions
+  where endpoint in (select endpoint from private.push_subscriptions order by updated_at desc offset 500);
+  return 'ok';
+end;
+$$;
+
+-- หน้าเว็บเรียก: เลิกรับแจ้งเตือนที่เครื่องนี้ (กดปิด หรือออกจากระบบ)
+create or replace function public.delete_push_subscription(p_endpoint text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from private.push_subscriptions where endpoint = p_endpoint;
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.save_push_subscription(text, text, text, text, text) from public;
+revoke all on function public.delete_push_subscription(text) from public;
+grant execute on function public.save_push_subscription(text, text, text, text, text) to anon, authenticated;
+grant execute on function public.delete_push_subscription(text) to anon, authenticated;
+
+-- จดเหตุการณ์ (ครั้งเดียวต่อเหตุการณ์) แล้วเรียกตัวส่ง
+create or replace function private.push_queue(p_kind text, p_ref text, p_actor text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id  bigint;
+  v_url text;
+begin
+  insert into private.push_events (kind, ref, actor)
+  values (p_kind, p_ref, coalesce(p_actor, ''))
+  on conflict (kind, ref) do nothing
+  returning id into v_id;
+  if v_id is null then
+    return;
+  end if;
+  select value into v_url from private.app_settings where key = 'push_function_url';
+  if coalesce(v_url, '') = '' then
+    return;
+  end if;
+  perform net.http_post(
+    url := v_url,
+    body := jsonb_build_object('event_id', v_id),
+    headers := '{"Content-Type": "application/json"}'::jsonb,
+    timeout_milliseconds := 10000
+  );
+end;
+$$;
+
+-- ใบงาน: ใบใหม่ / รับงาน / ปิดงาน
+create or replace function private.push_on_job_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  d      jsonb := coalesce(new.data::jsonb, '{}'::jsonb);
+  o      jsonb;
+  now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
+begin
+  begin
+    if current_setting('jobtracker.restoring', true) = 'on' then
+      return null;
+    end if;
+    if tg_op = 'INSERT' then
+      if coalesce(d->>'status', '') in ('งานเสร็จแล้ว', 'ยกเลิกใบงาน') then
+        return null;
+      end if;
+      if d->>'createdAt' ~ '^\d{1,15}$' and (d->>'createdAt')::bigint < now_ms - 30 * 60000 then
+        return null;
+      end if;
+      perform private.push_queue('job_new', new.id, d->>'createdBy');
+    else
+      o := coalesce(old.data::jsonb, '{}'::jsonb);
+      if (d->>'status') is distinct from (o->>'status') then
+        if d->>'status' = 'กำลังทำ' then
+          perform private.push_queue('job_accepted', new.id, d->>'acceptedBy');
+        elsif d->>'status' = 'งานเสร็จแล้ว' then
+          perform private.push_queue('job_done', new.id, d->>'completedBy');
+        end if;
+      end if;
+    end if;
+  exception when others then
+    raise warning 'push_on_job_change: %', sqlerrm;
+  end;
+  return null;
+end;
+$$;
+
+-- แชททีม: ข้อความใหม่
+create or replace function private.push_on_chat_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  d      jsonb := coalesce(new.data::jsonb, '{}'::jsonb);
+  now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
+begin
+  begin
+    if current_setting('jobtracker.restoring', true) = 'on' then
+      return null;
+    end if;
+    if d->>'timestamp' ~ '^\d{1,15}$' and (d->>'timestamp')::bigint < now_ms - 30 * 60000 then
+      return null;
+    end if;
+    perform private.push_queue('chat', new.id, d->>'sender');
+  exception when others then
+    raise warning 'push_on_chat_insert: %', sqlerrm;
+  end;
+  return null;
+end;
+$$;
+
+drop trigger if exists jobs_push_notify on public.jobs;
+create trigger jobs_push_notify
+  after insert or update of data on public.jobs
+  for each row execute function private.push_on_job_change();
+
+drop trigger if exists chat_push_notify on public.chat_messages;
+create trigger chat_push_notify
+  after insert on public.chat_messages
+  for each row execute function private.push_on_chat_insert();
+
+-- ทุก 1 นาที: งานนัดหมายอีก 15 นาทีถึงเวลา / งานล่าช้าเกิน 30 นาที (ใช้เวลาไทย)
+--   ล่าช้า = เลยเวลาเริ่ม (เวลานัด หรือเวลาส่งใบงาน) เกิน 30 นาที เหมือนในหน้าเว็บ
+create or replace function private.push_queue_reminders()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r       record;
+  d       jsonb;
+  now_ms  bigint := (extract(epoch from now()) * 1000)::bigint;
+  v_created bigint;
+  v_date  text;
+  v_time  text;
+  v_sched bigint;
+  v_base  bigint;
+begin
+  for r in
+    select id, data::jsonb as d from public.jobs
+    where coalesce(data->>'status', '') not in ('งานเสร็จแล้ว', 'ยกเลิกใบงาน')
+  loop
+    begin
+      d := r.d;
+      v_created := case when d->>'createdAt' ~ '^\d{1,15}$' then (d->>'createdAt')::bigint end;
+      v_sched := null;
+      if d->>'category' = 'งานนัดหมาย' and d->>'scheduledTime' ~ '^\d{1,2}:\d{2}' then
+        v_time := substring(d->>'scheduledTime' from '^\d{1,2}:\d{2}');
+        v_date := nullif(d->>'scheduledDate', '');
+        if v_date is null and v_created is not null then
+          v_date := to_char(to_timestamp(v_created / 1000.0) at time zone 'Asia/Bangkok', 'YYYY-MM-DD');
+        end if;
+        if v_date ~ '^\d{4}-\d{1,2}-\d{1,2}$' then
+          v_sched := (extract(epoch from ((v_date || ' ' || v_time)::timestamp at time zone 'Asia/Bangkok')) * 1000)::bigint;
+        end if;
+      end if;
+
+      -- อีก 15 นาทีถึงเวลานัด (เฉพาะงานที่ส่งมาก่อนช่วง 15 นาทีนั้น)
+      if v_sched is not null and now_ms >= v_sched - 15 * 60000 and now_ms < v_sched
+         and (v_created is null or v_created <= v_sched - 15 * 60000) then
+        perform private.push_queue('sched_soon', r.id || ':' || v_sched, '');
+      end if;
+
+      -- ล่าช้าเกิน 30 นาที (เฉพาะที่เพิ่งเลย ไม่เกิน 15 นาที กันเด้งงานเก่าค้างทีเดียวเยอะ)
+      v_base := coalesce(v_sched, v_created);
+      if v_base is not null and now_ms > v_base + 30 * 60000 and now_ms <= v_base + 45 * 60000 then
+        perform private.push_queue('overdue', r.id || ':' || v_base, '');
+      end if;
+    exception when others then
+      raise warning 'push_queue_reminders %: %', r.id, sqlerrm;
+    end;
+  end loop;
+
+  -- ทุกต้นชั่วโมง: ลบประวัติเหตุการณ์เก่ากว่า 3 วัน และบันทึกการรันตั้งเวลาเก่ากว่า 1 วัน
+  if extract(minute from now()) = 0 then
+    delete from private.push_events where created_at < now() - interval '3 days';
+    begin
+      delete from cron.job_run_details where end_time < now() - interval '1 day';
+    exception when others then
+      null;
+    end;
+  end if;
+end;
+$$;
+
+-- ตัวส่ง (Edge Function) เรียก: รับเหตุการณ์ไปส่ง (ครั้งเดียว) พร้อมข้อมูลที่ต้องใช้
+--   ไม่ส่งรูปภาพออกไป ส่งแค่ข้อความ
+create or replace function public.push_take_event(p_event_id bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  e      private.push_events;
+  v_job  jsonb;
+  v_chat jsonb;
+  v_subs jsonb;
+begin
+  update private.push_events set sent_at = now()
+  where id = p_event_id and sent_at is null
+  returning * into e;
+  if not found then
+    return null;
+  end if;
+  if e.kind = 'chat' then
+    select jsonb_build_object(
+             'sender', data->>'sender', 'role', data->>'role', 'text', data->>'text',
+             'hasImage', coalesce(data->>'image', '') <> '', 'timestamp', data->>'timestamp')
+      into v_chat
+      from public.chat_messages where id = e.ref;
+  else
+    select (data::jsonb - 'images' - 'closeImages' - 'notes') || jsonb_build_object('id', id)
+      into v_job
+      from public.jobs where id = split_part(e.ref, ':', 1);
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'endpoint', endpoint, 'p256dh', p256dh, 'auth', auth, 'name', user_name, 'role', user_role)), '[]'::jsonb)
+    into v_subs
+    from private.push_subscriptions;
+  return jsonb_build_object(
+    'id', e.id, 'kind', e.kind, 'ref', e.ref, 'actor', e.actor,
+    'age_ms', (extract(epoch from (now() - e.created_at)) * 1000)::bigint,
+    'job', v_job, 'chat', v_chat, 'subs', v_subs,
+    'vapid', (select jsonb_build_object(
+                'publicKey', max(value) filter (where key = 'push_vapid_public'),
+                'privateKey', max(value) filter (where key = 'push_vapid_private'),
+                'subject', max(value) filter (where key = 'push_vapid_subject'))
+              from private.app_settings));
+end;
+$$;
+
+-- ตัวส่งเรียก: ลบเครื่องที่เลิกรับแจ้งเตือนไปแล้ว (บริการแจ้งเตือนตอบว่าไม่มีแล้ว)
+create or replace function public.push_drop_subscriptions(p_endpoints text[])
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from private.push_subscriptions where endpoint = any(p_endpoints);
+$$;
+
+revoke all on function public.push_take_event(bigint) from public, anon, authenticated;
+revoke all on function public.push_drop_subscriptions(text[]) from public, anon, authenticated;
+grant execute on function public.push_take_event(bigint) to service_role;
+grant execute on function public.push_drop_subscriptions(text[]) to service_role;
+revoke all on function private.push_queue(text, text, text) from public, anon, authenticated;
+revoke all on function private.push_queue_reminders() from public, anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from cron.job where jobname = 'job-tracker-push-reminders') then
+    perform cron.unschedule('job-tracker-push-reminders');
+  end if;
+  perform cron.schedule('job-tracker-push-reminders', '* * * * *', 'select private.push_queue_reminders()');
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 12) ตรวจผล
 -- ---------------------------------------------------------------------
 do $$
 declare
