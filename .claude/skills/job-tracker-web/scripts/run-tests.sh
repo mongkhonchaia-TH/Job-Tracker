@@ -6,12 +6,14 @@
 #   test4.js  photos stored in Supabase Storage + fallbacks, LINE share, cleanup on reset
 #   test5.js  installable app (manifest, icons, service worker, offline open)
 #   test6.js  push notifications (enable/banner, save device, logout, iPhone steps, service worker show/tap)
+#   test-line-parse.js  reading a job copied/shared from LINE: booth, category, appointment time (no browser)
+#   test7.js  sharing from LINE into the new-job form (paste, button, Android share menu, login, roles)
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). test2.js takes ~2 minutes (waits for an appointment alert).
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 "$here/setup.sh" >/dev/null || exit 1
 cd "$here"
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test.js test2.js test3.js test4.js test5.js test6.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js)
 failed=0
 for t in "${tests[@]}"; do
   out=$(timeout 600 node "$t" 2>&1); code=$?

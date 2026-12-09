@@ -17,6 +17,8 @@
   <!-- ภาพเคลื่อนไหว (Motion) และลูกโลกหน้าล็อกอิน: โหลดทีหลังได้ ถ้าโหลดไม่ได้หน้าเว็บยังใช้งานได้ครบ -->
   <script defer src="vendor/motion.js"></script>
   <script defer src="globe.js"></script>
+  <!-- อ่านใบงานที่แชร์/คัดลอกจาก LINE (บูธ ประเภท เวลานัด) -->
+  <script src="line-parse.js"></script>
   <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-600-normal.woff2" as="font" type="font/woff2" crossorigin />
   <style>
@@ -798,7 +800,7 @@
           <div class="mb-3.5">
             <label class="block text-xs font-semibold theme-muted mb-1.5">ประเภทใบงาน</label>
             <input type="hidden" id="jobCategory" value="งานทั่วไป" />
-            <div id="categoryPillsContainer" class="flex flex-wrap gap-2"></div>
+            <div id="categoryPillsContainer" class="flex flex-wrap gap-2 rounded-2xl"></div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-3.5">
@@ -821,7 +823,10 @@
             </div>
 
             <div id="detailsColBox" class="sm:col-span-9">
-              <label class="block text-xs font-semibold theme-muted mb-1">รายละเอียดใบงาน <span class="text-rose-600">*</span></label>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="jobDetails" class="block text-xs font-semibold theme-muted">รายละเอียดใบงาน <span class="text-rose-600">*</span></label>
+                <button type="button" id="pasteLineBtn" onclick="pasteFromLineButton()" class="shrink-0 min-h-[32px] px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-600 active:scale-95 text-white text-xs font-semibold shadow-sm transition">วางจาก LINE</button>
+              </div>
               <textarea id="jobDetails" rows="2" onpaste="handlePasteImage(event, 'new')" oninput="autoDetectTextFeatures(this.value); saveDraftForm();" placeholder="พิมพ์รายละเอียดงาน (เช่น บูธ A12 ปลั๊กไฟไม่ติด หรือ นัด 22:40)..." class="w-full p-2.5 rounded-2xl glass-input text-base sm:text-sm outline-none focus:ring-2 focus:ring-tint-500/40 transition"></textarea>
               <p id="parsedHint" class="text-xs text-sky-700 font-medium mt-1 hidden"></p>
             </div>
@@ -3485,6 +3490,7 @@
     startBackgroundLoops();
     syncPushOnEnter();
     handleOpenParamFromNotification();
+    consumePendingLineShare();
     setTimeout(moveMyAvatarToStorage, 3000);
     startHeroGlobe();
   }
@@ -3752,7 +3758,8 @@
         category: document.getElementById('jobCategory').value,
         scheduledDate: document.getElementById('jobScheduleDate').value,
         scheduledTime: document.getElementById('jobScheduleTime').value,
-        details: document.getElementById('jobDetails').value
+        details: document.getElementById('jobDetails').value,
+        lineFill: lineFillActive
       }));
     } catch (e) {}
   }
@@ -3770,6 +3777,7 @@
       if (d.scheduledDate) document.getElementById('jobScheduleDate').value = d.scheduledDate;
       if (d.scheduledTime) document.getElementById('jobScheduleTime').value = d.scheduledTime;
       if (d.details) document.getElementById('jobDetails').value = d.details;
+      if (d.lineFill && d.details) lineFillActive = true;
     } catch (e) {}
   }
 
@@ -3818,6 +3826,11 @@
   }
 
   function autoDetectTextFeatures(text) {
+    // ข้อมูลที่กรอกจาก LINE: ไม่เดาทับตอนแก้ข้อความ (ช่องอื่นแก้เองได้) จนกว่าจะล้างช่องรายละเอียดหรือส่งใบงาน
+    if (lineFillActive) {
+      if (String(text || '').trim()) return;
+      endLineFill();
+    }
     const hintEl = document.getElementById('parsedHint');
     let hints = [];
 
@@ -3942,7 +3955,16 @@
   }
 
   function handlePasteImage(e, target) {
-    const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items || [];
+    const clip = e.clipboardData || e.originalEvent?.clipboardData;
+    const items = clip?.items || [];
+    if (target === 'new' && currentJobMode === 'text' && ![...items].some(it => it.type.indexOf('image') === 0)) {
+      const pasted = clip ? clip.getData('text/plain') : '';
+      if (pasted && pasted.trim() && !document.getElementById('jobDetails').value.trim()) {
+        e.preventDefault();
+        applyLineShare({ text: pasted, files: [] });
+        return;
+      }
+    }
     for (const item of items) {
       if (item.type.indexOf('image') === 0) {
         e.preventDefault();
@@ -4075,6 +4097,7 @@
     document.getElementById('jobScheduleDate').value = category === 'งานนัดหมาย' ? getTodayLocalISO() : '';
     document.getElementById('jobScheduleTime').value = '';
     document.getElementById('parsedHint').classList.add('hidden');
+    endLineFill();
     clearDraftForm();
     newJobImages = [];
     renderImagePreviews('new');
@@ -6681,6 +6704,156 @@
     const data = open === 'chat' ? { chat: true } : (open.startsWith('job:') ? { jobId: open.slice(4) } : null);
     if (data) setTimeout(() => openFromNotification(data), 900);
   }
+
+  // ==================== ใบงานจาก LINE: แชร์เข้าแอป / ปุ่มวางจาก LINE / วางในช่องรายละเอียด ====================
+  // มีรูป = ใบงานแบบรูปภาพ (แนบรูป ไม่อ่านตัวหนังสือในรูป) / มีแต่ข้อความ = แบบพิมพ์ แล้วกรอก บูธ ประเภท เวลานัด ให้
+  // ไม่กดส่งเอง: ผู้ส่งตรวจ แก้ หรือพิมพ์เพิ่มได้ก่อนกดส่ง
+  var lineFillActive = false;
+  var pendingLineShare = null;
+  const LINE_FILL_IDS = ['jobBooth', 'jobDetails', 'jobScheduleDate', 'jobScheduleTime', 'categoryPillsContainer'];
+  const LINE_SHARE_KEY_META = '/__jt-share/meta';
+  const LINE_SHARE_KEY_FILE = '/__jt-share/file-';
+
+  function markLineFilled(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('ring-2', 'ring-sky-400');
+  }
+  function unmarkLineFilled(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('ring-2', 'ring-sky-400');
+  }
+  function endLineFill() {
+    lineFillActive = false;
+    LINE_FILL_IDS.forEach(unmarkLineFilled);
+  }
+  (function watchLineFilledFields() {
+    LINE_FILL_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      ['input', 'change', 'click'].forEach(ev => el.addEventListener(ev, () => unmarkLineFilled(id)));
+    });
+  })();
+
+  function applyLineShare(item) {
+    const text = String(item?.text || '');
+    const files = Array.from(item?.files || []).filter(f => f && /^image\//.test(f.type || ''));
+    if (!text.trim() && files.length === 0) {
+      showToast('ไม่พบข้อความหรือรูปจาก LINE', 'คัดลอกข้อความใน LINE ใหม่ แล้วลองอีกครั้ง');
+      return;
+    }
+    if (!currentUser) { pendingLineShare = { text, files }; return; } // กรอกให้หลังเข้าสู่ระบบ
+    if (currentUser.role !== 'กลุ่ม Counter') {
+      showToast('เฉพาะกลุ่ม Counter ส่งใบงานได้', 'ส่งต่อข้อความนี้ให้เคาน์เตอร์เป็นคนส่งใบงาน');
+      return;
+    }
+    const hasDraft = document.getElementById('jobDetails').value.trim() || document.getElementById('jobBooth').value.trim() || newJobImages.length > 0;
+    if (hasDraft && !confirm('แทนที่ข้อมูลที่กรอกค้างไว้ด้วยข้อมูลจาก LINE ไหม?')) return;
+
+    const r = window.LineParse
+      ? window.LineParse.parseLineJob(text)
+      : { text: text.trim(), booth: '', booths: [], category: 'งานทั่วไป', isAppointment: false, scheduledDate: '', scheduledTime: '', timeUnclear: false };
+
+    endLineFill();
+    setJobMode(files.length ? 'photo' : 'text');
+    newJobImages = [];
+    renderImagePreviews('new');
+
+    document.getElementById('jobBooth').value = r.booth;
+    document.getElementById('jobDetails').value = r.text;
+    document.getElementById('jobScheduleTime').value = r.scheduledTime || '';
+    document.getElementById('jobScheduleDate').value = r.isAppointment ? r.scheduledDate : '';
+    selectNewJobCategory(r.category);
+    if (r.isAppointment) document.getElementById('jobScheduleDate').value = r.scheduledDate;
+    if (r.booth) markLineFilled('jobBooth');
+    if (r.text) markLineFilled('jobDetails');
+    if (r.category !== 'งานทั่วไป') markLineFilled('categoryPillsContainer');
+    if (r.isAppointment) { markLineFilled('jobScheduleDate'); if (r.scheduledTime) markLineFilled('jobScheduleTime'); }
+    lineFillActive = true;
+
+    const parts = [];
+    if (files.length) parts.push(`แนบรูป ${files.length} รูป`);
+    if (r.booth) parts.push(`บูธ ${r.booth}`);
+    if (r.text || !files.length) parts.push(r.category);
+    if (r.isAppointment && r.scheduledTime) parts.push(`นัด ${formatThaiSchedule(r.scheduledDate, r.scheduledTime)}`);
+    const notes = [];
+    if (r.booths.length > 1) notes.push(`พบหลายบูธ: ${r.booths.join(', ')}`);
+    if (r.text && !r.booth) notes.push('ไม่พบเลขบูธ กรุณาใส่เอง');
+    if (r.timeUnclear) notes.push('มีคำว่านัดแต่ไม่ชัดว่ากี่โมง กรุณาใส่เวลา');
+    const hintEl = document.getElementById('parsedHint');
+    hintEl.textContent = `กรอกจาก LINE: ${parts.join(' · ')} — ตรวจแล้วกดส่ง` + (notes.length ? ` | ${notes.join(' | ')}` : '');
+    hintEl.classList.remove('hidden');
+
+    if (files.length) {
+      processImageFilesQueue(files, 1280, 0.8, (base64) => { newJobImages.push(base64); renderImagePreviews('new'); });
+    }
+    saveDraftForm();
+    const sec = document.getElementById('createJobSection');
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast('รับข้อมูลจาก LINE แล้ว', 'ตรวจความถูกต้อง แก้หรือพิมพ์เพิ่มได้ แล้วกดส่งใบงาน');
+  }
+
+  // ปุ่ม "วางจาก LINE": อ่านข้อความ (และรูป ถ้าเครื่องยอม) จากที่คัดลอกไว้
+  async function pasteFromLineButton() {
+    let text = '';
+    const files = [];
+    try {
+      if (navigator.clipboard && navigator.clipboard.read) {
+        for (const it of await navigator.clipboard.read()) {
+          const imgType = it.types.find(t => t.indexOf('image/') === 0);
+          if (imgType) files.push(await it.getType(imgType));
+          if (it.types.includes('text/plain')) text += (text ? '\n' : '') + await (await it.getType('text/plain')).text();
+        }
+      }
+    } catch (e) {}
+    if (!text.trim() && files.length === 0) {
+      try { if (navigator.clipboard && navigator.clipboard.readText) text = await navigator.clipboard.readText(); } catch (e) {}
+    }
+    if (!text.trim() && files.length === 0) {
+      showToast('อ่านข้อความที่คัดลอกไม่ได้', 'กดค้างในช่องรายละเอียด แล้วเลือก "วาง" แทนได้');
+      try { document.getElementById('jobDetails').focus(); } catch (e) {}
+      return;
+    }
+    applyLineShare({ text, files });
+  }
+
+  // แชร์จาก LINE เข้าแอป (Android): service worker เก็บไว้ แล้วเปิดหน้า ?share=1
+  async function loadSharedFromServiceWorker() {
+    try {
+      const params = new URLSearchParams(location.search);
+      if (params.get('share') !== '1') return null;
+      params.delete('share');
+      const q = params.toString();
+      history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+    } catch (e) { return null; }
+    if (!('caches' in window)) return null;
+    try {
+      const cache = await caches.open('jt-share');
+      const metaRes = await cache.match(LINE_SHARE_KEY_META);
+      if (!metaRes) return null;
+      const meta = await metaRes.json();
+      const files = [];
+      for (let i = 0; i < (meta.count || 0); i++) {
+        const res = await cache.match(LINE_SHARE_KEY_FILE + i);
+        if (res) files.push(await res.blob());
+      }
+      for (const req of await cache.keys()) await cache.delete(req);
+      if (Date.now() - (meta.at || 0) > 30 * 60 * 1000) return null; // ค้างนานเกินไป ไม่ใช่ของที่เพิ่งแชร์
+      return { text: meta.text || '', files };
+    } catch (e) { return null; }
+  }
+
+  function consumePendingLineShare() {
+    if (!pendingLineShare || !currentUser) return;
+    const item = pendingLineShare;
+    pendingLineShare = null;
+    setTimeout(() => applyLineShare(item), 400);
+  }
+
+  loadSharedFromServiceWorker().then(item => {
+    if (!item) return;
+    pendingLineShare = item;
+    consumePendingLineShare();
+  });
   function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
   function savePreferences() {

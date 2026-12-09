@@ -2,15 +2,16 @@
 // - หน้าเว็บและไฟล์ของเว็บ: ขอจากเน็ตก่อนเสมอ (ได้รุ่นล่าสุดทุกครั้ง) ถ้าเน็ตช้า/หลุดจึงใช้สำเนาในเครื่อง
 // - ไลบรารีและฟอนต์จาก CDN: ใช้สำเนาในเครื่อง (ไฟล์ไม่เปลี่ยน)
 // - ข้อมูลจาก Supabase (ใบงาน แชท เรียลไทม์ รูป): ไม่ยุ่งเลย ส่งตรงถึงเซิร์ฟเวอร์เหมือนเดิม
-const VERSION = 'jt-v2';
+const VERSION = 'jt-v3';
 const SHELL_CACHE = `${VERSION}-shell`;
 const CDN_CACHE = `${VERSION}-cdn`;
 const SHELL_FILES = ['./', 'tailwind.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
-  'vendor/motion.js', 'globe.js',
+  'vendor/motion.js', 'globe.js', 'line-parse.js',
   'fonts/ibm-plex-sans-thai-thai-400-normal.woff2', 'fonts/ibm-plex-sans-thai-thai-500-normal.woff2', 'fonts/ibm-plex-sans-thai-thai-600-normal.woff2', 'fonts/ibm-plex-sans-thai-thai-700-normal.woff2',
   'fonts/ibm-plex-sans-thai-latin-400-normal.woff2', 'fonts/ibm-plex-sans-thai-latin-500-normal.woff2', 'fonts/ibm-plex-sans-thai-latin-600-normal.woff2', 'fonts/ibm-plex-sans-thai-latin-700-normal.woff2',
   'fonts/ibm-plex-mono-latin-500-normal.woff2', 'fonts/ibm-plex-mono-latin-600-normal.woff2'];
 const NETWORK_TIMEOUT_MS = 4000;
+const SHARE_CACHE = 'jt-share'; // ของที่แชร์จาก LINE เข้าแอป รอหน้าเว็บมารับ (ไม่ผูกกับรุ่น)
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -28,7 +29,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    const keep = new Set([SHELL_CACHE, CDN_CACHE]);
+    const keep = new Set([SHELL_CACHE, CDN_CACHE, SHARE_CACHE]);
     for (const key of await caches.keys()) {
       if (!keep.has(key)) await caches.delete(key);
     }
@@ -80,8 +81,31 @@ async function cacheFirst(request, refresh) {
   return update;
 }
 
+// แชร์จาก LINE เข้าแอป (Android): เก็บข้อความ/รูปไว้ แล้วเปิดหน้าเว็บที่ ?share=1 ให้หน้าเว็บกรอกฟอร์มส่งใบงาน
+async function receiveShare(request) {
+  try {
+    const form = await request.formData();
+    const parts = ['title', 'text', 'url'].map((k) => String(form.get(k) || '').trim()).filter(Boolean);
+    // ข้อความซ้ำกัน (เช่น หัวเรื่องอยู่ในเนื้อความแล้ว) เก็บแค่อันที่ยาวกว่า
+    const text = parts.filter((p, i) => !parts.some((q, j) => j !== i && q.includes(p) && (q.length > p.length || j < i))).join('\n');
+    const files = form.getAll('media').filter((f) => f && typeof f === 'object' && /^image\//.test(f.type || '')).slice(0, 30);
+    const cache = await caches.open(SHARE_CACHE);
+    for (const req of await cache.keys()) await cache.delete(req);
+    for (let i = 0; i < files.length; i++) {
+      await cache.put('/__jt-share/file-' + i, new Response(files[i], { headers: { 'Content-Type': files[i].type } }));
+    }
+    await cache.put('/__jt-share/meta', new Response(JSON.stringify({ text, count: files.length, at: Date.now() }),
+      { headers: { 'Content-Type': 'application/json' } }));
+  } catch (e) {}
+  return Response.redirect(new URL('./?share=1', self.registration.scope).href, 303);
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/share-target')) {
+    event.respondWith(receiveShare(request));
+    return;
+  }
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
