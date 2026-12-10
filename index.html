@@ -2092,7 +2092,8 @@
     if (currentUser && key !== currentUser.name.trim().toLowerCase()) {
       const lastNotified = lastJoinAlertAt.get(key) || 0;
       const cooldownMs = isExplicitLogin ? 15000 : 10 * 60 * 1000;
-      if (!wasAlreadyOnline && (now - lastNotified > cooldownMs)) {
+      // กดเข้าสู่ระบบจริง: แจ้งเสมอ (ถึงรายชื่อจะมีชื่อนี้แล้ว เช่น เครื่องเราเพิ่งต่อใหม่แล้วเห็นชื่อก่อนข่าวมาถึง)
+      if ((isExplicitLogin || !wasAlreadyOnline) && (now - lastNotified > cooldownMs)) {
         lastJoinAlertAt.set(key, now);
         showToast(`🟢 ${u.name} เข้าสู่ระบบแล้ว`, `กลุ่มงาน: ${u.role || '-'}`);
         playPresenceSound('join');
@@ -3746,6 +3747,8 @@
       hiddenSinceAt = 0;
       // อยู่เบื้องหลังนาน (มือถือมักตัดการเชื่อมต่อแบบเงียบๆ) ให้สร้างช่องใหม่เพื่อความชัวร์
       handleAppResume(awayMs > 60000);
+      // ทิ้งไว้นานเกิน 30 นาที: ยืนยันการแจ้งเตือนแบบพุชของเครื่องนี้กับฐานข้อมูลอีกครั้ง
+      if (awayMs > 30 * 60000 && currentUser) syncPushOnEnter();
     } else {
       hiddenSinceAt = Date.now();
       updateHzBadgeUI(detectedHz, detectedHz);
@@ -7650,14 +7653,20 @@
     return Uint8Array.from(bin, c => c.charCodeAt(0));
   }
 
-  // บันทึกซ้ำเมื่อเปลี่ยนคน/กลุ่มงาน หรือวันละครั้ง (ให้ฐานข้อมูลรู้ว่าเครื่องนี้ยังใช้อยู่)
+  // บันทึกซ้ำทุกครั้งที่เปิดแอป/เข้าสู่ระบบ/กลับมาใช้หลังทิ้งไว้นาน (ถ้าฐานข้อมูลลบเครื่องนี้ไป จะกลับมาเอง)
+  // แต่ไม่บันทึกซ้ำถี่เกิน 10 นาที สำหรับคน/กลุ่มงาน/เครื่องเดิม
+  const PUSH_RESAVE_MS = 10 * 60000;
+  let pushLastSave = { sig: '', at: 0 };
+  let pushForgetPending = null; // คำสั่งลบตอนออกจากระบบที่ยังไม่เสร็จ (ต้องเสร็จก่อนบันทึกใหม่ ไม่งั้นลบทับของใหม่)
   function pushSaveSignature(endpoint) {
-    return `${endpoint}|${currentUser?.name || ''}|${currentUser?.role || ''}|${new Date().toISOString().slice(0, 10)}`;
+    return `${endpoint}|${currentUser?.name || ''}|${currentUser?.role || ''}`;
   }
 
   async function savePushSubscriptionToServer(sub) {
     if (!sb || !currentUser || !sub) return 'error';
     const j = sub.toJSON();
+    if (pushForgetPending) { try { await pushForgetPending; } catch (e) {} }
+    if (!currentUser) return 'error';
     try {
       const { data, error } = await sb.rpc('save_push_subscription', {
         p_endpoint: j.endpoint, p_p256dh: j.keys?.p256dh || '', p_auth: j.keys?.auth || '',
@@ -7667,6 +7676,7 @@
       if (data !== 'ok') return 'error';
       localStorage.setItem('jt_push_endpoint', j.endpoint);
       localStorage.setItem('jt_push_saved', pushSaveSignature(j.endpoint));
+      pushLastSave = { sig: pushSaveSignature(j.endpoint), at: Date.now() };
       return 'ok';
     } catch (e) {
       return 'error';
@@ -7799,7 +7809,8 @@
       if (!sub && localStorage.getItem('jt_push_wanted') === '1') {
         sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyToBytes(PUSH_PUBLIC_KEY) });
       }
-      if (sub && localStorage.getItem('jt_push_saved') !== pushSaveSignature(sub.endpoint)) {
+      const fresh = sub && pushLastSave.sig === pushSaveSignature(sub.endpoint) && Date.now() - pushLastSave.at < PUSH_RESAVE_MS;
+      if (sub && !fresh) {
         if (localStorage.getItem('jt_push_wanted') !== '1' && localStorage.getItem('jt_push_endpoint') !== sub.endpoint) return;
         await savePushSubscriptionToServer(sub);
       }
@@ -7811,7 +7822,12 @@
   function forgetPushOnLogout() {
     const endpoint = localStorage.getItem('jt_push_endpoint');
     localStorage.removeItem('jt_push_saved');
-    if (sb && endpoint) sb.rpc('delete_push_subscription', { p_endpoint: endpoint }).then(() => {}, () => {});
+    pushLastSave = { sig: '', at: 0 };
+    if (sb && endpoint) {
+      const p = Promise.resolve(sb.rpc('delete_push_subscription', { p_endpoint: endpoint })).then(() => {}, () => {});
+      // รอไม่เกิน 8 วินาที (เน็ตหลุดก็ไม่ค้าง)
+      pushForgetPending = Promise.race([p, new Promise(r => setTimeout(r, 8000))]).then(() => { pushForgetPending = null; });
+    }
   }
 
   // แตะแจ้งเตือน: พาไปที่แชท หรือใบงานนั้น

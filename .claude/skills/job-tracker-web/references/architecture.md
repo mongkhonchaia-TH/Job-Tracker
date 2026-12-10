@@ -54,6 +54,19 @@
   so the app opens with data even offline.
 - Always escape user text with `escapeHtml`, and pass values into inline handlers with `jsArg`.
 
+## Push notifications (pop up even when the app is swiped away)
+- A device that turns them on is saved with `save_push_subscription` into `private.push_subscriptions` (name, role,
+  endpoint). Database triggers on `jobs`, `chat_messages`, `system_alerts` (and a cron for appointments/late jobs)
+  queue `private.push_events` and call the Edge Function `send-push` through `pg_net`; it picks recipients by
+  name/role and drops endpoints the push service reports gone (404/410). Check `net._http_response` for its results.
+- Logout removes the device (`delete_push_subscription`); the next login saves it again. Save waits for that delete
+  to finish (`pushForgetPending`), otherwise a quick logout→login on a slow network lost the device.
+- The page saves the device again on every app open/login and after 30+ minutes in the background (not more than
+  once per 10 minutes), so a device the database lost comes back by itself.
+- iPhone/iPad: only an app added to the home screen can get push (iOS 16.4+); Safari tabs and the home-screen app
+  have separate storage and logins.
+- `sw.js` hides a pushed notification when the app is open and focused (`quietIfOpen`): the page shows its own banner.
+
 ## Layout rules learned the hard way (phones)
 - Header toolbar: `grid grid-cols-3` on phones, single row (`sm:flex`) on computers; header is sticky only on `sm+`.
 - Text inputs in flex rows need `min-w-0` (inputs don't shrink below ~270 px otherwise) and their buttons `shrink-0`.

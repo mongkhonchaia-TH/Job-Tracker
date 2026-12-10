@@ -5,20 +5,21 @@
 #   test3.js  reset PIN checked by the database, unique job numbers
 #   test4.js  photos stored in Supabase Storage + fallbacks, LINE share, cleanup on reset
 #   test5.js  installable app (manifest, icons, service worker, offline open)
-#   test6.js  push notifications (enable/banner, save device, logout, iPhone steps, service worker show/tap)
+#   test6.js  push notifications (enable/banner, save device, re-save on open/return, logout race, iPhone steps, service worker show/tap)
 #   test-line-parse.js  reading a job copied/shared from LINE: booth, category, appointment time (no browser)
 #   test7.js  sharing from LINE into the new-job form (paste, button, Android share menu, login, roles)
 #   test8.js  list order: open jobs on top, closed jobs below by close time (latest first)
 #   test-booth-items.js  booth history: reading added/removed items and quantities from job text (no browser)
 #   test9.js  booth history popup: grouping, totals, status, search, CSV, LINE copy, live update, entry points
 #   test10.js team-chat stickers: tray, send/receive live and after reload, fallback text, phone fit
-#   test11.js report for PDF opens inside the app with photos and a close button; motion effects keep the list correct
+#   test11.js report for PDF opens inside the app with photos, makes a real PDF file (share/download); motion effects keep the list correct
+#   test12.js in-app notifications: banners + sound for new job/chat/accept/close/cancel, "ตามงาน" and late-job alert box, login/logout banners
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). test2.js takes ~2 minutes (waits for an appointment alert).
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 "$here/setup.sh" >/dev/null || exit 1
 cd "$here"
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js)
 failed=0
 for t in "${tests[@]}"; do
   out=$(timeout 600 node "$t" 2>&1); code=$?

@@ -88,12 +88,21 @@ const lastToast = (page) => page.evaluate(() => [...document.querySelectorAll('#
   record('banner gone; settings say it is on with test/turn-off buttons', hidden && st.text.startsWith('เปิดอยู่') && !st.enable && st.on, JSON.stringify(st));
   await page.evaluate(() => closeModal('settingsModal'));
 
-  // 4) reload the same day: no extra database write
-  const before = saves(mock);
+  // 4) reopening the app confirms the device once (so a device the database lost comes back by itself)
+  let before = saves(mock);
+  mock.pushSubs.clear(); // the database lost this device
   await page.reload();
   await page.waitForSelector('#appScreen:not(.hidden)');
   await page.waitForTimeout(1500);
-  record('reopening the app does not write again the same day', saves(mock) === before, `${saves(mock) - before} extra`);
+  record('reopening the app saves the device again once (lost device comes back)', saves(mock) === before + 1 && mock.pushSubs.size === 1, `${saves(mock) - before} writes, ${mock.pushSubs.size} saved`);
+  before = saves(mock);
+  await page.evaluate(() => syncPushOnEnter());
+  await page.waitForTimeout(500);
+  record('no repeat write within 10 minutes', saves(mock) === before, `${saves(mock) - before} extra`);
+  // back after more than 30 minutes in the background: confirmed again
+  mock.pushSubs.clear();
+  await page.evaluate(() => { hiddenSinceAt = Date.now() - 31 * 60000; pushLastSave.at = 0; document.dispatchEvent(new Event('visibilitychange')); });
+  record('back after 30+ minutes away: device saved again', await (async () => { for (let i = 0; i < 40 && mock.pushSubs.size !== 1; i++) await page.waitForTimeout(100); return mock.pushSubs.size === 1; })());
 
   // 5) logout removes the device; next person's login re-saves it without asking
   await page.evaluate(() => handleLogout());
@@ -106,6 +115,15 @@ const lastToast = (page) => page.evaluate(() => [...document.querySelectorAll('#
     return mock.pushSubs.size === 1 && [...mock.pushSubs.values()][0];
   });
   record('logout stops this device; next login saves it under the new name', afterLogout === 0 && resaved && resaved.name === 'ก๊อฟ' && resaved.role === 'Electrical', `${afterLogout} ${JSON.stringify(resaved)}`);
+
+  // 5b) slow network: logout's "remove" arrives late, the quick login after it must still end up saved
+  await page.context().route(/rpc\/delete_push_subscription/, async (route) => { await new Promise(r => setTimeout(r, 1500)); await route.fallback(); });
+  await page.evaluate(() => handleLogout());
+  await login(page, 'แอน', 'กลุ่ม Counter');
+  await page.waitForTimeout(3000);
+  const afterRace = [...mock.pushSubs.values()];
+  record('fast logout then login on a slow network: device stays saved', afterRace.length === 1 && afterRace[0].name === 'แอน', JSON.stringify(afterRace));
+  await page.context().unroute(/rpc\/delete_push_subscription/);
 
   // 6) service worker shows a pushed notification
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
