@@ -158,3 +158,12 @@ Owner's answers (2026-12-10):
 - Design draft: `docs/superpowers/specs/2026-12-10-floor-plan-design.md`.
 - Symbols go inside the booth and must not cover the booth's name; when the booth is full, ask before placing: Counter when sending, the technician when closing.
 - Reset removes the plan too.
+
+## Status: paused by the owner (2026-12-10, "พักไอเดียนี้ก่อน")
+
+Nothing was built in the web app. Done so far: pit naming and legend confirmed, a 5-screen preview, and a hand-run
+trial of the five real forms on the Hall 5–6 plan using the intended method (OCR booth names, flood-fill booth boxes
+with long straight lines as walls, free-space search inside the box away from the name). The trial found boxes for
+all 73 OCR-read booths; HA9 had no free space (the "ask first" case). Open questions left with the owner: are the
+four placed symbols fine, may HA9's symbol go where proposed, and is HC12 "nearest 9F" (by booth centre) what a
+technician would expect, or 10E.
