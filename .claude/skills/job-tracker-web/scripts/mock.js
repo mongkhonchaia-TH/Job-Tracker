@@ -480,7 +480,7 @@ function createMock({ indexPath, keepLine = false }) {
     });
   }
 
-  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
 }
 
 module.exports = { createMock };

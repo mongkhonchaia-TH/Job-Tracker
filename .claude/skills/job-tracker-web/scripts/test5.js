@@ -19,7 +19,7 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   await mock.attach(ctx, 'P');
   let marker = '';
   await ctx.route(mock.APP_ORIGIN + '/', async (route) => {
-    const html = fs.readFileSync(indexPath, 'utf8').replace('<title>', marker ? `<meta name="jt-marker" content="${marker}"><title>` : '<title>');
+    const html = mock.pageHtml().replace('<title>', marker ? `<meta name="jt-marker" content="${marker}"><title>` : '<title>');
     route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
   });
   const page = await ctx.newPage();
