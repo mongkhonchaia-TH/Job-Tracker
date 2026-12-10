@@ -77,7 +77,7 @@ The green 30/s by PL3,4 at 2D4 is confirmed by the owner.
 ## Equipment symbols (owner's CAD legend, received 2026-12-10)
 
 Transcribed from the owner's file "สัญลักษ์อุปกรณ์ CAD" (one A4 page). Text in quotes is exactly as on the sheet.
-Meanings marked *ask* are not confirmed yet.
+Meanings marked "(owner)" were explained by the owner on 2026-12-10.
 
 Lights (green symbols):
 
@@ -103,7 +103,7 @@ Sockets and other points:
 | Blue circle with 1 | "Socket 15Amp No Fuse" |
 | Blue circle with 2 | "Socket 15Amp" |
 | Green circle TV | "Socket TV" |
-| Green circle CE | "CE" (*ask* what CE is) |
+| Green circle CE with a number (CE2, CE9, …) | "CE": the number is power **units**. 1 unit = at most 100 W and at most 5 lamps (owner) |
 | Green circle CN | "ต่อไฟให้ลูกค้า" |
 | Green/dark circle with an X | "Air Supply" |
 | Blue box CA | "Compressed Air" |
@@ -115,8 +115,9 @@ Sockets and other points:
 Breakers and colours (right column of the sheet):
 
 - Ratings drawn: `15/s`, `30/s` (s = single phase), `15/T`, `30/T`, `60/T` (T = three phase), `15/s(M)`, `30/s(M)`
-  (*ask* what M means), `15/s(CE20)`.
+  , `15/s(CE20)`. **(M)** comes from "MEE": power for the customer that is not the customer's booth power (owner).
 - Colour key at the bottom right: "NCC (L.T.),(P.)" in **green**, "Power" in **blue**, "Lighting" in **red**.
-  So blue breakers are for power and red breakers are for lighting. *Ask* what NCC means.
+  So blue breakers are for power and red breakers are for lighting. **NCC** = our own main (owner).
 - `[24]` after a breaker (`15/s[24]`, `30/s[24]`) = 24-hour supply. Drawn in blue and in dark green.
-- Set lines in red: "+Set 6,7,8", "Set30/s 8", "Set15/s 28" (*ask* what the set numbers mean).
+- Set lines in red: "+Set 6,7,8", "Set30/s 8", "Set15/s 28". **+Set** = construction power (ไฟก่อสร้าง); the
+  numbers after it are the **dates** the power is used, e.g. "+Set 9,10" = on the 9th and 10th (owner).
