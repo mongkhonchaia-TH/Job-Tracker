@@ -7221,6 +7221,8 @@
     { k: 'status', w: 66, t: 'สถานะ' }, { k: 'note', w: 150, t: 'หมายเหตุ / เหตุผลยกเลิก' }
   ];
   const PDF_PAD = 5, PDF_LH = 12, PDF_FS = 8.5, PDF_THUMB_W = 120, PDF_THUMB_H = 90, PDF_MAX_PHOTOS = 6;
+  // รูปในไฟล์ PDF ใส่เป็นรูปแยกที่ความละเอียดเดิมของรูป (ยาวสุดไม่เกินค่านี้) จึงซูมแล้วไม่แตก
+  const PDF_PHOTO_MAX = 1600, PDF_PHOTO_Q = 0.9;
   const PDF_CLUSTER = /[\s\S][ัิ-ฺ็-๎]*/g;
   function pdfSegments(text) {
     if (window.Intl && typeof Intl.Segmenter === 'function') {
@@ -7262,13 +7264,27 @@
     });
     return { boxes, h: boxes.length ? y + rowH : 0, more: Math.max(0, imgs.filter(i => i.naturalWidth).length - PDF_MAX_PHOTOS) };
   }
-  function pdfJpegFromCanvas(canvas) {
+  function pdfJpegFromCanvas(canvas, quality = 0.85) {
     return new Promise((resolve, reject) => {
-      canvas.toBlob(b => b ? b.arrayBuffer().then(buf => resolve(new Uint8Array(buf)), reject) : reject(new Error('toBlob')), 'image/jpeg', 0.85);
+      canvas.toBlob(b => b ? b.arrayBuffer().then(buf => resolve(new Uint8Array(buf)), reject) : reject(new Error('toBlob')), 'image/jpeg', quality);
     });
   }
-  // ไฟล์ PDF แบบง่าย: แต่ละหน้าเป็นรูป JPEG หนึ่งรูปเต็มหน้า
-  function pdfFromJpegPages(pages) {
+  // รูปใบงานหนึ่งรูป > JPEG ความละเอียดเต็ม (ผ่าน canvas เพื่อให้รูปหมุนถูกด้านและเป็นสี RGB เสมอ)
+  async function pdfPhotoJpeg(img, canvas) {
+    const w0 = img.naturalWidth, h0 = img.naturalHeight;
+    const k = Math.min(1, PDF_PHOTO_MAX / Math.max(w0, h0));
+    const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+    canvas.width = w;
+    canvas.height = h;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+    g.drawImage(img, 0, 0, w, h);
+    return { bytes: await pdfJpegFromCanvas(canvas, PDF_PHOTO_Q), w, h };
+  }
+  const pdfNum = (n) => (Math.round(n * 100) / 100).toString();
+  // ไฟล์ PDF แบบง่าย: แต่ละหน้าเป็นรูป JPEG หนึ่งรูปเต็มหน้า และรูปใบงานวางทับเป็นรูปแยก (ความละเอียดเต็ม)
+  function pdfFromJpegPages(pages, photos = []) {
     const enc = new TextEncoder();
     const parts = [];
     const offsets = [];
@@ -7278,10 +7294,21 @@
     push(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A])); // %PDF-1.4
     obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
     obj(2, () => push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`));
+    const photoBase = 3 + 3 * pages.length;
     pages.forEach((pg, i) => {
       const pn = 3 + 3 * i;
-      obj(pn, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_W} ${PDF_H}] /Resources << /XObject << /Im0 ${pn + 2} 0 R >> >> /Contents ${pn + 1} 0 R >>`));
-      const content = `q ${PDF_W} 0 0 ${PDF_H} 0 0 cm /Im0 Do Q`;
+      const places = pg.photos || [];
+      const used = [...new Set(places.map(pl => pl.i))];
+      const xo = [`/Im0 ${pn + 2} 0 R`, ...used.map(k => `/P${k} ${photoBase + k} 0 R`)].join(' ');
+      obj(pn, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_W} ${PDF_H}] /Resources << /XObject << ${xo} >> >> /Contents ${pn + 1} 0 R >>`));
+      // พิกัด PDF เริ่มที่มุมซ้ายล่าง (หน้าเว็บ/canvas เริ่มที่มุมซ้ายบน)
+      const content = `q ${PDF_W} 0 0 ${PDF_H} 0 0 cm /Im0 Do Q` + places.map(pl => {
+        const c = pl.clip;
+        const y = PDF_H - pl.y - pl.h;
+        return `\nq ${pdfNum(c.x)} ${pdfNum(PDF_H - c.y - c.h)} ${pdfNum(c.w)} ${pdfNum(c.h)} re W n`
+          + ` q ${pdfNum(pl.w)} 0 0 ${pdfNum(pl.h)} ${pdfNum(pl.x)} ${pdfNum(y)} cm /P${pl.i} Do Q`
+          + ` 0.8 0.8 0.8 RG 0.5 w ${pdfNum(pl.x)} ${pdfNum(y)} ${pdfNum(pl.w)} ${pdfNum(pl.h)} re S Q`;
+      }).join('');
       obj(pn + 1, () => { push(`<< /Length ${content.length} >>\nstream\n`); push(content); push('\nendstream'); });
       obj(pn + 2, () => {
         push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`);
@@ -7289,7 +7316,12 @@
         push('\nendstream');
       });
     });
-    const total = 3 + 3 * pages.length;
+    photos.forEach((ph, k) => obj(photoBase + k, () => {
+      push(`<< /Type /XObject /Subtype /Image /Width ${ph.w} /Height ${ph.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${ph.bytes.length} >>\nstream\n`);
+      push(ph.bytes);
+      push('\nendstream');
+    }));
+    const total = photoBase + photos.length;
     const xref = len;
     push(`xref\n0 ${total}\n0000000000 65535 f \n`);
     for (let k = 1; k < total; k++) push(String(offsets[k]).padStart(10, '0') + ' 00000 n \n');
@@ -7338,8 +7370,27 @@
     });
     pages.push(cur);
 
+    // รูปใบงาน: เตรียมเป็นรูปความละเอียดเต็มไว้ก่อน (รูปที่เตรียมไม่ได้ จะวาดลงหน้ากระดาษแบบเดิม)
+    const photoFiles = [];
+    const photoIndex = new Map();
+    const photoCanvas = document.createElement('canvas');
+    for (const row of rows) {
+      for (const b of row.photos.boxes) {
+        if (photoIndex.has(b.img)) continue;
+        try {
+          photoFiles.push(await pdfPhotoJpeg(b.img, photoCanvas));
+          photoIndex.set(b.img, photoFiles.length - 1);
+        } catch (e) {
+          photoIndex.set(b.img, -1);
+        }
+      }
+    }
+    photoCanvas.width = 0;
+    photoCanvas.height = 0;
+
     const out = [];
     for (let p = 0; p < pages.length; p++) {
+      const places = [];
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -7381,6 +7432,11 @@
           if (c.k === 'details') {
             const py = yy + PDF_PAD + row.cells[i].length * PDF_LH + 4;
             row.photos.boxes.forEach(b => {
+              const k = photoIndex.get(b.img);
+              if (k >= 0) {
+                places.push({ i: k, x: cx + PDF_PAD + b.x, y: py + b.y, w: b.w, h: b.h, clip: { x: PDF_M, y: yy, w: tableW, h: rh } });
+                return;
+              }
               try { ctx.drawImage(b.img, cx + PDF_PAD + b.x, py + b.y, b.w, b.h); } catch (e) {}
               ctx.strokeStyle = '#cccccc';
               ctx.lineWidth = 0.5;
@@ -7408,11 +7464,11 @@
       ctx.font = `400 8px ${PDF_FONT}`;
       const pageText = `หน้า ${p + 1} / ${pages.length}`;
       ctx.fillText(pageText, PDF_W - PDF_M - ctx.measureText(pageText).width, PDF_H - PDF_M - 6);
-      out.push({ bytes: await pdfJpegFromCanvas(canvas), w: canvas.width, h: canvas.height });
+      out.push({ bytes: await pdfJpegFromCanvas(canvas), w: canvas.width, h: canvas.height, photos: places });
     }
     canvas.width = 0;
     canvas.height = 0;
-    return pdfFromJpegPages(out);
+    return pdfFromJpegPages(out, photoFiles);
   }
   function reportFileName() {
     const d = new Date();

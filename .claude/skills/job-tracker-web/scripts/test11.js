@@ -66,6 +66,10 @@ function inspectPdf(buf, tag) {
   const info = execFileSync('pdfinfo', [file]).toString();
   const pages = Number((info.match(/Pages:\s+(\d+)/) || [])[1] || 0);
   const size = (info.match(/Page size:\s+([\d.]+) x ([\d.]+)/) || []).slice(1).map(Number);
+  // pictures inside the file: one full-page picture per page, then the job photos at their own size
+  const images = execFileSync('pdfimages', ['-list', file]).toString().split('\n').slice(2).filter(l => l.trim())
+    .map(l => l.trim().split(/\s+/)).map(c => ({ page: Number(c[0]), w: Number(c[3]), h: Number(c[4]) }));
+  const photos = images.filter(im => !(im.w === 1684 && im.h === 1190));
   execFileSync('pdftoppm', ['-r', '40', file, path.join(dir, 'p')]);
   const colours = { red: 0, blue: 0, green: 0, dark: 0 };
   for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.ppm'))) {
@@ -83,7 +87,7 @@ function inspectPdf(buf, tag) {
     }
   }
   fs.rmSync(dir, { recursive: true, force: true });
-  return { head: buf.slice(0, 5).toString(), pages, size, colours };
+  return { head: buf.slice(0, 5).toString(), pages, size, colours, photos };
 }
 
 async function takeShared(page) {
@@ -141,6 +145,8 @@ async function addJob(page, mode, details, images) {
   record('computer: "บันทึก PDF" downloads a real PDF file with the photos', !!dlInfo && /^job-report-\d{4}-\d\d-\d\d-\d{4}\.pdf$/.test(dl.suggestedFilename())
     && dlInfo.head === '%PDF-' && dlInfo.pages === 1 && dlInfo.colours.red > 20 && dlInfo.colours.blue > 20 && dlInfo.colours.green > 20,
     JSON.stringify({ name: dl && dl.suggestedFilename(), ...dlInfo }));
+  record('computer: the 3 photos are inside the PDF at their own size (not shrunk into the page)', !!dlInfo && dlInfo.photos.length === 3 && dlInfo.photos.every(p => p.w === 320 && p.h === 240),
+    JSON.stringify(dlInfo && dlInfo.photos));
   record('computer: download did not use the share menu', await E.page.evaluate(() => window.__shared.length === 0));
   await E.page.evaluate(() => closePrintReport());
   record('other device: no page errors', E.errors.length === 0, E.errors.join(' | '));
@@ -287,6 +293,33 @@ async function addJob(page, mode, details, images) {
   const tall = await takeShared(C.page);
   const tallInfo = tall && inspectPdf(tall.buf, 'report-tall');
   record('a job taller than a page still makes a 1-page PDF', !!tallInfo && tallInfo.pages === 1, JSON.stringify(tallInfo));
+  record('a job with 8 photos: at most 6 photos in the PDF', !!tallInfo && tallInfo.photos.length === 6, JSON.stringify(tallInfo && tallInfo.photos.length));
+  await C.page.evaluate(() => closePrintReport());
+
+  // a sharp phone photo (1280 x 960 with fine detail): kept at full size in the PDF, so zooming in stays sharp
+  const big = await C.page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1280; c.height = 960;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 960);
+    g.fillStyle = '#c0392b'; for (let x = 0; x < 1280; x += 8) g.fillRect(x, 0, 2, 960);
+    g.fillStyle = '#111'; g.font = '14px sans-serif'; for (let y = 20; y < 960; y += 24) g.fillText('ทดสอบความคมชัด 0123456789 ' + y, 10, y);
+    return c.toDataURL('image/jpeg', 0.92);
+  });
+  await C.page.evaluate((a) => {
+    jobs = [{ id: 'job_sharp', jobLabel: 'ใบงานรูปคม', jobMode: 'photo', booth: 'S1', category: 'งานทั่วไป', details: '(ส่งใบงานด้วยรูปภาพ)',
+      status: 'รอรับใบงาน', createdBy: 'แอน', createdAt: Date.now(), images: [a], closeImages: [], notes: [] }];
+    exportJobsPDF();
+  }, big);
+  await until(C.page, () => document.getElementById('printReportStatus').textContent === 'พร้อมบันทึก', null, 15000);
+  await C.page.click('#printReportSaveBtn');
+  const sharp = await takeShared(C.page);
+  const sharpInfo = sharp && inspectPdf(sharp.buf, 'report-sharp');
+  record('sharp photo: kept at its full 1280 x 960 in the PDF', !!sharpInfo && sharpInfo.photos.length === 1 && sharpInfo.photos[0].w === 1280 && sharpInfo.photos[0].h === 960,
+    JSON.stringify(sharpInfo && { photos: sharpInfo.photos, size: sharp.size }));
+  if (sharp && process.env.SHOT_DIR) {
+    // zoomed view of the photo (as when zooming in on a phone): 600 dpi crop around the photo
+    const f = path.join(process.env.SHOT_DIR, 'report-sharp.pdf');
+    execFileSync('pdftoppm', ['-r', '600', '-png', '-x', '1300', '-y', '850', '-W', '1100', '-H', '700', '-singlefile', f, path.join(process.env.SHOT_DIR, 'report-sharp-zoom')]);
+  }
   await C.page.evaluate(() => { closePrintReport(); jobs = []; });
 
   record('no page errors', C.errors.length === 0, C.errors.join(' | '));
