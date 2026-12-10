@@ -126,9 +126,22 @@ Breakers and colours (right column of the sheet):
 
 - Every event comes with a plan PDF (image only, no text inside).
 - When Counter sends a job, the job card shows the plan zoomed in on that booth, for both Counter and Electrical.
-  Under it, only two facts: which pit the booth's main is on, and which pit the booth is nearest to.
-  (A mock-up also listed nearby free sub-pits; the owner does not want that.)
+  Under it, only two facts: which sub-pit the booth's main is on (e.g. 4D2), and which pit the booth is nearest to,
+  named without a sub-pit (e.g. 4D). (A mock-up also listed nearby free sub-pits; the owner does not want that.)
 - When a job adds equipment, draw its symbol on the plan automatically, both when Counter sends the job and when
-  Electrical closes it, using the same colours as the CAD equipment legend above.
+  Electrical closes it, using the same colours as the CAD equipment legend above. No difference between a
+  pending and a finished item on the plan: if the symbol is there, the job exists.
 - Tested 2026-12-10 on the Hall 5–6 plan: the pit dots can be found automatically; OCR (tesseract.js) read about 70 of
   the 100+ booth names in about 20 s, with a few misreads, so someone must check and add the missing booths once per event.
+
+### Real job forms (NCC "Request for electrical onsite services", photos from the owner, 2026-12-10)
+
+Handwritten. All five ticked "New order / เพิ่มเติม". Ⓑ = breaker. (L) = lighting.
+
+| Form | Booth | Details as written | Note on the form |
+|---|---|---|---|
+| 4401 | HB21 | HB21 เพิ่ม Ⓑ 15A/s (L) = 1 ชุด | ขึ้นหลุมเดิม |
+| 4402 | HC12 | HC12 เพิ่ม Ⓑ 15A/s (L) = 1 ชุด | ขึ้นหลุมเดิม |
+| 4797 | HA9 | HA9 เพิ่ม Ⓑ 15A/s (ก่อสร้าง), dated 10/12/69 on the second line | |
+| 4800 | HB17 | HB17 เพิ่ม CE = 1 หน่วย | |
+| 4799 | HA7 | HA7 เพิ่ม CE = 4 หน่วย | |
