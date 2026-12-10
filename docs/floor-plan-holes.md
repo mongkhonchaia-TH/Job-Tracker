@@ -73,3 +73,50 @@ Fed from the 30/T panels on the right wall, not a pit: HC23, HC24, HC25, CASHIER
 No main drawn: STOCK1–3, PRICE POINT, ZAGIO, OB, OC1, OC2, OD, VEXXO, URGREEN, ANITEC, 3M, NUBWO.
 
 The green 30/s by PL3,4 at 2D4 is confirmed by the owner.
+
+## Equipment symbols (owner's CAD legend, received 2026-12-10)
+
+Transcribed from the owner's file "สัญลักษ์อุปกรณ์ CAD" (one A4 page). Text in quotes is exactly as on the sheet.
+Meanings marked *ask* are not confirmed yet.
+
+Lights (green symbols):
+
+| Symbol | Legend text |
+|---|---|
+| Orange filled triangle, with or without a `+` tail | "Spotlight Warm" |
+| Empty triangle with `+` tail | "Spotlight with arm" |
+| Empty triangle with a bar | "Spotlight standard" |
+| Circle with a cross through it | "Down Light" |
+| Orange filled box with a number (100, 50, 30) and `+` tail | "Floodlight Warm" (number = size) |
+| Empty box with a number (100, 50, 30) and `+` tail | "Floodlight" |
+| Line with end bars `├──┤` | "Fluorescent" |
+| Small circle with 25 / 15 and `+` tail | "Spotlight Halogen 25cm." / "Spotlight Halogen 15cm." |
+| Bar with 3 small triangles under it | "Track Light" |
+
+Sockets and other points:
+
+| Symbol | Legend text |
+|---|---|
+| Green circle with a horizontal bar (⊖) | "Socket 5Amp" |
+| Green circle with 24 (red) | "Socket 24 Hrs." |
+| Blue circle with 24 (red) | "Socket15A 24 Hrs. 2รู" |
+| Blue circle with 1 | "Socket 15Amp No Fuse" |
+| Blue circle with 2 | "Socket 15Amp" |
+| Green circle TV | "Socket TV" |
+| Green circle CE | "CE" (*ask* what CE is) |
+| Green circle CN | "ต่อไฟให้ลูกค้า" |
+| Green/dark circle with an X | "Air Supply" |
+| Blue box CA | "Compressed Air" |
+| Magenta circle W&D | "Water&Drain Supply+Sink" |
+| Cyan circle W&D | "Water&Drain Supply" |
+| Pale yellow filled area | "STD ฟลู2ปลั๊ก1" (standard booth: 2 fluorescents, 1 socket) |
+| Red/black box "CB 1P", "CB 3P", text "30A380V." | "ตำแหน่งตู้ CB" |
+
+Breakers and colours (right column of the sheet):
+
+- Ratings drawn: `15/s`, `30/s` (s = single phase), `15/T`, `30/T`, `60/T` (T = three phase), `15/s(M)`, `30/s(M)`
+  (*ask* what M means), `15/s(CE20)`.
+- Colour key at the bottom right: "NCC (L.T.),(P.)" in **green**, "Power" in **blue**, "Lighting" in **red**.
+  So blue breakers are for power and red breakers are for lighting. *Ask* what NCC means.
+- `[24]` after a breaker (`15/s[24]`, `30/s[24]`) = 24-hour supply. Drawn in blue and in dark green.
+- Set lines in red: "+Set 6,7,8", "Set30/s 8", "Set15/s 28" (*ask* what the set numbers mean).
