@@ -18,21 +18,22 @@ Confirmed by the owner on 2026-12-10. Use this whenever a job, a plan or a quest
 
 - **Row 17 is different:** some of its pits have 4 sub-pits, some have only 2 (owner, 2026-12-10). On the Hall 5–6
   plan, A17 and B17 show only the bottom pair of dots; C17 shows the bottom pair plus one more dot above
-  the right one, where the GR main is circled; D17–K17 show all 4.
+  the right one, where the GR main is circled (that is 17C2, see below); D17–K17 show all 4.
 - A pit with only 2 sub-pits numbers them **1 and 2**, left to right (confirmed by the owner, 2026-12-10):
 
 ```
    1 ●   ● 2        e.g. 17A1, 17A2
 ```
 
-- C17 has **2** sub-pits (owner, 2026-12-10). On the Hall 5–6 plan a third dot sits above its right sub-pit, and the
-  GR main is circled on that dot, so the GR main is **not** 17C4. What to call it is still open: ask.
+- C17 has **2** sub-pits (owner, 2026-12-10). On the Hall 5–6 plan the GR main is circled on a dot drawn above its
+  right sub-pit; the owner calls that **17C2**.
 - On the plan, sub-pits are small orange-red dots in 2 × 2 groups. A blue circle on a dot, with a blue line to a
   booth's breakers (`15/s`, `30/s`, …), means a main comes up from that sub-pit.
 
 ## Hall 5–6 (THAIWATSADU, plan received 2026-12-09)
 
-The owner checked this table: all correct. 80 sub-pits in use on lines A–K, plus the GR main above C17.
+The owner checked this table: all correct. 81 sub-pits in use. The plan shows lines A–K plus line **L** at the far right (no letter printed on the plan; the owner
+confirmed it is L).
 
 | Booth | Pit | Booth | Pit | Booth | Pit |
 |---|---|---|---|---|---|
@@ -60,7 +61,7 @@ The owner checked this table: all correct. 80 sub-pits in use on lines A–K, pl
 | HA23 | 3G1 | HB22 | 7G3 | CA4 | 5D3 |
 | HA24 | 4G1 | HB23 | 6I1 | OA | 10J3 |
 | HA25 | 2H4 | HB24 | 7H4 | CS1 (15/s[24]) | 1E3 |
-| HA26 | 3I1 | HB25 | 7I1 | GR | ? (see row 17) |
+| HA26 | 3I1 | HB25 | 7I1 | GR | 17C2 |
 | HA27 | 2J1 | HB26 | 6J3 | 30/s green by PL3,4 | 2D4 |
 | HA28 | 4J4 | HB27 | 7J3 | | |
 | HA29 | 3J3 | HB28 | 7J4 | | |
@@ -71,5 +72,4 @@ TOOLS&WORK ON 12H2, SOLAR 14H2, BIKE&LUGGAGE 12J2, OUTDOOR 14J1, FURNITURE 16J4.
 Fed from the 30/T panels on the right wall, not a pit: HC23, HC24, HC25, CASHIER, HB29, HB30, HB31, AT4–AT5.
 No main drawn: STOCK1–3, PRICE POINT, ZAGIO, OB, OC1, OC2, OD, VEXXO, URGREEN, ANITEC, 3M, NUBWO.
 
-Still open (ask the owner): the unlabeled pit line at the far right of the Hall 5–6 plan, next to the row numbers,
-has no letter (the owner started to answer but did not name it). The green 30/s by PL3,4 at 2D4 is confirmed.
+The green 30/s by PL3,4 at 2D4 is confirmed by the owner.
