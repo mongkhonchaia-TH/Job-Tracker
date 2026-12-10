@@ -103,7 +103,7 @@ Sockets and other points:
 | Blue circle with 1 | "Socket 15Amp No Fuse" |
 | Blue circle with 2 | "Socket 15Amp" |
 | Green circle TV | "Socket TV" |
-| Green circle CE with a number (CE2, CE9, …) | "CE": the number is power **units**. 1 unit = at most 100 W and at most 5 lamps (owner) |
+| Green circle CE with a number (CE2, CE9, …) | "CE": the number is power **units**. 1 unit = at most 100 W and at most 5 lamps, so CE9 = at most 900 W and 45 lamps (owner) |
 | Green circle CN | "ต่อไฟให้ลูกค้า" |
 | Green/dark circle with an X | "Air Supply" |
 | Blue box CA | "Compressed Air" |
@@ -120,4 +120,4 @@ Breakers and colours (right column of the sheet):
   So blue breakers are for power and red breakers are for lighting. **NCC** = our own main (owner).
 - `[24]` after a breaker (`15/s[24]`, `30/s[24]`) = 24-hour supply. Drawn in blue and in dark green.
 - Set lines in red: "+Set 6,7,8", "Set30/s 8", "Set15/s 28". **+Set** = construction power (ไฟก่อสร้าง); the
-  numbers after it are the **dates** the power is used, e.g. "+Set 9,10" = on the 9th and 10th (owner).
+  numbers after it are the **dates** the power is used, e.g. "+Set 9,10" = on the 9th and 10th of the event month (owner).
