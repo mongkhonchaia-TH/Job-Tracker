@@ -121,3 +121,14 @@ Breakers and colours (right column of the sheet):
 - `[24]` after a breaker (`15/s[24]`, `30/s[24]`) = 24-hour supply. Drawn in blue and in dark green.
 - Set lines in red: "+Set 6,7,8", "Set30/s 8", "Set15/s 28". **+Set** = construction power (ไฟก่อสร้าง); the
   numbers after it are the **dates** the power is used, e.g. "+Set 9,10" = on the 9th and 10th of the event month (owner).
+
+## Plan feature: what the owner wants (talks so far, not built)
+
+- Every event comes with a plan PDF (image only, no text inside).
+- When Counter sends a job, the job card shows the plan zoomed in on that booth, for both Counter and Electrical.
+  Under it, only two facts: which pit the booth's main is on, and which pit the booth is nearest to.
+  (A mock-up also listed nearby free sub-pits; the owner does not want that.)
+- When a job adds equipment, draw its symbol on the plan automatically, both when Counter sends the job and when
+  Electrical closes it, using the same colours as the CAD equipment legend above.
+- Tested 2026-12-10 on the Hall 5–6 plan: the pit dots can be found automatically; OCR (tesseract.js) read about 70 of
+  the 100+ booth names in about 20 s, with a few misreads, so someone must check and add the missing booths once per event.
