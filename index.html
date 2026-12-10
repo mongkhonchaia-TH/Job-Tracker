@@ -1008,7 +1008,17 @@
       <button onclick="clearChatPendingImage()" class="text-xs text-rose-600 font-bold">✕ ยกเลิก</button>
     </div>
 
+    <!-- สติ๊กเกอร์: รูปอยู่ในโฟลเดอร์ stickers/ ของเว็บ ข้อความเก็บแค่ชื่อสติ๊กเกอร์ (ไม่ใช้พื้นที่เก็บรูปของ Supabase) -->
+    <div id="chatStickerTray" class="hidden border-t border-tint-100 bg-white/70">
+      <div class="flex items-center justify-between px-3 pt-2">
+        <span class="text-xs font-bold text-slate-700">สติ๊กเกอร์</span>
+        <button type="button" onclick="toggleStickerTray(false)" class="text-xs text-slate-500 px-2 py-1">ปิด</button>
+      </div>
+      <div id="chatStickerGrid" class="grid grid-cols-4 gap-1 p-2 max-h-[240px] overflow-y-auto"></div>
+    </div>
+
     <div class="p-2 glass-header border-t-0 flex items-center gap-1.5" style="border-top: 0.5px solid var(--separator);">
+      <button type="button" id="chatStickerBtn" onclick="toggleStickerTray()" class="shrink-0 p-2 rounded-xl hover:bg-tint-100 text-slate-700 text-base" title="ส่งสติ๊กเกอร์" aria-label="สติ๊กเกอร์">😜</button>
       <label class="shrink-0 cursor-pointer p-2 rounded-xl hover:bg-tint-100 text-slate-700 text-base" title="ถ่ายรูปส่งแชท">
         📸
         <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleChatImage(event)" />
@@ -5762,33 +5772,87 @@
     document.getElementById('chatImgPreviewBar').classList.add('hidden');
   }
 
-  function sendChatMessage() {
+  // ==================== สติ๊กเกอร์ ====================
+  // ข้อความสติ๊กเกอร์เก็บ sticker (ชื่อไฟล์) + text สำรอง เช่น "(สติ๊กเกอร์) เห็นนะ"
+  // text สำรองใช้กับการแจ้งเตือน และเครื่องที่ยังเป็นเว็บรุ่นเก่า (จะเห็นเป็นข้อความแทนรูป)
+  const STICKERS = [
+    ['rest-eyes', 'ไม่ได้หลับ แค่พักสายตา'],
+    ['charging', 'ชาร์จแบตอยู่'],
+    ['lowbat', 'แบตเหลือ 1%'],
+    ['powercut', 'ไฟดับ'],
+    ['breaker', 'เบรกเกอร์ตัด'],
+    ['5min', 'อีก 5 นาที'],
+    ['dream', 'ฝันว่าปิดงานครบ'],
+    ['standby', 'สแตนด์บาย'],
+    ['iseeyou', 'เห็นนะ'],
+    ['noted', 'จดชื่อไว้แล้ว'],
+    ['report', 'เดี๋ยวฟ้องหัวหน้า'],
+    ['hmm', 'หึ...'],
+    ['who-allowed', 'ใครอนุญาตให้นอน'],
+    ['peek', 'แอบดูอยู่'],
+    ['behind', 'ข้างหลังมีคน'],
+    ['since-when', 'มองตั้งแต่เมื่อไหร่'],
+    ['caught', 'ถ่ายไว้แล้วนะ'],
+    ['overtime', 'โอทีแบบนี้ก็ได้หรอ']
+  ].map(([id, label]) => ({ id, label }));
+  const STICKER_BY_ID = new Map(STICKERS.map(s => [s.id, s]));
+
+  function toggleStickerTray(show) {
+    const tray = document.getElementById('chatStickerTray');
+    if (!tray) return;
+    const open = typeof show === 'boolean' ? show : tray.classList.contains('hidden');
+    if (open) {
+      const grid = document.getElementById('chatStickerGrid');
+      if (!grid.children.length) {
+        grid.innerHTML = STICKERS.map(s =>
+          `<button type="button" onclick="sendChatSticker(${jsArg(s.id)})" title="${escapeHtml(s.label)}" aria-label="${escapeHtml(s.label)}" class="rounded-xl hover:bg-tint-100 active:scale-95 transition p-0.5">` +
+          `<img src="stickers/${s.id}.svg" alt="" loading="lazy" decoding="async" class="w-full aspect-square" /></button>`
+        ).join('');
+      }
+    }
+    tray.classList.toggle('hidden', !open);
+  }
+
+  function sendChatSticker(id) {
+    const s = STICKER_BY_ID.get(id);
+    if (!s) return;
+    toggleStickerTray(false);
+    sendChatMessage({ sticker: s });
+  }
+
+  function sendChatMessage(opts) {
     if (!sb) return alert('ยังไม่เชื่อมต่อ Supabase');
     if (isResettingInProgress) return;
     if (Date.now() - lastChatSentAt < 200) return;
     const input = document.getElementById('chatInput');
-    const text = input.value.trim();
-    if (!text && !pendingChatImage) return;
+    const sticker = opts && opts.sticker;
+    const text = sticker ? `(สติ๊กเกอร์) ${sticker.label}` : input.value.trim();
+    const image = sticker ? '' : pendingChatImage;
+    if (!text && !image) return;
     lastChatSentAt = Date.now();
 
     const msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const hasHeavyImage = Boolean(pendingChatImage && pendingChatImage.length > 150000);
+    const hasHeavyImage = Boolean(image && image.length > 150000);
     const msgData = {
       sender: currentUser.name,
       role: currentUser.role,
       avatar: currentUser.avatar,
       text,
-      image: pendingChatImage,
+      image,
       timestamp: Date.now()
     };
+    if (sticker) msgData.sticker = sticker.id;
 
     const fullMsg = { id: msgId, ...msgData };
     pendingChatOps.set(msgId, Date.now());
     chatMessages.push(fullMsg);
     lastChatFingerprint = computeChatFingerprint(chatMessages);
     saveChatBackupToLocal();
-    input.value = '';
-    clearChatPendingImage();
+    if (!sticker) {
+      // ส่งสติ๊กเกอร์ไม่ล้างข้อความที่พิมพ์ค้างไว้หรือรูปที่รอส่ง
+      input.value = '';
+      clearChatPendingImage();
+    }
     renderChatMessages(true);
 
     if (!isBusSubscribed && navigator.onLine) {
@@ -5843,7 +5907,7 @@
     const nextNodes = getChatRenderList().map(m => {
       const key = m.bot ? botMessageRenderKey(m) : [
         m.id, m.sender, m.role, m.text || '', m.timestamp, m.sender === currentUser?.name ? 1 : 0,
-        m.image ? String(m.image).length : 0, m.avatar ? String(m.avatar).length : 0
+        m.image ? String(m.image).length : 0, m.avatar ? String(m.avatar).length : 0, m.sticker || ''
       ].join('\u0001');
       const existing = prevNodes.get(m.id);
       if (existing && existing.__msgKey === key) {
@@ -5888,6 +5952,9 @@
       const isMe = m.sender === currentUser?.name;
       const t = new Date(m.timestamp).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
       const imgTag = m.image ? `<img src="${safeMediaSrc(m.image)}" data-caption="รูปภาพจาก ${escapeHtml(m.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[180px] rounded-xl mt-1 cursor-pointer border border-tint-100" />` : '';
+      // สติ๊กเกอร์ที่รู้จัก: แสดงรูปแทนกล่องข้อความ (ชื่อที่ไม่รู้จักแสดงเป็นข้อความสำรองตามปกติ)
+      const st = m.sticker ? STICKER_BY_ID.get(m.sticker) : null;
+      const stickerTag = st ? `<img src="stickers/${st.id}.svg" alt="${escapeHtml(st.label)}" title="${escapeHtml(st.label)}" loading="lazy" decoding="async" class="jt-sticker w-32 h-32 shrink-0" />` : '';
 
       if (isMe) {
         return `
@@ -5895,10 +5962,10 @@
             <span class="text-[10px] text-slate-500 font-medium mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
               <span class="text-[10px] text-slate-400">${t}</span>
-              <div class="px-3 py-2 rounded-[18px] rounded-br-[6px] text-[15px] leading-snug bg-tint-600 text-white">
+              ${stickerTag || `<div class="px-3 py-2 rounded-[18px] rounded-br-[6px] text-[15px] leading-snug bg-tint-600 text-white">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
-              </div>
+              </div>`}
               <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white shadow-sm" />
             </div>
           </div>
@@ -5909,10 +5976,10 @@
             <span class="text-[10px] text-slate-500 font-medium mb-0.5 ml-9">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
               <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white shadow-sm" />
-              <div class="px-3 py-2 rounded-[18px] rounded-bl-[6px] text-[15px] leading-snug bg-[#EEF1F6] text-[#0E1526]">
+              ${stickerTag || `<div class="px-3 py-2 rounded-[18px] rounded-bl-[6px] text-[15px] leading-snug bg-[#EEF1F6] text-[#0E1526]">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
-              </div>
+              </div>`}
               <span class="text-[10px] text-slate-400">${t}</span>
             </div>
           </div>
