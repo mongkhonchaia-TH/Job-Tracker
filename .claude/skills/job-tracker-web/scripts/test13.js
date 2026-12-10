@@ -16,7 +16,11 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
 
 const TEST_LIFF = '1234567890-TestLiff';
 const html = fs.readFileSync(indexPath, 'utf8');
-const htmlWithLiff = html.replace("const LINE_LIFF_ID = '';", `const LINE_LIFF_ID = '${TEST_LIFF}';`);
+// the real page has the owner's LIFF ID; tests serve it with a test ID, or with none
+const LIFF_LINE = /const LINE_LIFF_ID = '[^']*';/;
+if (!LIFF_LINE.test(html)) throw new Error('LINE_LIFF_ID line not found in index.html');
+const htmlWithLiff = html.replace(LIFF_LINE, `const LINE_LIFF_ID = '${TEST_LIFF}';`);
+const htmlNoLiff = html.replace(LIFF_LINE, "const LINE_LIFF_ID = '';");
 
 // fake LIFF SDK: login goes "to LINE" and straight back with ?code=…; settings in localStorage.__fakeLine
 const FAKE_SDK = `
@@ -50,11 +54,9 @@ window.liff = (function () {
 async function device(browser, mock, label, opts, { liff = true, sdk = 'ok' } = {}) {
   const ctx = await browser.newContext(opts);
   await mock.attach(ctx, label);
-  // the page with a test LIFF ID (later routes win over the mock's)
-  if (liff) {
-    await ctx.route(url => url.href.startsWith(mock.APP_ORIGIN + '/') && new URL(url.href).pathname === '/', route =>
-      route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: htmlWithLiff }));
-  }
+  // the page with a test LIFF ID, or with none (later routes win over the mock's)
+  await ctx.route(url => url.href.startsWith(mock.APP_ORIGIN + '/') && new URL(url.href).pathname === '/', route =>
+    route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: liff ? htmlWithLiff : htmlNoLiff }));
   await ctx.route(/static\.line-scdn\.net\/liff\/edge\/2\/sdk\.js/, route => sdk === 'ok'
     ? route.fulfill({ status: 200, contentType: 'application/javascript', body: FAKE_SDK })
     : route.abort('connectionrefused'));
