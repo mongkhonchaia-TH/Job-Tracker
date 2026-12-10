@@ -20,7 +20,7 @@ const SAMPLE3 = 'JK45 นัดติดตั้งอุปกรณ์ตอ�
 async function login(page, name, roleValue) {
   await page.fill('#loginName', name);
   await page.selectOption('#loginRole', roleValue);
-  await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await page.locator('button.jt-go').first().evaluate(el => el.click());
   await page.waitForSelector('#appScreen:not(.hidden)');
 }
 const form = (page) => page.evaluate(() => ({

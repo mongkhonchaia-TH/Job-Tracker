@@ -39,7 +39,7 @@ function fakePush() {
 async function login(page, name, roleValue) {
   await page.fill('#loginName', name);
   await page.selectOption('#loginRole', roleValue);
-  await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await page.locator('button.jt-go').first().evaluate(el => el.click());
   await page.waitForSelector('#appScreen:not(.hidden)');
 }
 const saves = (mock) => mock.stats.rest.filter(r => r.path === 'rpc/save_push_subscription').length;

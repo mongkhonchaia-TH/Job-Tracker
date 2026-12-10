@@ -46,7 +46,7 @@ const order = (page) => page.evaluate(() => [...document.querySelectorAll('#jobs
   await page.goto(mock.APP_ORIGIN + '/');
   await page.fill('#loginName', 'ก๊อฟ');
   await page.selectOption('#loginRole', 'Electrical');
-  await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await page.locator('button.jt-go').first().evaluate(el => el.click());
   await page.waitForSelector('#appScreen:not(.hidden)');
   await until(page, () => document.querySelectorAll('#jobsList [data-job-card]').length === 6);
 

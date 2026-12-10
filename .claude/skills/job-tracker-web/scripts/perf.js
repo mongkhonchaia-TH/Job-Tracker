@@ -33,7 +33,7 @@ async function device(browser, mock, label) {
 async function login(dev, name, role) {
   await dev.page.fill('#loginName', name);
   await dev.page.selectOption('#loginRole', role);
-  await dev.page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await dev.page.locator('button.jt-go').first().evaluate(el => el.click());
   await dev.page.waitForSelector('#appScreen:not(.hidden)');
 }
 

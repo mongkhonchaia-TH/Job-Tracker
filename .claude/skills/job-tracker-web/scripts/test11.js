@@ -29,7 +29,7 @@ async function device(browser, mock, name, role, label, ctxOpts) {
   await page.goto(mock.APP_ORIGIN + '/');
   await page.fill('#loginName', name);
   await page.selectOption('#loginRole', role);
-  await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await page.locator('button.jt-go').first().evaluate(el => el.click());
   await page.waitForSelector('#appScreen:not(.hidden)');
   // count print requests instead of opening the print dialog
   await page.evaluate(() => { window.__prints = 0; window.print = () => { window.__prints++; }; });

@@ -29,7 +29,7 @@ async function device(browser, mock, name, role, label, opts) {
     const st = showToast; showToast = function (t) { window.__toasts.push(t); return st.apply(this, arguments); };
     const ps = playConfiguredSound; playConfiguredSound = function () { window.__sounds++; return ps.apply(this, arguments); };
   });
-  await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await page.locator('button.jt-go').first().evaluate(el => el.click());
   await page.waitForSelector('#appScreen:not(.hidden)');
   return { ctx, page, errors };
 }

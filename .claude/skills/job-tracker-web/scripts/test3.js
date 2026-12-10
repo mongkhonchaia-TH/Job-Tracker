@@ -25,7 +25,7 @@ async function device(browser, mock, label) {
 async function login(d, name, role) {
   await d.page.fill('#loginName', name);
   await d.page.selectOption('#loginRole', role);
-  await d.page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await d.page.locator('button.jt-go').first().evaluate(el => el.click());
   await d.page.waitForSelector('#appScreen:not(.hidden)');
 }
 const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout, polling: 20 }).then(() => true, () => false);

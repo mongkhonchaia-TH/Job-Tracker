@@ -49,7 +49,7 @@ async function snapshot(indexPath) {
   const res = {};
   Object.assign(res, await grab('login'));
   await page.fill('#loginName', 'ปอน');
-  await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await page.locator('button.jt-go').first().evaluate(el => el.click());
   await page.waitForSelector('#appScreen:not(.hidden)');
   await page.evaluate(() => { for (let i = 0; i < 3; i++) { setJobMode('text'); document.getElementById('jobDetails').value = 'งาน ' + i; isSubmittingJob = false; submitNewJob(); } });
   await page.waitForTimeout(1500);

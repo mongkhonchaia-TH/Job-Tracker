@@ -14,12 +14,13 @@
 #   test10.js team-chat stickers: tray, send/receive live and after reload, fallback text, phone fit
 #   test11.js report for PDF opens inside the app with photos, makes a real PDF file (share/download); motion effects keep the list correct
 #   test12.js in-app notifications: banners + sound for new job/chat/accept/close/cancel, "ตามงาน" and late-job alert box, login/logout banners
+#   test13.js login with LINE (LIFF, faked): name + profile picture from LINE, group still chosen, cancel/offline, shared devices
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). test2.js takes ~2 minutes (waits for an appointment alert).
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 "$here/setup.sh" >/dev/null || exit 1
 cd "$here"
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js)
 failed=0
 for t in "${tests[@]}"; do
   out=$(timeout 600 node "$t" 2>&1); code=$?

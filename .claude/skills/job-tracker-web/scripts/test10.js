@@ -24,7 +24,7 @@ async function device(browser, mock, name, role, label, viewport) {
   await page.goto(mock.APP_ORIGIN + '/');
   await page.fill('#loginName', name);
   await page.selectOption('#loginRole', role);
-  await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await page.locator('button.jt-go').first().evaluate(el => el.click());
   await page.waitForSelector('#appScreen:not(.hidden)');
   return { ctx, page, errors };
 }

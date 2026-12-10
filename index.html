@@ -432,6 +432,17 @@
     .jt-go:active { transform: scale(.97); opacity: 1; }
     .jt-go .jt-shine { position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
       background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); }
+    /* เข้าสู่ระบบด้วย LINE (สีเขียวของ LINE) */
+    .jt-line { position: relative; overflow: hidden; height: 52px; width: 100%; border: 0; border-radius: var(--r-md); background: #06C755; color: #fff;
+      font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background-color .15s, transform .12s; }
+    .jt-line:hover { background: #05B34C; }
+    .jt-line:active { transform: scale(.97); }
+    .jt-line[disabled] { opacity: .7; cursor: progress; }
+    .jt-line-st { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--on-night-muted); }
+    .jt-line-st.is-ok { color: #3DDC97; }
+    .jt-line-st.is-err { color: #FF9A9A; }
+    .jt-or { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 12px; color: var(--on-night-muted); }
+    .jt-or::before, .jt-or::after { content: ''; flex: 1; height: 1px; background: var(--night-line); }
     .jt-quiet { background: none; border: 0; color: var(--on-night-muted); font-size: 13px; padding: 4px 8px; align-self: center; }
     .jt-quiet:hover { color: var(--on-night); }
     .jt-saved { padding: 12px; border-radius: var(--r-md); background: rgba(91, 140, 255, .1); border: 1px solid rgba(91, 140, 255, .25); }
@@ -748,6 +759,16 @@
           </div>
           <button onclick="clearSavedDeviceProfile()" type="button">ล้างค่าจำ</button>
         </div>
+      </div>
+
+      <!-- เข้าสู่ระบบด้วย LINE: ใช้ชื่อและรูปโปรไฟล์จาก LINE (ยังต้องเลือกกลุ่มงานเอง) แสดงเมื่อตั้งค่า LIFF ID แล้ว -->
+      <div id="lineLoginBox" class="hidden fi">
+        <button type="button" id="lineLoginBtn" onclick="startLineLogin()" class="jt-line">
+          <svg class="shrink-0" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5 1.1-.5 6-3.5 8.2-6.1C21.4 14.1 22 12.6 22 11c0-4.4-4.5-8-10-8z"/><text x="12" y="13.6" text-anchor="middle" font-size="5.6" font-weight="700" font-family="sans-serif" fill="#06C755">LINE</text></svg>
+          <span id="lineLoginBtnText">เข้าสู่ระบบด้วย LINE</span>
+        </button>
+        <div id="lineLoginStatus" class="jt-line-st hidden" role="status"></div>
+        <div class="jt-or"><span>หรือกรอกชื่อเอง</span></div>
       </div>
 
       <div class="fi">
@@ -3396,7 +3417,168 @@
     }
 
     playPresenceSound('join');
+    setLineStatus('');
     enterApp(true, true);
+  }
+
+  // ==================== เข้าสู่ระบบด้วย LINE (LIFF) ====================
+  // ใช้แค่ชื่อและรูปโปรไฟล์ LINE มากรอกให้ แล้วผู้ใช้เลือกกลุ่มงานและกดเข้าสู่ระบบเหมือนเดิม
+  // LIFF ID เป็นค่าสาธารณะ (ไม่ใช่รหัสลับ) ได้จาก LINE Developers > ช่อง LINE Login > แท็บ LIFF
+  // ว่างไว้ = ไม่แสดงปุ่ม LINE
+  const LINE_LIFF_ID = '';
+  const LINE_SDK_URL = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+  const LINE_PENDING_KEY = 'jt_line_login_pending';
+  const LINE_URL_PARAMS = ['code', 'state', 'liffClientId', 'liffRedirectUri', 'liff.state', 'error', 'error_description', 'friendship_status_changed'];
+  let lineSdkPromise = null;
+  let lineInitPromise = null;
+
+  function loadLineSdk() {
+    if (window.liff) return Promise.resolve(window.liff);
+    if (!lineSdkPromise) {
+      lineSdkPromise = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = LINE_SDK_URL;
+        sc.async = true;
+        sc.onload = () => (window.liff ? resolve(window.liff) : reject(new Error('LINE SDK')));
+        sc.onerror = () => reject(new Error('โหลดระบบ LINE ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง'));
+        document.head.appendChild(sc);
+      });
+      lineSdkPromise.catch(() => { lineSdkPromise = null; });
+    }
+    return lineSdkPromise;
+  }
+
+  function initLine() {
+    if (!lineInitPromise) {
+      lineInitPromise = loadLineSdk().then(liff => liff.init({ liffId: LINE_LIFF_ID }).then(() => liff));
+      lineInitPromise.catch(() => { lineInitPromise = null; });
+    }
+    return lineInitPromise;
+  }
+
+  function setLineStatus(text, kind) {
+    const el = document.getElementById('lineLoginStatus');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+    el.classList.toggle('is-ok', kind === 'ok');
+    el.classList.toggle('is-err', kind === 'error');
+    const btn = document.getElementById('lineLoginBtn');
+    if (btn) btn.disabled = kind === 'busy';
+  }
+
+  function setupLineLoginUi() {
+    document.getElementById('lineLoginBox')?.classList.toggle('hidden', !LINE_LIFF_ID);
+  }
+
+  function lineRedirectUri() {
+    return location.origin + location.pathname;
+  }
+
+  function cleanLineUrlParams() {
+    try {
+      const params = new URLSearchParams(location.search);
+      let changed = false;
+      LINE_URL_PARAMS.forEach(k => { if (params.has(k)) { params.delete(k); changed = true; } });
+      if (!changed) return;
+      const q = params.toString();
+      history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+    } catch (e) {}
+  }
+
+  function lineLoginErrorText(err) {
+    const m = String(err?.message || err || '');
+    if (/INVALID_CONFIG|liffId|LIFF ID/i.test(m)) return 'ตั้งค่า LINE ยังไม่ถูกต้อง (LIFF ID หรือที่อยู่เว็บใน LINE Developers)';
+    return m || 'ลองกดอีกครั้ง';
+  }
+
+  // กดปุ่ม: ถ้ายังไม่ได้เข้า LINE จะพาไปหน้าเข้าสู่ระบบของ LINE แล้วกลับมาหน้านี้เอง
+  async function startLineLogin() {
+    if (!LINE_LIFF_ID) return;
+    unlockAudioContext();
+    setLineStatus('กำลังเปิด LINE...', 'busy');
+    try {
+      const liff = await initLine();
+      if (liff.isLoggedIn()) { await applyLineProfile(liff); return; }
+      localStorage.setItem(LINE_PENDING_KEY, String(Date.now()));
+      liff.login({ redirectUri: lineRedirectUri() });
+    } catch (err) {
+      setLineStatus('เข้าสู่ระบบด้วย LINE ไม่สำเร็จ: ' + lineLoginErrorText(err), 'error');
+    }
+  }
+
+  // กลับมาจากหน้า LINE (มีพารามิเตอร์จาก LINE ในลิงก์ หรือเพิ่งกดปุ่มไป): รับชื่อและรูป
+  function isReturningFromLine() {
+    try {
+      const params = new URLSearchParams(location.search);
+      if (params.has('liffClientId') || params.has('liff.state') || (params.has('code') && params.has('state'))) return true;
+    } catch (e) {}
+    const t = Number(localStorage.getItem(LINE_PENDING_KEY) || 0);
+    return t > 0 && Date.now() - t < 10 * 60000;
+  }
+
+  async function resumeLineLogin() {
+    if (!LINE_LIFF_ID || !isReturningFromLine()) return;
+    localStorage.removeItem(LINE_PENDING_KEY);
+    const cancelled = new URLSearchParams(location.search).get('error');
+    setLineStatus('กำลังรับชื่อและรูปจาก LINE...', 'busy');
+    try {
+      const liff = await initLine();
+      if (liff.isLoggedIn()) await applyLineProfile(liff);
+      else setLineStatus(cancelled ? 'ยกเลิกการเข้าสู่ระบบด้วย LINE แล้ว' : 'ยังไม่ได้เข้าสู่ระบบ LINE กดปุ่มอีกครั้ง', cancelled ? '' : 'error');
+    } catch (err) {
+      setLineStatus('เข้าสู่ระบบด้วย LINE ไม่สำเร็จ: ' + lineLoginErrorText(err), 'error');
+    } finally {
+      cleanLineUrlParams();
+    }
+  }
+
+  // รูปโปรไฟล์ LINE: ย่อเป็นรูปเล็กเก็บในเครื่อง (แล้วจะถูกย้ายไปเก็บใน Storage เหมือนรูปที่ถ่ายเอง)
+  // ถ้าย่อไม่ได้ ใช้ลิงก์รูปของ LINE ตรงๆ
+  function lineAvatarToData(url) {
+    return new Promise((resolve) => {
+      let finished = false;
+      const done = (v) => { if (!finished) { finished = true; resolve(v); } };
+      const timer = setTimeout(() => done(url), 8000);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const size = 180;
+          const c = document.createElement('canvas');
+          c.width = size; c.height = size;
+          const w = img.naturalWidth, h = img.naturalHeight;
+          const k = Math.max(size / w, size / h);
+          c.getContext('2d').drawImage(img, (size - w * k) / 2, (size - h * k) / 2, w * k, h * k);
+          done(c.toDataURL('image/jpeg', 0.85));
+        } catch (e) { done(url); }
+      };
+      img.onerror = () => { clearTimeout(timer); done(url); };
+      img.src = url;
+    });
+  }
+
+  async function applyLineProfile(liff) {
+    const prof = await liff.getProfile();
+    const name = String(prof?.displayName || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (name) {
+      document.getElementById('loginName').value = name;
+      document.getElementById('loginNameErr')?.classList.add('hidden');
+    }
+    const pic = String(prof?.pictureUrl || '');
+    if (/^https:\/\//.test(pic)) {
+      const avatar = await lineAvatarToData(pic);
+      document.getElementById('avatarPreview').src = safeImgSrc(avatar);
+    }
+    // ใช้ข้อมูลครั้งเดียวพอ: ออกจาก LINE ในเว็บนี้ทันที (เครื่องที่ใช้ร่วมกัน คนต่อไปจะไม่ได้บัญชีคนก่อน)
+    try { if (!liff.isInClient()) liff.logout(); } catch (e) {}
+    document.getElementById('savedProfileBanner')?.classList.add('hidden');
+    setLineStatus(name ? `✓ ได้ชื่อและรูปจาก LINE แล้ว: ${name} — เลือกกลุ่มงาน แล้วกด "เข้าสู่ระบบ"` : '✓ เชื่อมกับ LINE แล้ว — กรอกชื่อ เลือกกลุ่มงาน แล้วกด "เข้าสู่ระบบ"', 'ok');
+    const role = document.getElementById('loginRole');
+    try { role.scrollIntoView({ block: 'center', behavior: JT_REDUCE ? 'auto' : 'smooth' }); } catch (e) {}
+    const M = jtMotion();
+    if (M) { try { M.animate(role, { boxShadow: ['0 0 0 0 rgba(6,199,85,0)', '0 0 0 4px rgba(6,199,85,.45)', '0 0 0 0 rgba(6,199,85,0)'] }, { duration: 1.4, repeat: 1 }); } catch (e) {} }
   }
 
   function startBackgroundLoops() {
@@ -8057,11 +8239,13 @@
     detectDisplayRefreshRate();
     loadPreferences();
     loadSavedDeviceProfile();
+    setupLineLoginUi();
 
     const activeSession = JSON.parse(localStorage.getItem('jt_active_session') || 'null');
     if (activeSession && activeSession.name) {
       currentUser = activeSession;
     }
+    if (!currentUser) resumeLineLogin();
 
     initSupabase();
 

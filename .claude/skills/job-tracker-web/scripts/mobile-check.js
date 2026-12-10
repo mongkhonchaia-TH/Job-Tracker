@@ -25,7 +25,7 @@ const DEVICES = ['iPhone SE', 'iPhone 13', 'iPhone 13 landscape', 'Galaxy S9+', 
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(mock.APP_ORIGIN + '/');
     await page.fill('#loginName', 'ปอน');
-    await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+    await page.locator('button.jt-go').first().evaluate(el => el.click());
     await page.waitForSelector('#appScreen:not(.hidden)');
     await page.evaluate(() => {
       toggleLineChat(false);

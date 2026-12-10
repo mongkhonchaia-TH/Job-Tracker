@@ -50,7 +50,7 @@ const statuses = (page, key) => page.evaluate(k => [...document.querySelectorAll
     await page.goto(mock.APP_ORIGIN + '/');
     await page.fill('#loginName', role === 'Electrical' ? 'ก๊อฟ' : 'แอน');
     await page.selectOption('#loginRole', role);
-    await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+    await page.locator('button.jt-go').first().evaluate(el => el.click());
     await page.waitForSelector('#appScreen:not(.hidden)');
     await until(page, () => document.querySelectorAll('#jobsList [data-job-card]').length === 6);
     return page;

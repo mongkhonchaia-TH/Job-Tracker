@@ -45,7 +45,7 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
 
   // log in and create a job so the device backup has data
   await page.fill('#loginName', 'ปอน');
-  await page.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await page.locator('button.jt-go').first().evaluate(el => el.click());
   await page.waitForSelector('#appScreen:not(.hidden)');
   await page.evaluate(() => { setJobMode('text'); document.getElementById('jobDetails').value = 'ก่อนเน็ตหลุด'; isSubmittingJob = false; submitNewJob(); });
   await page.waitForTimeout(2500);

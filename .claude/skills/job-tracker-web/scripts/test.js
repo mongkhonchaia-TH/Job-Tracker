@@ -32,7 +32,7 @@ async function makeDevice(browser, mock, label) {
 async function login(dev, name, role) {
   await dev.page.fill('#loginName', name);
   await dev.page.selectOption('#loginRole', role);
-  await tap(dev.page, 'button:has-text("เข้าสู่ระบบ")');
+  await tap(dev.page, 'button.jt-go');
   await dev.page.waitForSelector('#appScreen:not(.hidden)');
 }
 
@@ -389,7 +389,7 @@ function makePngBuffer() {
   await mp.goto(mock.APP_ORIGIN + '/');
   await mp.fill('#loginName', 'มือถือ');
   await mp.selectOption('#loginRole', 'กลุ่ม Counter');
-  await mp.locator('button:has-text("เข้าสู่ระบบ")').first().evaluate(el => el.click());
+  await mp.locator('button.jt-go').first().evaluate(el => el.click());
   await mp.waitForSelector('#appScreen:not(.hidden)');
   await mp.waitForTimeout(800);
   let clickable = false;
