@@ -68,8 +68,10 @@ function inspectPdf(buf, tag) {
   const size = (info.match(/Page size:\s+([\d.]+) x ([\d.]+)/) || []).slice(1).map(Number);
   // pictures inside the file: one full-page picture per page, then the job photos at their own size
   const images = execFileSync('pdfimages', ['-list', file]).toString().split('\n').slice(2).filter(l => l.trim())
-    .map(l => l.trim().split(/\s+/)).map(c => ({ page: Number(c[0]), w: Number(c[3]), h: Number(c[4]) }));
-  const photos = images.filter(im => !(im.w === 1684 && im.h === 1190));
+    .map(l => l.trim().split(/\s+/)).map(c => ({ page: Number(c[0]), w: Number(c[3]), h: Number(c[4]), color: c[5], enc: c[8] }));
+  const isPage = (im) => im.w >= 1684 && Math.abs(im.w / im.h - 842 / 595) < 0.01;
+  const photos = images.filter(im => !isPage(im)).map(({ page, w, h }) => ({ page, w, h }));
+  const pageImages = images.filter(isPage);
   execFileSync('pdftoppm', ['-r', '40', file, path.join(dir, 'p')]);
   const colours = { red: 0, blue: 0, green: 0, dark: 0 };
   for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.ppm'))) {
@@ -87,7 +89,7 @@ function inspectPdf(buf, tag) {
     }
   }
   fs.rmSync(dir, { recursive: true, force: true });
-  return { head: buf.slice(0, 5).toString(), pages, size, colours, photos };
+  return { head: buf.slice(0, 5).toString(), pages, size, colours, photos, pageImages };
 }
 
 async function takeShared(page) {
@@ -147,6 +149,9 @@ async function addJob(page, mode, details, images) {
     JSON.stringify({ name: dl && dl.suggestedFilename(), ...dlInfo }));
   record('computer: the 3 photos are inside the PDF at their own size (not shrunk into the page)', !!dlInfo && dlInfo.photos.length === 3 && dlInfo.photos.every(p => p.w === 320 && p.h === 240),
     JSON.stringify(dlInfo && dlInfo.photos));
+  record('computer: page text is drawn at 5x (360 dpi) and stored without JPEG blur, so it stays sharp when zoomed',
+    !!dlInfo && dlInfo.pageImages.length === 1 && dlInfo.pageImages.every(im => im.w === 4210 && im.h === 2975 && im.color === 'gray' && im.enc === 'image'),
+    JSON.stringify(dlInfo && dlInfo.pageImages));
   record('computer: download did not use the share menu', await E.page.evaluate(() => window.__shared.length === 0));
   await E.page.evaluate(() => closePrintReport());
   record('other device: no page errors', E.errors.length === 0, E.errors.join(' | '));
@@ -280,6 +285,8 @@ async function addJob(page, mode, details, images) {
   const many = await takeShared(C.page);
   const manyInfo = many && inspectPdf(many.buf, 'report-many');
   record('60 jobs: PDF has several pages', !!manyInfo && manyInfo.pages >= 3, JSON.stringify(manyInfo && { pages: manyInfo.pages, size: many.size }));
+  record('60 jobs: every page sharp, file stays small enough to send (under 5 MB)', !!manyInfo && manyInfo.pageImages.length === manyInfo.pages
+    && manyInfo.pageImages.every(im => im.w === 4210) && many.size < 5 * 1024 * 1024, JSON.stringify(manyInfo && { pages: manyInfo.pages, mb: +(many.size / 1048576).toFixed(2) }));
   await C.page.evaluate(() => closePrintReport());
 
   // one job taller than a page (very long text + 8 photos): cut at the page edge, at most 6 photos drawn
@@ -319,6 +326,8 @@ async function addJob(page, mode, details, images) {
     // zoomed view of the photo (as when zooming in on a phone): 600 dpi crop around the photo
     const f = path.join(process.env.SHOT_DIR, 'report-sharp.pdf');
     execFileSync('pdftoppm', ['-r', '600', '-png', '-x', '1300', '-y', '850', '-W', '1100', '-H', '700', '-singlefile', f, path.join(process.env.SHOT_DIR, 'report-sharp-zoom')]);
+    // zoomed view of the title and table text
+    execFileSync('pdftoppm', ['-r', '600', '-png', '-x', '150', '-y', '150', '-W', '1400', '-H', '800', '-singlefile', f, path.join(process.env.SHOT_DIR, 'report-text-zoom')]);
   }
   await C.page.evaluate(() => { closePrintReport(); jobs = []; });
 

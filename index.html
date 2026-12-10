@@ -7223,6 +7223,9 @@
   const PDF_PAD = 5, PDF_LH = 12, PDF_FS = 8.5, PDF_THUMB_W = 120, PDF_THUMB_H = 90, PDF_MAX_PHOTOS = 6;
   // รูปในไฟล์ PDF ใส่เป็นรูปแยกที่ความละเอียดเดิมของรูป (ยาวสุดไม่เกินค่านี้) จึงซูมแล้วไม่แตก
   const PDF_PHOTO_MAX = 1600, PDF_PHOTO_Q = 0.9;
+  // หน้ากระดาษ (ตัวหนังสือ เส้นตาราง) วาดละเอียด 5 เท่า (360 dpi) และเก็บแบบไม่เสียคุณภาพ (ไม่ใช่ JPEG) ตัวหนังสือจึงคมเวลาซูม
+  // วาดทีละแถบ (สูงไม่เกิน PDF_STRIP_PX) เพื่อไม่ใช้หน่วยความจำมากบนมือถือ
+  const PDF_SHARP_SCALE = 5, PDF_STRIP_PX = 1000;
   const PDF_CLUSTER = /[\s\S][ัิ-ฺ็-๎]*/g;
   function pdfSegments(text) {
     if (window.Intl && typeof Intl.Segmenter === 'function') {
@@ -7283,6 +7286,10 @@
     return { bytes: await pdfJpegFromCanvas(canvas, PDF_PHOTO_Q), w, h };
   }
   const pdfNum = (n) => (Math.round(n * 100) / 100).toString();
+  async function pdfDeflate(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
   // ไฟล์ PDF แบบง่าย: แต่ละหน้าเป็นรูป JPEG หนึ่งรูปเต็มหน้า และรูปใบงานวางทับเป็นรูปแยก (ความละเอียดเต็ม)
   function pdfFromJpegPages(pages, photos = []) {
     const enc = new TextEncoder();
@@ -7311,7 +7318,7 @@
       }).join('');
       obj(pn + 1, () => { push(`<< /Length ${content.length} >>\nstream\n`); push(content); push('\nendstream'); });
       obj(pn + 2, () => {
-        push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`);
+        push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /${pg.cs || 'DeviceRGB'} /BitsPerComponent 8 /Filter /${pg.filter || 'DCTDecode'} /Length ${pg.bytes.length} >>\nstream\n`);
         push(pg.bytes);
         push('\nendstream');
       });
@@ -7328,7 +7335,7 @@
     push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
     return new Blob(parts, { type: 'application/pdf' });
   }
-  async function buildReportPdf(snap, photoEls) {
+  async function buildReportPdf(snap, photoEls, sharp = typeof CompressionStream === 'function') {
     try {
       if (document.fonts && document.fonts.load) {
         await Promise.all(['400', '700'].map(w => document.fonts.load(`${w} 12px 'IBM Plex Sans Thai'`, 'กขค ABC 123'))).catch(() => {});
@@ -7388,83 +7395,112 @@
     photoCanvas.width = 0;
     photoCanvas.height = 0;
 
+    const S = sharp ? PDF_SHARP_SCALE : PDF_SCALE;
+    const pageW = Math.round(PDF_W * S), pageH = Math.round(PDF_H * S);
+    const stripH = sharp ? Math.min(pageH, PDF_STRIP_PX) : pageH;
+    canvas.width = pageW;
+    canvas.height = stripH;
     const out = [];
     for (let p = 0; p < pages.length; p++) {
-      const places = [];
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(PDF_SCALE, 0, 0, PDF_SCALE, 0, 0);
-      let yy = PDF_M;
-      ctx.fillStyle = '#111';
-      if (p === 0) {
-        ctx.font = `700 14px ${PDF_FONT}`;
-        ctx.fillText(snap.title, PDF_M, yy);
-        ctx.font = `400 10px ${PDF_FONT}`;
-        ctx.fillText(snap.summary, PDF_M, yy + 22);
-        yy += 44;
-      }
-      // หัวตาราง
-      ctx.fillStyle = '#eeeeee';
-      ctx.fillRect(PDF_M, yy, tableW, headH);
-      ctx.fillStyle = '#111';
-      ctx.font = fontBold;
-      let x = PDF_M;
-      PDF_COLS.forEach((c, i) => {
-        headLines[i].forEach((ln, k) => ctx.fillText(ln, x + PDF_PAD, yy + PDF_PAD + k * PDF_LH + 1.5));
-        x += c.w;
-      });
-      const gridTop = yy;
-      yy += headH;
-      ctx.font = fontBody;
-      const rowTops = [];
-      pages[p].forEach(row => {
-        rowTops.push(yy);
-        const rh = Math.min(row.h, bottom - yy); // แถวที่สูงเกินหนึ่งหน้า: ตัดที่ขอบหน้า
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(PDF_M, yy, tableW, rh);
-        ctx.clip();
-        let cx = PDF_M;
+      // วาดทั้งหน้า (พิกัดเป็นจุดบนกระดาษ) ลงแถบที่เริ่มที่ความสูง offsetY พิกเซล คืนตำแหน่งรูปใบงานที่วางเป็นรูปแยก
+      const paint = (offsetY) => {
+        const places = [];
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(S, 0, 0, S, 0, -offsetY);
+        ctx.textBaseline = 'top';
+        let yy = PDF_M;
+        ctx.fillStyle = '#111';
+        if (p === 0) {
+          ctx.font = `700 14px ${PDF_FONT}`;
+          ctx.fillText(snap.title, PDF_M, yy);
+          ctx.font = `400 10px ${PDF_FONT}`;
+          ctx.fillText(snap.summary, PDF_M, yy + 22);
+          yy += 44;
+        }
+        // หัวตาราง
+        ctx.fillStyle = '#eeeeee';
+        ctx.fillRect(PDF_M, yy, tableW, headH);
+        ctx.fillStyle = '#111';
+        ctx.font = fontBold;
+        let x = PDF_M;
         PDF_COLS.forEach((c, i) => {
-          ctx.fillStyle = '#111';
-          row.cells[i].forEach((ln, k) => ctx.fillText(ln, cx + PDF_PAD, yy + PDF_PAD + k * PDF_LH + 1.5));
-          if (c.k === 'details') {
-            const py = yy + PDF_PAD + row.cells[i].length * PDF_LH + 4;
-            row.photos.boxes.forEach(b => {
-              const k = photoIndex.get(b.img);
-              if (k >= 0) {
-                places.push({ i: k, x: cx + PDF_PAD + b.x, y: py + b.y, w: b.w, h: b.h, clip: { x: PDF_M, y: yy, w: tableW, h: rh } });
-                return;
-              }
-              try { ctx.drawImage(b.img, cx + PDF_PAD + b.x, py + b.y, b.w, b.h); } catch (e) {}
-              ctx.strokeStyle = '#cccccc';
-              ctx.lineWidth = 0.5;
-              ctx.strokeRect(cx + PDF_PAD + b.x, py + b.y, b.w, b.h);
-            });
-            if (row.photos.more) {
-              ctx.fillStyle = '#555';
-              ctx.fillText(`+ อีก ${row.photos.more} รูป`, cx + PDF_PAD, py + row.photos.h + 3);
-            }
-          }
-          cx += c.w;
+          headLines[i].forEach((ln, k) => ctx.fillText(ln, x + PDF_PAD, yy + PDF_PAD + k * PDF_LH + 1.5));
+          x += c.w;
         });
-        ctx.restore();
-        yy += rh;
-      });
-      // เส้นตาราง
-      ctx.strokeStyle = '#bbbbbb';
-      ctx.lineWidth = 0.6;
-      ctx.strokeRect(PDF_M, gridTop, tableW, yy - gridTop);
-      [gridTop + headH, ...rowTops.slice(1)].forEach(ly => { ctx.beginPath(); ctx.moveTo(PDF_M, ly); ctx.lineTo(PDF_M + tableW, ly); ctx.stroke(); });
-      let lx = PDF_M;
-      PDF_COLS.slice(0, -1).forEach(c => { lx += c.w; ctx.beginPath(); ctx.moveTo(lx, gridTop); ctx.lineTo(lx, yy); ctx.stroke(); });
-      // เลขหน้า
-      ctx.fillStyle = '#666';
-      ctx.font = `400 8px ${PDF_FONT}`;
-      const pageText = `หน้า ${p + 1} / ${pages.length}`;
-      ctx.fillText(pageText, PDF_W - PDF_M - ctx.measureText(pageText).width, PDF_H - PDF_M - 6);
-      out.push({ bytes: await pdfJpegFromCanvas(canvas), w: canvas.width, h: canvas.height, photos: places });
+        const gridTop = yy;
+        yy += headH;
+        ctx.font = fontBody;
+        const rowTops = [];
+        pages[p].forEach(row => {
+          rowTops.push(yy);
+          const rh = Math.min(row.h, bottom - yy); // แถวที่สูงเกินหนึ่งหน้า: ตัดที่ขอบหน้า
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(PDF_M, yy, tableW, rh);
+          ctx.clip();
+          let cx = PDF_M;
+          PDF_COLS.forEach((c, i) => {
+            ctx.fillStyle = '#111';
+            row.cells[i].forEach((ln, k) => ctx.fillText(ln, cx + PDF_PAD, yy + PDF_PAD + k * PDF_LH + 1.5));
+            if (c.k === 'details') {
+              const py = yy + PDF_PAD + row.cells[i].length * PDF_LH + 4;
+              row.photos.boxes.forEach(b => {
+                const k = photoIndex.get(b.img);
+                if (k >= 0) {
+                  places.push({ i: k, x: cx + PDF_PAD + b.x, y: py + b.y, w: b.w, h: b.h, clip: { x: PDF_M, y: yy, w: tableW, h: rh } });
+                  return;
+                }
+                try { ctx.drawImage(b.img, cx + PDF_PAD + b.x, py + b.y, b.w, b.h); } catch (e) {}
+                ctx.strokeStyle = '#cccccc';
+                ctx.lineWidth = 0.5;
+                ctx.strokeRect(cx + PDF_PAD + b.x, py + b.y, b.w, b.h);
+              });
+              if (row.photos.more) {
+                ctx.fillStyle = '#555';
+                ctx.fillText(`+ อีก ${row.photos.more} รูป`, cx + PDF_PAD, py + row.photos.h + 3);
+              }
+            }
+            cx += c.w;
+          });
+          ctx.restore();
+          yy += rh;
+        });
+        // เส้นตาราง
+        ctx.strokeStyle = '#bbbbbb';
+        ctx.lineWidth = 0.6;
+        ctx.strokeRect(PDF_M, gridTop, tableW, yy - gridTop);
+        [gridTop + headH, ...rowTops.slice(1)].forEach(ly => { ctx.beginPath(); ctx.moveTo(PDF_M, ly); ctx.lineTo(PDF_M + tableW, ly); ctx.stroke(); });
+        let lx = PDF_M;
+        PDF_COLS.slice(0, -1).forEach(c => { lx += c.w; ctx.beginPath(); ctx.moveTo(lx, gridTop); ctx.lineTo(lx, yy); ctx.stroke(); });
+        // เลขหน้า
+        ctx.fillStyle = '#666';
+        ctx.font = `400 8px ${PDF_FONT}`;
+        const pageText = `หน้า ${p + 1} / ${pages.length}`;
+        ctx.fillText(pageText, PDF_W - PDF_M - ctx.measureText(pageText).width, PDF_H - PDF_M - 6);
+        return places;
+      };
+      if (!sharp) {
+        const places = paint(0);
+        out.push({ bytes: await pdfJpegFromCanvas(canvas), w: canvas.width, h: canvas.height, photos: places });
+        continue;
+      }
+      // รูปที่เตรียมเป็นรูปแยกไม่ได้ถูกวาดลงหน้ากระดาษ: หน้านั้นเก็บเป็นสี ไม่เช่นนั้นเก็บเป็นขาวดำ (ตัวหนังสือ/เส้นเป็นสีเทาทั้งหมด)
+      const rgb = pages[p].some(row => row.photos.boxes.some(b => !(photoIndex.get(b.img) >= 0)));
+      const bpp = rgb ? 3 : 1;
+      const raw = new Uint8Array(pageW * pageH * bpp);
+      let places = [];
+      for (let top = 0; top < pageH; top += stripH) {
+        const h = Math.min(stripH, pageH - top);
+        const pl = paint(top);
+        if (top === 0) places = pl;
+        const d = ctx.getImageData(0, 0, pageW, h).data;
+        let o = top * pageW * bpp;
+        if (rgb) { for (let i = 0; i < d.length; i += 4) { raw[o++] = d[i]; raw[o++] = d[i + 1]; raw[o++] = d[i + 2]; } }
+        else { for (let i = 0; i < d.length; i += 4) raw[o++] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; }
+      }
+      out.push({ bytes: await pdfDeflate(raw), w: pageW, h: pageH, photos: places, filter: 'FlateDecode', cs: rgb ? 'DeviceRGB' : 'DeviceGray' });
     }
     canvas.width = 0;
     canvas.height = 0;
@@ -7618,8 +7654,11 @@
         imgs.forEach(img => { if (img.naturalWidth && !img.hasAttribute('data-nopdf')) photoEls[Number(img.getAttribute('data-row'))].push(img); });
         setPrintReportStatus('กำลังสร้างไฟล์ PDF...');
         const building = buildReportPdf(snap, photoEls).catch(err => {
+          console.warn('sharp report pdf failed, retrying the simple way:', err);
+          return buildReportPdf(snap, photoEls, false);
+        }).catch(err => {
           console.warn('report pdf with photos failed, retrying without photos:', err);
-          return buildReportPdf(snap, snap.rows.map(() => []));
+          return buildReportPdf(snap, snap.rows.map(() => []), false);
         }).then(blob => {
           if (seq !== printReportSeq) return;
           printReportPdf = { file: new File([blob], reportFileName(), { type: 'application/pdf' }), url: null };
