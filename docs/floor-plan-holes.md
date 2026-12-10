@@ -114,8 +114,8 @@ Sockets and other points:
 
 Breakers and colours (right column of the sheet):
 
-- Ratings drawn: `15/s`, `30/s` (s = single phase), `15/T`, `30/T`, `60/T` (T = three phase), `15/s(M)`, `30/s(M)`
-  , `15/s(CE20)`. **(M)** comes from "MEE": power for the customer that is not the customer's booth power (owner).
+- Ratings drawn: `15/s`, `30/s` (s = single phase), `15/T`, `30/T`, `60/T` (T = three phase), `15/s(M)`, `30/s(M)`,
+  `15/s(CE20)`. **(M)** comes from "MEE": power for the customer that is not the customer's booth power (owner).
 - Colour key at the bottom right: "NCC (L.T.),(P.)" in **green**, "Power" in **blue**, "Lighting" in **red**.
   So blue breakers are for power and red breakers are for lighting. **NCC** = our own main (owner).
 - `[24]` after a breaker (`15/s[24]`, `30/s[24]`) = 24-hour supply. Drawn in blue and in dark green.
