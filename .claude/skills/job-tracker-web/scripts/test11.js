@@ -5,6 +5,9 @@
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const { createMock } = require('./mock');
+const fs = require('fs');
+const os = require('os');
+const { execFileSync } = require('child_process');
 
 const indexPath = path.resolve(process.argv[2] || path.join(__dirname, '../../../../index.html'));
 const results = [];
@@ -30,6 +33,17 @@ async function device(browser, mock, name, role, label, ctxOpts) {
   await page.waitForSelector('#appScreen:not(.hidden)');
   // count print requests instead of opening the print dialog
   await page.evaluate(() => { window.__prints = 0; window.print = () => { window.__prints++; }; });
+  // catch the file handed to the share menu (the phone's "save to Files / send to LINE")
+  await page.evaluate(() => {
+    window.__shared = [];
+    navigator.canShare = (d) => !!(d && d.files && d.files.length);
+    navigator.share = (d) => new Promise((resolve) => {
+      const f = d.files[0];
+      const r = new FileReader();
+      r.onload = () => { window.__shared.push({ name: f.name, type: f.type, size: f.size, b64: String(r.result).split(',')[1] }); resolve(); };
+      r.readAsDataURL(f);
+    });
+  });
   return { ctx, page, errors, popups };
 }
 
@@ -41,6 +55,42 @@ async function makeImage(page, color, label) {
     g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif'; g.fillText(label + ' ' + Math.random().toString(36).slice(2, 6), 20, 130);
     return c.toDataURL('image/jpeg', 0.8);
   }, [color, label]);
+}
+
+// check a PDF file: real PDF, page count, and (optionally) that the photo colours are drawn in it
+function inspectPdf(buf, tag) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jtpdf-'));
+  const file = path.join(dir, tag + '.pdf');
+  fs.writeFileSync(file, buf);
+  if (process.env.SHOT_DIR) fs.copyFileSync(file, path.join(process.env.SHOT_DIR, tag + '.pdf'));
+  const info = execFileSync('pdfinfo', [file]).toString();
+  const pages = Number((info.match(/Pages:\s+(\d+)/) || [])[1] || 0);
+  const size = (info.match(/Page size:\s+([\d.]+) x ([\d.]+)/) || []).slice(1).map(Number);
+  execFileSync('pdftoppm', ['-r', '40', file, path.join(dir, 'p')]);
+  const colours = { red: 0, blue: 0, green: 0, dark: 0 };
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.ppm'))) {
+    const b = fs.readFileSync(path.join(dir, f));
+    // P6 header: magic, width, height, max, then RGB bytes
+    let i = 0, fields = 0;
+    while (fields < 4) { while (/\s/.test(String.fromCharCode(b[i]))) i++; while (!/\s/.test(String.fromCharCode(b[i]))) i++; fields++; }
+    i++;
+    for (; i + 2 < b.length; i += 3) {
+      const [r, g, bl] = [b[i], b[i + 1], b[i + 2]];
+      if (r > 150 && g < 90 && bl < 90) colours.red++;
+      else if (bl > 120 && r < 80 && g > 80 && g < 150) colours.blue++;
+      else if (g > 100 && r < 70 && bl < 110) colours.green++;
+      else if (r < 60 && g < 60 && bl < 60) colours.dark++;
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { head: buf.slice(0, 5).toString(), pages, size, colours };
+}
+
+async function takeShared(page) {
+  const got = await until(page, () => window.__shared.length > 0, null, 8000);
+  if (!got) return null;
+  const f = await page.evaluate(() => window.__shared.shift());
+  return { ...f, buf: Buffer.from(f.b64, 'base64') };
 }
 
 async function addJob(page, mode, details, images) {
@@ -82,6 +132,16 @@ async function addJob(page, mode, details, images) {
   record('other device: report loads the 3 photos from their links', eOk,
     JSON.stringify(await E.page.evaluate(() => [...document.querySelectorAll('#printReport img.jt-rp-img')].map(i => [i.naturalWidth, i.src.slice(0, 40)]))));
   await E.page.screenshot({ path: process.env.SHOT_DIR ? path.join(process.env.SHOT_DIR, 'report-pc.png') : '/dev/null' }).catch(() => {});
+  record('computer: print page still opens by itself once', await until(E.page, () => window.__prints === 1, null, 5000));
+  record('computer: PDF file gets ready', await until(E.page, () => document.getElementById('printReportStatus').textContent === 'พร้อมบันทึก', null, 15000),
+    await E.page.evaluate(() => document.getElementById('printReportStatus').textContent));
+  const [dl] = await Promise.all([E.page.waitForEvent('download', { timeout: 8000 }).catch(() => null), E.page.click('#printReportSaveBtn')]);
+  const dlPath = dl && await dl.path().catch(() => null);
+  const dlInfo = dlPath ? inspectPdf(fs.readFileSync(dlPath), 'report-pc') : null;
+  record('computer: "บันทึก PDF" downloads a real PDF file with the photos', !!dlInfo && /^job-report-\d{4}-\d\d-\d\d-\d{4}\.pdf$/.test(dl.suggestedFilename())
+    && dlInfo.head === '%PDF-' && dlInfo.pages === 1 && dlInfo.colours.red > 20 && dlInfo.colours.blue > 20 && dlInfo.colours.green > 20,
+    JSON.stringify({ name: dl && dl.suggestedFilename(), ...dlInfo }));
+  record('computer: download did not use the share menu', await E.page.evaluate(() => window.__shared.length === 0));
   await E.page.evaluate(() => closePrintReport());
   record('other device: no page errors', E.errors.length === 0, E.errors.join(' | '));
 
@@ -101,8 +161,33 @@ async function addJob(page, mode, details, images) {
   record('report shows every job photo as a picture (3 of 3 loaded)', photosOk, JSON.stringify(photoInfo));
   const photoRows = await C.page.evaluate(() => [...document.querySelectorAll('#printReport tbody tr')].map(tr => tr.querySelectorAll('img.jt-rp-img').length));
   record('photos sit in their own job row', JSON.stringify(photoRows.slice().sort()) === JSON.stringify([0, 1, 2]), JSON.stringify(photoRows));
-  record('print / save dialog is asked for once, after photos load', await until(C.page, () => window.__prints === 1, null, 5000),
-    `prints ${await C.page.evaluate(() => window.__prints)}`);
+  // iPhone: printing from the installed app does nothing, so the page makes a PDF file instead
+  record('iPhone: PDF file gets ready (status says ready)', await until(C.page, () => document.getElementById('printReportStatus').textContent === 'พร้อมบันทึก', null, 15000),
+    await C.page.evaluate(() => document.getElementById('printReportStatus').textContent));
+  await C.page.waitForTimeout(200);
+  record('iPhone: does not call print by itself', await C.page.evaluate(() => window.__prints === 0));
+  const saveBox = await C.page.evaluate(() => {
+    const b = document.getElementById('printReportSaveBtn').getBoundingClientRect();
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return { ok: b.left >= 0 && b.right <= innerWidth && b.height >= 44 && !!hit && !!hit.closest('#printReportSaveBtn'), w: [b.left, b.right, innerWidth] };
+  });
+  record('iPhone: "บันทึก PDF" button is on screen and tappable', saveBox.ok, JSON.stringify(saveBox));
+  await C.page.click('#printReportSaveBtn');
+  const shared = await takeShared(C.page);
+  const sharedInfo = shared && inspectPdf(shared.buf, 'report-iphone');
+  record('iPhone: tapping "บันทึก PDF" opens the share menu with a PDF file', !!shared && shared.type === 'application/pdf'
+    && /^job-report-\d{4}-\d\d-\d\d-\d{4}\.pdf$/.test(shared.name) && shared.size === shared.buf.length,
+    shared ? JSON.stringify({ name: shared.name, type: shared.type, size: shared.size }) : 'nothing shared');
+  record('iPhone: the PDF opens, is A4 landscape and has the 3 photos drawn in it', !!sharedInfo && sharedInfo.head === '%PDF-' && sharedInfo.pages === 1
+    && sharedInfo.size[0] === 842 && sharedInfo.size[1] === 595 && sharedInfo.colours.red > 20 && sharedInfo.colours.blue > 20 && sharedInfo.colours.green > 20 && sharedInfo.colours.dark > 50,
+    JSON.stringify(sharedInfo));
+  record('iPhone: the report stays open after sharing (can still close it)', await C.page.evaluate(() => !!document.getElementById('printReportCloseBtn')));
+  // cancelling the share menu is not an error and does not download
+  await C.page.evaluate(() => { window.__origShare = navigator.share; navigator.share = () => Promise.reject(new DOMException('cancel', 'AbortError')); });
+  await C.page.click('#printReportSaveBtn');
+  await C.page.waitForTimeout(300);
+  record('iPhone: cancelling the share menu is quiet', C.errors.length === 0 && await C.page.evaluate(() => !!document.getElementById('printReport')));
+  await C.page.evaluate(() => { navigator.share = window.__origShare; });
 
   // the close button is on screen and not covered (phone)
   const closeBox = await C.page.evaluate(() => {
@@ -158,7 +243,12 @@ async function addJob(page, mode, details, images) {
     return r.querySelectorAll('tbody tr').length === 3 && imgs.length === 3 && imgs.every(i => i.complete && i.naturalWidth > 0);
   }, null, 15000);
   record('report made before the reset keeps all 3 jobs and photos', kept);
-  record('reset report also asks to print once', await until(C.page, () => window.__prints === 1, null, 5000));
+  record('reset report: PDF file still gets ready after the data is cleared', await until(C.page, () => document.getElementById('printReportStatus').textContent === 'พร้อมบันทึก', null, 15000));
+  await C.page.click('#printReportSaveBtn');
+  const resetShared = await takeShared(C.page);
+  const resetInfo = resetShared && inspectPdf(resetShared.buf, 'report-reset');
+  record('reset report: shared PDF still has the 3 photos', !!resetInfo && resetInfo.pages === 1 && resetInfo.colours.red > 20 && resetInfo.colours.blue > 20 && resetInfo.colours.green > 20,
+    JSON.stringify(resetInfo));
   await C.page.click('#printReportCloseBtn');
   record('reset report closes with the button', await until(C.page, () => !document.getElementById('printReport')));
 
@@ -168,8 +258,36 @@ async function addJob(page, mode, details, images) {
     window.__prints = 0;
     window.__rp = exportJobsPDF();
   });
-  record('report with a missing photo still finishes and offers printing', await until(C.page, () => window.__prints === 1, null, 17000));
+  record('report with a missing photo still finishes and makes the PDF', await until(C.page, () => document.getElementById('printReportStatus').textContent === 'พร้อมบันทึก', null, 17000),
+    await C.page.evaluate(() => document.getElementById('printReportStatus').textContent));
   await C.page.evaluate(() => closePrintReport());
+
+  // many jobs: the PDF goes onto several pages
+  await C.page.evaluate(() => {
+    jobs = Array.from({ length: 60 }, (_, i) => ({ id: 'job_m' + i, jobLabel: 'ใบงาน ' + (i + 1), jobMode: 'text', booth: 'B' + i, category: 'งานทั่วไป',
+      details: 'ติดตั้งปลั๊กไฟเพิ่มสามจุดบริเวณหลังบูธและตรวจสอบเบรกเกอร์ที่ตู้ควบคุมหลัก '.repeat(1 + (i % 3)), status: i % 4 ? 'งานเสร็จแล้ว' : 'ยกเลิกใบงาน',
+      cancelReason: 'ลูกค้ายกเลิก', closeNote: 'เรียบร้อย', createdBy: 'แอน', acceptedBy: 'ก๊อฟ', createdAt: Date.now(), images: [], closeImages: [], notes: [] }));
+    exportJobsPDF();
+  });
+  await until(C.page, () => document.getElementById('printReportStatus').textContent === 'พร้อมบันทึก', null, 15000);
+  await C.page.click('#printReportSaveBtn');
+  const many = await takeShared(C.page);
+  const manyInfo = many && inspectPdf(many.buf, 'report-many');
+  record('60 jobs: PDF has several pages', !!manyInfo && manyInfo.pages >= 3, JSON.stringify(manyInfo && { pages: manyInfo.pages, size: many.size }));
+  await C.page.evaluate(() => closePrintReport());
+
+  // one job taller than a page (very long text + 8 photos): cut at the page edge, at most 6 photos drawn
+  await C.page.evaluate(([a, b]) => {
+    jobs = [{ id: 'job_tall', jobLabel: 'ใบงานยาว', jobMode: 'photo', booth: 'T1', category: 'งานทั่วไป', details: 'รายละเอียดยาวมาก '.repeat(400),
+      status: 'รอรับใบงาน', createdBy: 'แอน', createdAt: Date.now(), images: [a, b, a, b, a, b, a, b], closeImages: [], notes: [] }];
+    exportJobsPDF();
+  }, [img1, img2]);
+  await until(C.page, () => document.getElementById('printReportStatus').textContent === 'พร้อมบันทึก', null, 15000);
+  await C.page.click('#printReportSaveBtn');
+  const tall = await takeShared(C.page);
+  const tallInfo = tall && inspectPdf(tall.buf, 'report-tall');
+  record('a job taller than a page still makes a 1-page PDF', !!tallInfo && tallInfo.pages === 1, JSON.stringify(tallInfo));
+  await C.page.evaluate(() => { closePrintReport(); jobs = []; });
 
   record('no page errors', C.errors.length === 0, C.errors.join(' | '));
 
