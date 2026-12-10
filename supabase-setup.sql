@@ -58,6 +58,27 @@ create table if not exists public.online_users (
   created_at timestamptz not null default now()
 );
 
+-- ตาราง online_users แบบเก่า (device_id, name, role, avatar, last_seen) > แบบที่หน้าเว็บใช้ (id, data, created_at)
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'online_users' and column_name = 'device_id')
+     and not exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'online_users' and column_name = 'id') then
+    alter table public.online_users add column id text;
+    update public.online_users set id = device_id;
+    alter table public.online_users drop constraint if exists online_users_pkey;
+    alter table public.online_users
+      drop column device_id,
+      drop column if exists name,
+      drop column if exists role,
+      drop column if exists avatar,
+      drop column if exists last_seen;
+    alter table public.online_users alter column id set not null;
+    alter table public.online_users add primary key (id);
+  end if;
+end $$;
+
 create table if not exists public.system_alerts (
   id         text primary key,
   data       jsonb not null default '{}'::jsonb,
