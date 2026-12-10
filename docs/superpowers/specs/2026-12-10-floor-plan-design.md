@@ -1,6 +1,6 @@
 # Floor plan on job cards (แปลนในใบงาน) — design
 
-Draft for the owner's approval, 2026-12-10. Pit naming, the CAD symbol legend, the Hall 5–6 table and every answer
+Draft for the owner's approval, 2026-12-10. Previewed to the owner the same day (5 screens). Pit naming, the CAD symbol legend, the Hall 5–6 table and every answer
 the owner gave are in `docs/floor-plan-holes.md`; this doc does not repeat them.
 
 ## Intent
@@ -33,8 +33,8 @@ matched the owner's table). Row 17's 2-sub-pit pits are numbered 1, 2.
 - Letters for the grid lines come from the plan's labels; the person confirms the first and last letter (a hall can
   start past A, and the far-right line may have no printed letter, e.g. Hall 5–6's L).
 - Save: the plan image goes to Storage (`job-media/plans/…`), the booth boxes, pit grid, main pits and existing CE
-  go into one row of a new table `event_plans`. One plan is active at a time; a new upload replaces it. Reset keeps
-  the plan (the owner may ask otherwise).
+  go into one row of a new table `event_plans`. One plan is active at a time; a new upload replaces it. **Reset
+  removes the plan too** (owner, 2026-12-10): `reset_all_workspace_data` clears `event_plans` and the plan files.
 
 ### B. Plan on the job card
 - When a job's booth is on the active plan, the card shows a cropped, zoomed view of the plan around the booth (booth
@@ -50,7 +50,10 @@ matched the owner's table). Row 17's 2-sub-pit pits are numbered 1, 2.
 - Before sending, Counter sees "จะวาดลงแปลน: …" and can change it or pick symbols from the legend list. Text the
   reader does not know gives an empty list for Counter to fill.
 - Symbols are stored in the job (`planItems`) and drawn over the plan image wherever the plan is shown; cancelling the
-  job removes them. Each symbol is placed in free space inside the booth box; Counter can drag it.
+  job removes them. Placement (owner, 2026-12-10): always inside the booth box and never over the booth's name.
+  The page picks free space (no existing ink on the plan, no other new symbol). If the booth has no free space left,
+  it shows the best spot it found and asks Counter "ลงตำแหน่งนี้ได้ไหม" before placing; Counter can confirm or drag
+  the symbol elsewhere inside the booth.
 - New main: if the text says "ขึ้นหลุมเดิม", the line goes to the booth's main pit. Otherwise the technician taps a pit
   on the plan when closing the job, and the line goes there.
 - "บันทึกแปลนเป็น PDF": the plan with all symbols, for printing or sending.

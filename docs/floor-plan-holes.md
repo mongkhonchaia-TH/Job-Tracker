@@ -156,3 +156,5 @@ Owner's answers (2026-12-10):
 - When the web does not know what to draw from a job's text, Counter sees what will be drawn before sending and can
   change it or pick symbols from the legend.
 - Design draft: `docs/superpowers/specs/2026-12-10-floor-plan-design.md`.
+- Symbols go inside the booth and must not cover the booth's name; when the booth is full, ask Counter before placing.
+- Reset removes the plan too.
