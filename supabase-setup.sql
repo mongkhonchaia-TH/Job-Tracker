@@ -28,6 +28,7 @@
 --   10. (ถ้ามี pg_cron) ตั้งงานล้างข้อมูลขยะอัตโนมัติทุกคืน
 --   11. แจ้งเตือนแบบพุช (เด้งบนมือถือแม้ปัดแอปออก) เปิด pg_net และ pg_cron ให้เอง
 --   12. ตรวจผลและแสดงสรุปท้ายไฟล์
+--   13. ที่ฝากชื่อ/รูปจาก LINE ชั่วคราว (ล็อกอินด้วย LINE บน iPhone แอปหน้าจอโฮม)
 --
 --  เปลี่ยนรหัสรีเซ็ต / กู้คืนข้อมูลหลังรีเซ็ต: ดูคำสั่งในข้อ 5 และข้อ 7
 -- =====================================================================
@@ -924,6 +925,59 @@ begin
   end if;
   perform cron.schedule('job-tracker-push-reminders', '* * * * *', 'select private.push_queue_reminders()');
 end $$;
+
+-- ---------------------------------------------------------------------
+-- 13) ล็อกอินด้วย LINE บน iPhone (แอปบนหน้าจอโฮม)
+--    iPhone ส่งผลการยืนยันของ LINE กลับไปที่ Safari ไม่ใช่แอปบนหน้าจอโฮม
+--    หน้า LINE จึงฝาก "ชื่อ + ลิงก์รูปโปรไฟล์" ไว้ที่นี่ด้วยรหัสสุ่มที่แอปสร้าง
+--    แล้วแอปมารับไป (รับแล้วลบทันที, ที่ไม่มีใครรับจะถูกลบเองหลัง 15 นาที)
+-- ---------------------------------------------------------------------
+create table if not exists private.line_handoff (
+  token      text primary key,
+  name       text not null default '',
+  picture    text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.line_handoff_put(p_token text, p_name text, p_picture text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{20,64}$' then
+    return 'invalid';
+  end if;
+  delete from private.line_handoff where created_at < now() - interval '15 minutes';
+  insert into private.line_handoff (token, name, picture)
+  values (p_token, left(coalesce(p_name, ''), 100),
+          case when coalesce(p_picture, '') ~ '^https://' then left(p_picture, 500) else '' end)
+  on conflict (token) do update
+    set name = excluded.name, picture = excluded.picture, created_at = now();
+  -- กันตารางโต: เก็บไม่เกิน 200 รายการล่าสุด
+  delete from private.line_handoff
+  where token in (select token from private.line_handoff order by created_at desc offset 200);
+  return 'ok';
+end;
+$$;
+
+create or replace function public.line_handoff_take(p_token text)
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from private.line_handoff
+  where token = p_token and created_at > now() - interval '15 minutes'
+  returning jsonb_build_object('name', name, 'picture', picture);
+$$;
+
+revoke all on table private.line_handoff from public, anon, authenticated;
+revoke all on function public.line_handoff_put(text, text, text) from public;
+revoke all on function public.line_handoff_take(text) from public;
+grant execute on function public.line_handoff_put(text, text, text) to anon, authenticated;
+grant execute on function public.line_handoff_take(text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- 12) ตรวจผล

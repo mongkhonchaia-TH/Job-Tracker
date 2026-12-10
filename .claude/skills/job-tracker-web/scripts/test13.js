@@ -32,16 +32,20 @@ window.liff = (function () {
       window.__liffInit = (window.__liffInit || 0) + 1;
       if (!o || o.liffId !== '${TEST_LIFF}') return Promise.reject(new Error('INVALID_CONFIG: wrong liffId'));
       var p = new URLSearchParams(location.search);
+      // opened as https://liff.line.me/<id>?x=…: LINE first loads the page with liff.state, then LIFF moves to the real address
+      if (p.get('liff.state')) { location.replace(location.origin + location.pathname + p.get('liff.state')); return new Promise(function () {}); }
       if (p.get('code') === 'okcode') localStorage.setItem('__fakeLineToken', '1');
-      loggedIn = localStorage.getItem('__fakeLineToken') === '1';
+      loggedIn = !!cfg().inClient || localStorage.getItem('__fakeLineToken') === '1';
       return Promise.resolve();
     },
     isLoggedIn: function () { return loggedIn; },
-    isInClient: function () { return false; },
+    isInClient: function () { return !!cfg().inClient; },
+    closeWindow: function () { localStorage.setItem('__fakeClosed', '1'); },
     login: function (o) {
       localStorage.setItem('__fakeLoginCalls', String(Number(localStorage.getItem('__fakeLoginCalls') || 0) + 1));
       localStorage.setItem('__fakeLoginRedirect', o && o.redirectUri || '');
-      location.href = (o.redirectUri) + (cfg().cancel ? '?error=access_denied&error_description=cancel&state=s1' : '?code=okcode&state=s1&liffClientId=1234567890');
+      var sep = o.redirectUri.indexOf('?') >= 0 ? '&' : '?';
+      location.href = o.redirectUri + sep + (cfg().cancel ? 'error=access_denied&error_description=cancel&state=s1' : 'code=okcode&state=s1&liffClientId=1234567890');
     },
     getProfile: function () {
       var c = cfg();
@@ -51,9 +55,16 @@ window.liff = (function () {
   };
 })();`;
 
-async function device(browser, mock, label, opts, { liff = true, sdk = 'ok' } = {}) {
+async function device(browser, mock, label, opts, { liff = true, sdk = 'ok', standalone = false, line = null, start = '/' } = {}) {
   const ctx = await browser.newContext(opts);
   await mock.attach(ctx, label);
+  // iPhone app opened from the home-screen icon
+  if (standalone) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+  // settings of the fake LINE (e.g. running inside the LINE app) before the page loads
+  if (line) await ctx.addInitScript((c) => localStorage.setItem('__fakeLine', c), JSON.stringify(line));
+  // https://liff.line.me/… : the real one opens the LINE app; here it only records the address
+  ctx.lineOpened = [];
+  await ctx.route(/^https:\/\/liff\.line\.me\//, route => { ctx.lineOpened.push(route.request().url()); return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>LINE</p>' }); });
   // the page with a test LIFF ID, or with none (later routes win over the mock's)
   await ctx.route(url => url.href.startsWith(mock.APP_ORIGIN + '/') && new URL(url.href).pathname === '/', route =>
     route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: liff ? htmlWithLiff : htmlNoLiff }));
@@ -74,8 +85,8 @@ async function device(browser, mock, label, opts, { liff = true, sdk = 'ok' } = 
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept().catch(() => {}));
-  await page.goto(mock.APP_ORIGIN + '/');
-  await page.waitForSelector('#loginScreen:not(.hidden)');
+  await page.goto(mock.APP_ORIGIN + start);
+  if (start === '/') await page.waitForSelector('#loginScreen:not(.hidden)');
   return { ctx, page, errors };
 }
 
@@ -181,6 +192,66 @@ const lineBox = (page) => page.evaluate(() => {
   record('computer: LINE button shown and tappable', box2.shown && box2.inside && box2.tappable, JSON.stringify(box2));
   if (process.env.SHOT_DIR) { await X.page.waitForTimeout(2500); await X.page.screenshot({ path: path.join(process.env.SHOT_DIR, 'line-login-pc.png') }); }
   record('no page errors (computer)', X.errors.length === 0 && D.errors.length === 0, [...X.errors, ...D.errors].join(' | '));
+
+
+  // 4) iPhone app on the home screen: LINE's answer goes to Safari, not the app, so the LINE page leaves
+  //    the name and picture in the database under a random code and the app picks them up
+  const I = await device(browser, mock, 'I', { ...devices['iPhone 13'] }, { standalone: true });
+  await I.page.waitForTimeout(800);
+  await I.page.evaluate(() => document.getElementById('lineLoginBtn').click());
+  await until(I.page, () => /อนุญาต/.test(document.getElementById('lineLoginStatus').textContent));
+  await I.page.waitForTimeout(500);
+  const opened = I.ctx.lineOpened[0] || '';
+  const token = (opened.match(/jt_handoff=([A-Za-z0-9_-]+)/) || [])[1] || '';
+  const iState = await I.page.evaluate(() => ({ url: location.href, status: document.getElementById('lineLoginStatus').textContent, btn: !document.getElementById('lineLoginBtn').disabled, saved: localStorage.getItem('jt_line_handoff') }));
+  record('iPhone home-screen app: opens LINE (liff.line.me) with a random code and stays on its login page',
+    opened.startsWith(`https://liff.line.me/${TEST_LIFF}?jt_handoff=`) && token.length >= 20 && iState.url === 'https://jt.local/' && iState.btn && iState.saved.includes(token), JSON.stringify({ opened, ...iState }));
+
+  // the page inside the LINE app (own storage, already signed in to LINE)
+  const L = await device(browser, mock, 'L', { ...devices['iPhone 13'] }, { line: { inClient: true, name: 'ลีน่า ในไลน์', pic: 'https://profile.line-scdn.net/fake-cors' }, start: '/?liff.state=' + encodeURIComponent('?jt_handoff=' + token) });
+  const lDone = await until(L.page, () => /ส่งชื่อและรูปให้แอปแล้ว/.test(document.getElementById('lineHandoffScreen')?.textContent || ''), null, 12000);
+  const lState = await L.page.evaluate(() => ({ text: document.getElementById('lineHandoffScreen').textContent, close: !!document.getElementById('lineHandoffBtn'), inApp: !!currentUser || !document.getElementById('appScreen').classList.contains('hidden'), url: location.href }));
+  record('inside LINE: sends name and picture, says "go back to the app", does not open the app there', lDone && lState.close && !lState.inApp && lState.url === 'https://jt.local/', JSON.stringify(lState));
+  if (process.env.SHOT_DIR) await L.page.screenshot({ path: path.join(process.env.SHOT_DIR, 'line-handoff-in-line.png') });
+  await L.page.click('#lineHandoffBtn');
+  record('inside LINE: "ปิดหน้านี้" closes the LINE window', await L.page.evaluate(() => localStorage.getItem('__fakeClosed') === '1'));
+
+  // back in the home-screen app: picked up automatically
+  const iDone = await until(I.page, () => /ได้ชื่อและรูปจาก LINE แล้ว/.test(document.getElementById('lineLoginStatus').textContent), null, 8000);
+  const iForm = await I.page.evaluate(() => ({ name: document.getElementById('loginName').value, avatar: document.getElementById('avatarPreview').src.slice(0, 23), saved: localStorage.getItem('jt_line_handoff') }));
+  record('back in the app: LINE name and picture filled in by themselves', iDone && iForm.name === 'ลีน่า ในไลน์' && iForm.avatar.startsWith('data:image/jpeg') && iForm.saved === null, JSON.stringify(iForm));
+  record('the code is used once: nothing left in the database', mock.lineHandoffs.size === 0);
+  if (process.env.SHOT_DIR) await I.page.screenshot({ path: path.join(process.env.SHOT_DIR, 'line-handoff-app.png') });
+  const asked = mock.stats.rest.filter(r => r.label === 'I' && r.path === 'rpc/line_handoff_take').length;
+  await I.page.waitForTimeout(4500);
+  record('stops asking the database once it has the name', mock.stats.rest.filter(r => r.label === 'I' && r.path === 'rpc/line_handoff_take').length === asked, String(asked));
+  await I.page.selectOption('#loginRole', 'Electrical');
+  await I.page.locator('button.jt-go').last().evaluate(el => el.click());
+  await I.page.waitForSelector('#appScreen:not(.hidden)');
+  record('iPhone app: logs in with the LINE name and the chosen group', await I.page.evaluate(() => currentUser.name === 'ลีน่า ในไลน์' && currentUser.role === 'Electrical'));
+
+  // no LINE app: the link opens in Safari, which asks to sign in to LINE first, then sends the name
+  await I.page.evaluate(() => handleLogout());
+  await I.page.waitForSelector('#loginScreen:not(.hidden)');
+  I.ctx.lineOpened.length = 0;
+  await I.page.evaluate(() => document.getElementById('lineLoginBtn').click());
+  await I.page.waitForTimeout(500);
+  const token2 = ((I.ctx.lineOpened[0] || '').match(/jt_handoff=([A-Za-z0-9_-]+)/) || [])[1] || '';
+  const S = await device(browser, mock, 'S', { ...devices['iPhone 13'] }, { line: { name: 'โอ๊ต Safari', pic: 'https://profile.line-scdn.net/fake-nocors' }, start: '/?jt_handoff=' + token2 });
+  const sDone = await until(S.page, () => /ส่งชื่อและรูปให้แอปแล้ว/.test(document.getElementById('lineHandoffScreen')?.textContent || ''), null, 12000);
+  const sState = await S.page.evaluate(() => ({ redirect: localStorage.getItem('__fakeLoginRedirect'), logouts: localStorage.getItem('__fakeLogouts'), close: !!document.getElementById('lineHandoffBtn'), url: location.href }));
+  record('Safari (no LINE app): signs in to LINE, comes back with the code kept, sends the name, signs out of LINE',
+    sDone && token2.length >= 20 && sState.redirect === 'https://jt.local/?jt_handoff=' + token2 && sState.logouts === '1' && !sState.close && sState.url === 'https://jt.local/', JSON.stringify(sState));
+  const i2 = await until(I.page, () => document.getElementById('loginName').value === 'โอ๊ต Safari', null, 8000);
+  record('back in the app: name from Safari filled in, LINE picture link kept', i2 && await I.page.evaluate(() => document.getElementById('avatarPreview').src === 'https://profile.line-scdn.net/fake-nocors'));
+
+  // the database was not updated yet (functions missing): clear message, name login still works
+  mock.setRpcAvailable(false);
+  await I.page.evaluate(() => document.getElementById('lineLoginBtn').click());
+  const noDb = await until(I.page, () => /ฐานข้อมูลยังไม่ได้อัปเดต/.test(document.getElementById('lineLoginStatus').textContent), null, 8000);
+  record('database not updated: says so in the app', noDb, await I.page.evaluate(() => document.getElementById('lineLoginStatus').textContent));
+  mock.setRpcAvailable(true);
+  record('no page errors (iPhone app, LINE, Safari)', I.errors.length === 0 && L.errors.length === 0 && S.errors.length === 0, [...I.errors, ...L.errors, ...S.errors].join(' | '));
 
   await browser.close();
   const passed = results.filter(r => r.ok).length;

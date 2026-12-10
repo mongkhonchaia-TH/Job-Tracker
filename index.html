@@ -441,6 +441,14 @@
     .jt-line-st { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--on-night-muted); }
     .jt-line-st.is-ok { color: #3DDC97; }
     .jt-line-st.is-err { color: #FF9A9A; }
+    .jt-hand { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: #05070D; color: #fff; text-align: center; }
+    .jt-hand-box { width: 100%; max-width: 360px; }
+    .jt-hand-ic { width: 56px; height: 56px; margin: 0 auto; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; background: rgba(255,255,255,.08); color: #9AA4B2; }
+    .jt-hand-ic.is-ok { background: rgba(6,199,85,.18); color: #3DDC97; }
+    .jt-hand-ic.is-err { background: rgba(255,90,90,.16); color: #FF9A9A; }
+    .jt-hand h2 { margin: 16px 0 8px; font-size: 20px; font-weight: 700; line-height: 1.4; }
+    .jt-hand p { font-size: 15px; line-height: 1.6; color: #9AA4B2; }
+    .jt-hand .jt-line { margin-top: 24px; }
     .jt-or { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 12px; color: var(--on-night-muted); }
     .jt-or::before, .jt-or::after { content: ''; flex: 1; height: 1px; background: var(--night-line); }
     .jt-quiet { background: none; border: 0; color: var(--on-night-muted); font-size: 13px; padding: 4px 8px; align-self: center; }
@@ -3418,6 +3426,7 @@
 
     playPresenceSound('join');
     setLineStatus('');
+    stopLineHandoff(true);
     enterApp(true, true);
   }
 
@@ -3428,7 +3437,7 @@
   const LINE_LIFF_ID = '2013106528-fZCrufBS';
   const LINE_SDK_URL = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
   const LINE_PENDING_KEY = 'jt_line_login_pending';
-  const LINE_URL_PARAMS = ['code', 'state', 'liffClientId', 'liffRedirectUri', 'liff.state', 'error', 'error_description', 'friendship_status_changed'];
+  const LINE_URL_PARAMS = ['code', 'state', 'liffClientId', 'liffRedirectUri', 'liff.state', 'error', 'error_description', 'friendship_status_changed', 'jt_handoff'];
   let lineSdkPromise = null;
   let lineInitPromise = null;
 
@@ -3496,6 +3505,7 @@
   async function startLineLogin() {
     if (!LINE_LIFF_ID) return;
     unlockAudioContext();
+    if (useLineHandoff()) { startLineHandoff(); return; }
     setLineStatus('กำลังเปิด LINE...', 'busy');
     try {
       const liff = await initLine();
@@ -3559,26 +3569,197 @@
     });
   }
 
+  function cleanLineName(v) {
+    return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+
   async function applyLineProfile(liff) {
     const prof = await liff.getProfile();
-    const name = String(prof?.displayName || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    // ใช้ข้อมูลครั้งเดียวพอ: ออกจาก LINE ในเว็บนี้ทันที (เครื่องที่ใช้ร่วมกัน คนต่อไปจะไม่ได้บัญชีคนก่อน)
+    try { if (!liff.isInClient()) liff.logout(); } catch (e) {}
+    await applyLineProfileData(prof?.displayName, prof?.pictureUrl);
+  }
+
+  async function applyLineProfileData(rawName, rawPic) {
+    const name = cleanLineName(rawName);
     if (name) {
       document.getElementById('loginName').value = name;
       document.getElementById('loginNameErr')?.classList.add('hidden');
     }
-    const pic = String(prof?.pictureUrl || '');
+    const pic = String(rawPic || '');
     if (/^https:\/\//.test(pic)) {
       const avatar = await lineAvatarToData(pic);
       document.getElementById('avatarPreview').src = safeImgSrc(avatar);
     }
-    // ใช้ข้อมูลครั้งเดียวพอ: ออกจาก LINE ในเว็บนี้ทันที (เครื่องที่ใช้ร่วมกัน คนต่อไปจะไม่ได้บัญชีคนก่อน)
-    try { if (!liff.isInClient()) liff.logout(); } catch (e) {}
     document.getElementById('savedProfileBanner')?.classList.add('hidden');
     setLineStatus(name ? `✓ ได้ชื่อและรูปจาก LINE แล้ว: ${name} — เลือกกลุ่มงาน แล้วกด "เข้าสู่ระบบ"` : '✓ เชื่อมกับ LINE แล้ว — กรอกชื่อ เลือกกลุ่มงาน แล้วกด "เข้าสู่ระบบ"', 'ok');
     const role = document.getElementById('loginRole');
     try { role.scrollIntoView({ block: 'center', behavior: JT_REDUCE ? 'auto' : 'smooth' }); } catch (e) {}
     const M = jtMotion();
     if (M) { try { M.animate(role, { boxShadow: ['0 0 0 0 rgba(6,199,85,0)', '0 0 0 4px rgba(6,199,85,.45)', '0 0 0 0 rgba(6,199,85,0)'] }, { duration: 1.4, repeat: 1 }); } catch (e) {} }
+  }
+
+
+  // ---- iPhone แอปบนหน้าจอโฮม: ยืนยันในแอป LINE แล้วฝากชื่อ/รูปไว้ที่ฐานข้อมูลชั่วคราว ----
+  // บน iPhone ผลการยืนยันของ LINE กลับไปเปิดใน Safari ไม่ใช่แอปบนหน้าจอโฮม จึงใช้รหัสสุ่มเป็นตัวกลาง:
+  // แอปสร้างรหัส > เปิดหน้าเว็บนี้ใน LINE พร้อมรหัส > หน้านั้นฝากชื่อ+ลิงก์รูปไว้ > แอปมารับไปเอง (รับแล้วลบทันที)
+  const LINE_HANDOFF_KEY = 'jt_line_handoff';
+  const LINE_HANDOFF_MS = 10 * 60000;
+  const LINE_TOKEN_RE = /^[A-Za-z0-9_-]{20,64}$/;
+  let lineHandoffTimer = 0;
+  let lineHandoffBusy = false;
+  let lineHandoffTick = null;
+
+  function useLineHandoff() {
+    return isIosDevice() && isStandaloneApp();
+  }
+
+  function isMissingRpcError(error) {
+    return !!error && (error.code === 'PGRST202' || /could not find the function/i.test(String(error.message || '')));
+  }
+
+  function newLineHandoffToken() {
+    const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const a = new Uint8Array(24);
+    crypto.getRandomValues(a);
+    return Array.from(a, b => abc[b & 63]).join('');
+  }
+
+  function getLineHandoff() {
+    try {
+      const h = JSON.parse(localStorage.getItem(LINE_HANDOFF_KEY) || 'null');
+      if (h && LINE_TOKEN_RE.test(h.t || '') && Date.now() - Number(h.at || 0) < LINE_HANDOFF_MS) return h;
+    } catch (e) {}
+    return null;
+  }
+
+  function stopLineHandoff(clear) {
+    if (lineHandoffTimer) clearInterval(lineHandoffTimer);
+    lineHandoffTimer = 0;
+    if (clear) { try { localStorage.removeItem(LINE_HANDOFF_KEY); } catch (e) {} }
+  }
+
+  function startLineHandoff() {
+    const t = newLineHandoffToken();
+    localStorage.setItem(LINE_HANDOFF_KEY, JSON.stringify({ t, at: Date.now() }));
+    stopLineHandoff(false);
+    setLineStatus('กำลังเปิด LINE... กด "อนุญาต" ใน LINE แล้วกลับมาที่แอปนี้ ชื่อและรูปจะขึ้นให้เอง');
+    watchLineHandoff();
+    const url = `https://liff.line.me/${LINE_LIFF_ID}?jt_handoff=${t}`;
+    let w = null;
+    try { w = window.open(url, '_blank'); } catch (e) {}
+    if (!w) location.href = url;
+  }
+
+  // รอรับชื่อ/รูปที่หน้า LINE ฝากไว้ (ถามทุก 2 วินาที เฉพาะตอนเปิดหน้าจออยู่ และไม่เกิน 10 นาที)
+  function watchLineHandoff() {
+    if (lineHandoffTimer || !LINE_LIFF_ID) return;
+    if (!getLineHandoff()) return;
+    lineHandoffTick = async () => {
+      const h = getLineHandoff();
+      if (!h || currentUser) {
+        const expired = !h && !currentUser && !!localStorage.getItem(LINE_HANDOFF_KEY);
+        stopLineHandoff(true);
+        if (expired) setLineStatus('ยังไม่ได้รับชื่อจาก LINE ภายใน 10 นาที กดปุ่ม LINE อีกครั้ง', 'error');
+        return;
+      }
+      if (document.hidden || lineHandoffBusy || !sb) return;
+      lineHandoffBusy = true;
+      try {
+        const { data, error } = await sb.rpc('line_handoff_take', { p_token: h.t });
+        if (error) {
+          if (isMissingRpcError(error)) {
+            stopLineHandoff(true);
+            setLineStatus('ฐานข้อมูลยังไม่ได้อัปเดตสำหรับ LINE บน iPhone (แจ้งผู้ดูแลระบบ) ตอนนี้กรอกชื่อเองไปก่อนได้', 'error');
+          }
+          return;
+        }
+        if (data && typeof data === 'object' && getLineHandoff()?.t === h.t) {
+          stopLineHandoff(true);
+          await applyLineProfileData(data.name, data.picture);
+        }
+      } catch (e) {
+      } finally {
+        lineHandoffBusy = false;
+      }
+    };
+    lineHandoffTimer = setInterval(() => lineHandoffTick && lineHandoffTick(), 2000);
+    if (!watchLineHandoff.listening) {
+      watchLineHandoff.listening = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && lineHandoffTimer && lineHandoffTick) lineHandoffTick();
+      });
+    }
+    lineHandoffTick();
+  }
+
+  // หน้านี้ถูกเปิดใน LINE พร้อมรหัส (?jt_handoff=… หรือแบบที่ LINE ห่อไว้ใน liff.state)
+  function lineHandoffTokenFromUrl() {
+    if (!LINE_LIFF_ID) return '';
+    try {
+      const p = new URLSearchParams(location.search);
+      let t = p.get('jt_handoff') || '';
+      const st = p.get('liff.state');
+      if (!t && st) t = new URLSearchParams(st.slice(st.indexOf('?') + 1)).get('jt_handoff') || '';
+      return LINE_TOKEN_RE.test(t) ? t : '';
+    } catch (e) { return ''; }
+  }
+
+  function showLineHandoffScreen(title, text, kind, btn) {
+    let el = document.getElementById('lineHandoffScreen');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'lineHandoffScreen';
+      el.className = 'jt-hand';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    const ic = kind === 'ok' ? '✓' : kind === 'error' ? '!' : '…';
+    const cls = kind === 'ok' ? ' is-ok' : kind === 'error' ? ' is-err' : '';
+    el.innerHTML = `<div class="jt-hand-box"><div class="jt-hand-ic${cls}">${ic}</div><h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p>${btn ? `<button type="button" class="jt-line" id="lineHandoffBtn">${escapeHtml(btn.label)}</button>` : ''}</div>`;
+    if (btn) document.getElementById('lineHandoffBtn').onclick = btn.onClick;
+  }
+
+  function waitForSupabase(ms) {
+    return new Promise(resolve => {
+      const t0 = Date.now();
+      const check = () => (sb || Date.now() - t0 > ms) ? resolve(sb) : setTimeout(check, 200);
+      check();
+    });
+  }
+
+  async function runLineHandoffPage(token) {
+    const again = () => location.replace(lineRedirectUri() + '?jt_handoff=' + token);
+    showLineHandoffScreen('กำลังรับชื่อและรูปจาก LINE', 'รอสักครู่...', '');
+    try {
+      const cancelled = new URLSearchParams(location.search).get('error');
+      const liff = await initLine();
+      if (!liff.isLoggedIn()) {
+        if (cancelled) {
+          cleanLineUrlParams();
+          showLineHandoffScreen('ยกเลิกการเข้าสู่ระบบด้วย LINE แล้ว', 'กลับไปที่แอป Job Tracker แล้วกรอกชื่อเอง หรือกดปุ่ม LINE อีกครั้งได้', 'error', { label: 'ลองอีกครั้ง', onClick: again });
+          return;
+        }
+        liff.login({ redirectUri: lineRedirectUri() + '?jt_handoff=' + token });
+        return;
+      }
+      const prof = await liff.getProfile();
+      const name = cleanLineName(prof?.displayName);
+      const pic = String(prof?.pictureUrl || '');
+      const inClient = (() => { try { return liff.isInClient(); } catch (e) { return false; } })();
+      if (!await waitForSupabase(15000)) throw new Error('เชื่อมต่อระบบไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');
+      const { data, error } = await sb.rpc('line_handoff_put', { p_token: token, p_name: name, p_picture: /^https:\/\//.test(pic) ? pic : '' });
+      if (error) throw new Error(isMissingRpcError(error) ? 'ฐานข้อมูลยังไม่ได้อัปเดตสำหรับ LINE บน iPhone (แจ้งผู้ดูแลระบบ)' : 'ส่งข้อมูลไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');
+      if (data !== 'ok') throw new Error('ลิงก์นี้ใช้ไม่ได้ กลับไปกดปุ่ม LINE ในแอปอีกครั้ง');
+      try { if (!inClient) liff.logout(); } catch (e) {}
+      cleanLineUrlParams();
+      // ถ้าหน้านี้คือแอปเดิม (เก็บรหัสเดียวกันไว้) กลับไปหน้าเข้าสู่ระบบ แล้วแอปจะรับชื่อ/รูปเอง
+      if (getLineHandoff()?.t === token) { location.replace(lineRedirectUri()); return; }
+      showLineHandoffScreen('ส่งชื่อและรูปให้แอปแล้ว', `${name ? name + ' — ' : ''}กลับไปที่แอป Job Tracker บนหน้าจอโฮม แล้วเลือกกลุ่มงานและกด "เข้าสู่ระบบ" ได้เลย`, 'ok',
+        inClient ? { label: 'ปิดหน้านี้', onClick: () => { try { liff.closeWindow(); } catch (e) {} } } : null);
+    } catch (err) {
+      showLineHandoffScreen('ส่งชื่อจาก LINE ไม่สำเร็จ', lineLoginErrorText(err), 'error', { label: 'ลองอีกครั้ง', onClick: again });
+    }
   }
 
   function startBackgroundLoops() {
@@ -8241,11 +8422,19 @@
     loadSavedDeviceProfile();
     setupLineLoginUi();
 
+    // เปิดใน LINE เพื่อส่งชื่อ/รูปให้แอปบน iPhone: ทำแค่นั้น ไม่เข้าแอป
+    const lineHandoffToken = lineHandoffTokenFromUrl();
+    if (lineHandoffToken) {
+      initSupabase();
+      runLineHandoffPage(lineHandoffToken);
+      return;
+    }
+
     const activeSession = JSON.parse(localStorage.getItem('jt_active_session') || 'null');
     if (activeSession && activeSession.name) {
       currentUser = activeSession;
     }
-    if (!currentUser) resumeLineLogin();
+    if (!currentUser) { resumeLineLogin(); watchLineHandoff(); }
 
     initSupabase();
 

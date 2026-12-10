@@ -17,6 +17,7 @@ function createMock({ indexPath }) {
   let rpcAvailable = true;
   let resetPin = '9999';
   const pushSubs = new Map();
+  const lineHandoffs = new Map(); // LINE login hand-off for iPhone home-screen apps (real DB: private.line_handoff)
   const counters = { photo: 0, text: 0 };
   const storage = new Map(); // path -> { body: Buffer, contentType, createdAt }
 
@@ -274,6 +275,18 @@ function createMock({ indexPath }) {
         pushSubs.delete(a.p_endpoint);
         return respond(200, 'ok');
       }
+      if (fn === 'line_handoff_put' && rpcAvailable) {
+        const a = JSON.parse(request.postData() || '{}');
+        if (!/^[A-Za-z0-9_-]{20,64}$/.test(a.p_token || '')) return respond(200, 'invalid');
+        lineHandoffs.set(a.p_token, { name: String(a.p_name || '').slice(0, 100), picture: /^https:\/\//.test(a.p_picture || '') ? String(a.p_picture).slice(0, 500) : '', at: Date.now(), label });
+        return respond(200, 'ok');
+      }
+      if (fn === 'line_handoff_take' && rpcAvailable) {
+        const a = JSON.parse(request.postData() || '{}');
+        const row = lineHandoffs.get(a.p_token);
+        lineHandoffs.delete(a.p_token);
+        return respond(200, row && Date.now() - row.at < 15 * 60000 ? { name: row.name, picture: row.picture } : null);
+      }
       return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
     }
     const table = db[p];
@@ -460,7 +473,7 @@ function createMock({ indexPath }) {
     });
   }
 
-  return { db, stats, attach, sockets, storage, counters, pushSubs, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
 }
 
 module.exports = { createMock };
