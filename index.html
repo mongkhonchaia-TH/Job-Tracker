@@ -337,6 +337,35 @@
     .ios-alert > .glass-panel { border-radius: 14px; animation: alert-in .25s cubic-bezier(0.25, 1, 0.5, 1) both; }
     @keyframes alert-in { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }
 
+    /* รายงานสำหรับบันทึก PDF / พิมพ์ (เปิดในหน้าเดิม มีปุ่มปิด) */
+    #printReport { position: fixed; inset: 0; z-index: 70; background: #fff; color: #000; overflow: auto;
+      overscroll-behavior: contain; -webkit-overflow-scrolling: touch; font-family: sans-serif; letter-spacing: 0; }
+    #printReport .jt-rp-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px;
+      padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px; background: #f3f5f9; border-bottom: 1px solid #d9dee8; }
+    #printReport .jt-rp-btn { flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; border: 0; cursor: pointer; }
+    #printReport .jt-rp-close { background: #fff; color: #0f172a; box-shadow: inset 0 0 0 1px #cbd3e1; }
+    #printReport .jt-rp-print { background: #1d5fe0; color: #fff; }
+    #printReport .jt-rp-status { flex: 1; min-width: 0; text-align: center; font-size: 13px; color: #475569; }
+    #printReport .jt-rp-hint { padding: 8px 14px 0; font-size: 13px; color: #475569; }
+    #printReport .jt-rp-page { padding: 12px 20px 40px; }
+    #printReport .jt-rp-page h2 { font-size: 20px; margin: 4px 0 8px; }
+    #printReport .jt-rp-scroll { overflow-x: auto; }
+    #printReport table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 12px; }
+    #printReport tr { break-inside: avoid; page-break-inside: avoid; }
+    #printReport .jt-rp-photos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    #printReport .jt-rp-img { display: block; width: 160px; max-width: 100%; height: auto; max-height: 220px; object-fit: contain; border: 1px solid #ddd; border-radius: 4px; background: #f8f8f8; }
+    #printReport .jt-rp-img-failed { display: none; }
+    @media print {
+      @page { margin: 10mm; }
+      body.jt-printing > *:not(#printReport) { display: none !important; }
+      html, body.jt-printing { background: #fff !important; height: auto !important; overflow: visible !important; }
+      #printReport { position: static; inset: auto; overflow: visible; }
+      #printReport .jt-rp-bar, #printReport .jt-rp-hint { display: none !important; }
+      #printReport .jt-rp-page { padding: 0; }
+      #printReport .jt-rp-scroll { overflow: visible; }
+      #printReport table { min-width: 0; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .celebrate-card, .celebrate-card .cf, .ios-banner, .fixed.ios-sheet > *, .ios-alert > .glass-panel { animation: none !important; }
       .celebrate-card .cf { display: none; }
@@ -513,9 +542,65 @@
     #chatMessagesBox:empty { display: flex; align-items: center; justify-content: center; }
     #chatMessagesBox:empty::before { content: 'ยังไม่มีข้อความ ทักทีมได้เลย'; color: var(--ink-muted); font-size: 14px; }
 
+    /* ===================== ลูกเล่นการเคลื่อนไหว (ตกแต่งเท่านั้น ปิดเองเมื่อเครื่องตั้งลดการเคลื่อนไหว) ===================== */
+    /* 1) ป้ายสถานะเลื่อนเปลี่ยนคำ: คำเดิมเลื่อนขึ้นหาย (คำเดิมเป็นแค่ภาพ ไม่อยู่ในข้อความของป้าย) */
+    .jt-st.jt-st-swap { position: relative; overflow: hidden; }
+    .jt-st-swap > .jt-st-in { display: inline-block; }
+    .jt-st-swap::after { content: attr(data-old); position: absolute; left: 21px; top: 0; bottom: 0; display: flex; align-items: center;
+      white-space: nowrap; pointer-events: none; animation: jt-st-out .38s cubic-bezier(.22, 1, .36, 1) forwards; }
+    @keyframes jt-st-out { from { transform: none; opacity: 1; } to { transform: translateY(-110%); opacity: 0; } }
+    [data-rail] > i { position: absolute; inset: 0; display: block; }
+    /* 2) วงระลอกตอนกดปุ่ม */
+    .jt-ripple-host { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+    .jt-ripple-host > i { position: absolute; border-radius: 50%; background: currentColor; opacity: 0; transform: translate(-50%, -50%) scale(0); }
+    /* 3) ปัดการ์ด: ไอคอนขยายเมื่อปัดถึงจุด / ปัดซ้ายเปิดแชทในใบงาน */
+    .swipe-reveal b { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+    .job-slot.is-armed .swipe-reveal b { transform: scale(1.3); }
+    .swipe-reveal-left { justify-content: flex-end; padding-left: 0; padding-right: 20px; background: var(--tint); }
+    .job-slot.is-left .swipe-reveal:not(.swipe-reveal-left), .job-slot:not(.is-left) .swipe-reveal-left { opacity: 0 !important; }
+    .job-slot.can-swipe-left .glass-ticket-card { touch-action: pan-y pinch-zoom; }
+    .job-slot.can-swipe .glass-ticket-card { touch-action: pan-y; }
+    .job-slot.is-snapback .glass-ticket-card { transition: transform .45s cubic-bezier(.34, 1.56, .64, 1) !important; }
+    /* 4) โครงร่างระหว่างโหลด */
+    .jt-skel-card { background: var(--card, #fff); border-radius: var(--r-lg); padding: 16px; display: flex; gap: 12px; align-items: center;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+    .jt-skel { border-radius: 8px; background: linear-gradient(90deg, #e6ebf5 0%, #e6ebf5 40%, #f7f9fd 50%, #e6ebf5 60%, #e6ebf5 100%);
+      background-size: 300% 100%; animation: jt-shimmer 1.3s linear infinite; }
+    @keyframes jt-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+    /* 5) ใบงานใหม่: เส้นแสงวิ่งรอบการ์ด + ป้ายลอยบอก */
+    @property --jt-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+    .job-slot.jt-newglow::after { content: ''; position: absolute; inset: -3px; border-radius: calc(var(--r-lg) + 3px); padding: 3px; z-index: 2; pointer-events: none;
+      background: conic-gradient(from var(--jt-a), transparent 0 60%, #7aa4ff 74%, var(--tint) 85%, #bcd2ff 93%, transparent 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      animation: jt-glow-spin 1.4s linear 3, jt-glow-life 3s ease forwards; animation-delay: var(--jt-glow-age, 0s); }
+    @keyframes jt-glow-spin { to { --jt-a: 360deg; } }
+    @keyframes jt-glow-life { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+    #newJobPill { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); z-index: 36; transform: translateX(-50%);
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; min-height: 40px; border-radius: 999px; border: 0;
+      background: var(--tint); color: #fff; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap;
+      box-shadow: 0 8px 22px -6px rgba(29, 95, 224, .6); cursor: pointer; }
+    #newJobPill[hidden] { display: none; }
+    #newJobPill.is-in { animation: jt-pill-in .55s cubic-bezier(.34, 1.56, .64, 1) both; }
+    @keyframes jt-pill-in { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @media (min-width: 640px) { #newJobPill { bottom: 28px; } }
+    /* 7) ตัวเลขบนปุ่มหมวดหมุนแบบมิเตอร์ */
+    .jt-count.jt-rolling { position: relative; overflow: hidden; }
+    .jt-roll { display: inline-block; position: relative; }
+    .jt-roll::after { content: attr(data-old); position: absolute; left: 0; right: 0; text-align: center; }
+    .jt-roll.is-up::after { top: -100%; }
+    .jt-roll.is-down::after { top: 100%; }
+    /* 8) ไอคอนแถบล่าง */
+    #mobileTabBar .jt-tab-bar, #mobileTabBar .jt-tab-plus { transform-box: fill-box; transform-origin: 50% 100%; }
+    #mobileTabBar .jt-tab-plus { transform-origin: 50% 50%; }
+
     @media (prefers-reduced-motion: reduce) {
       #loginGlobe, .jt-login.is-leaving .jt-login-main, .jt-bar i { transition: none !important; }
       .jt-st.is-late::before { animation: none; }
+      .jt-skel { animation: none; }
+      .job-slot.jt-newglow::after, .jt-st-swap::after { animation: none; display: none; }
+      #newJobPill.is-in { animation: none; }
+      .swipe-reveal b, .job-slot.is-snapback .glass-ticket-card { transition: none !important; }
     }
   </style>
 </head>
@@ -882,15 +967,15 @@
   <!-- แถบเมนูล่าง (มือถือจอแนวตั้ง): กดถึงด้วยนิ้วโป้ง -->
   <nav id="mobileTabBar" class="sm:hidden fixed bottom-0 inset-x-0 z-[34]">
     <div class="flex h-[52px] items-stretch pt-1">
-      <button type="button" onclick="scrollToJobsList()" class="is-active flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium"><svg class="shrink-0" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>ใบงาน</button>
-      <button type="button" onclick="openSummaryModal()" class="flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium"><svg class="shrink-0" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>สรุป</button>
-      <button type="button" id="tabNewJobBtn" onclick="focusNewJobComposer()" class="flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium">
-        <svg class="shrink-0 text-tint-600" width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>ส่งใบงาน
+      <button type="button" data-tabfx="list" onclick="scrollToJobsList()" class="is-active flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium"><svg class="shrink-0" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>ใบงาน</button>
+      <button type="button" data-tabfx="sum" onclick="openSummaryModal()" class="flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium"><svg class="shrink-0" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path class="jt-tab-bar" d="M18 17V9"/><path class="jt-tab-bar" d="M13 17V5"/><path class="jt-tab-bar" d="M8 17v-3"/></svg>สรุป</button>
+      <button type="button" id="tabNewJobBtn" data-tabfx="new" onclick="focusNewJobComposer()" class="flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium">
+        <svg class="shrink-0 text-tint-600" width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path class="jt-tab-plus" d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>ส่งใบงาน
       </button>
-      <button type="button" onclick="toggleLineChat()" class="relative flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium"><svg class="shrink-0" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>แชท
+      <button type="button" data-tabfx="chat" onclick="toggleLineChat()" class="relative flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium"><svg class="shrink-0" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>แชท
         <span id="tabChatBadge" class="hidden absolute top-0 left-1/2 ml-1.5 min-w-[18px] h-[18px] leading-[18px] text-center bg-rose-600 text-white text-[11px] font-semibold px-1 rounded-full">0</span>
       </button>
-      <button type="button" onclick="openSettingsModal()" class="flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium"><svg class="shrink-0" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>ตั้งค่า</button>
+      <button type="button" data-tabfx="set" onclick="openSettingsModal()" class="flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium"><svg class="shrink-0" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>ตั้งค่า</button>
     </div>
   </nav>
 
@@ -2923,7 +3008,7 @@
       .select('id, created_at, u:data->>updatedAt, st:data->>status, ea:data->>editedAt, fu:data->>followUpCount, ab:data->>acceptedBy, ca:data->>createdAt')
       .order('created_at', { ascending: false })
       .limit(JOBS_FETCH_LIMIT);
-    if (error || !Array.isArray(heads)) return;
+    if (error || !Array.isArray(heads)) { markJobsFirstLoadDone(); return; }
     lastJobsFullCheckAt = Date.now();
     if (Date.now() < resetLockUntil || isResettingInProgress) return;
 
@@ -2962,6 +3047,7 @@
 
     const nextFp = computeJobsFingerprint(mapped);
     if (!forceRender && nextFp === lastJobsFingerprint && mapped.length === jobs.length) {
+      markJobsFirstLoadDone();
       return;
     }
 
@@ -2971,6 +3057,7 @@
     renderGlassyStats();
     renderCategoryCards();
     scheduleRenderJobs(true);
+    markJobsFirstLoadDone();
   }
 
   // เก็บรูปโปรไฟล์ไว้ในเครื่อง: รอบตรวจรายชื่อจะดึงแค่ชื่อ/สถานะ ดึงรูปเฉพาะคนที่ยังไม่มีรูปในเครื่อง
@@ -3523,6 +3610,9 @@
     }
     announcePresenceJoin(isExplicitLogin);
     if (shouldFetchFresh && sb) loadAllData();
+    // โครงร่างระหว่างโหลดแสดงไม่เกิน 8 วินาที (ออฟไลน์/ไม่มีฐานข้อมูล ก็แสดงข้อความปกติ)
+    if (!sb) markJobsFirstLoadDone();
+    else setTimeout(markJobsFirstLoadDone, 8000);
     startBackgroundLoops();
     syncPushOnEnter();
     handleOpenParamFromNotification();
@@ -4975,7 +5065,29 @@
         </button>
       `;
     }).join(''));
-    if (box && box.__lastHtml !== before) scheduleFilterPill(false);
+    if (box && box.__lastHtml !== before) {
+      scheduleFilterPill(false);
+      rollChangedCounts(box, categories);
+    }
+    if (box) box.__counts = categories.map(c => c.count);
+  }
+
+  // 7) ตัวเลขบนปุ่มหมวดหมุนขึ้น/ลงแบบมิเตอร์เมื่อจำนวนเปลี่ยน (ตัวเลขเดิมเป็นแค่ภาพ ข้อความในปุ่มคือเลขใหม่เสมอ)
+  function rollChangedCounts(box, categories) {
+    const prev = box.__counts;
+    if (JT_REDUCE || !Array.isArray(prev) || prev.length !== categories.length || document.hidden) return;
+    const counts = box.querySelectorAll('.jt-count');
+    categories.forEach((c, i) => {
+      const old = prev[i];
+      const el = counts[i];
+      if (!el || old === c.count) return;
+      const up = c.count > old;
+      el.classList.add('jt-rolling');
+      el.innerHTML = `<span class="jt-roll ${up ? 'is-up' : 'is-down'}" data-old="${Number(old) || 0}">${Number(c.count) || 0}</span>`;
+      const inner = el.firstElementChild;
+      jtAnim(inner, [{ transform: `translateY(${up ? '100%' : '-100%'})` }, { transform: 'none' }], { duration: 650, easing: JT_SPRING });
+      jtAnim(el, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 500, easing: 'ease-out' });
+    });
   }
 
   // แคปซูลสีขาวเลื่อนไปอยู่ใต้ตัวกรองที่เลือก (อ่านตำแหน่งแค่ปุ่มเดียว ในเฟรมถัดไป)
@@ -5161,8 +5273,18 @@
     const countBadge = document.getElementById('filteredCountBadge');
     if (countBadge) countBadge.textContent = filtered.length;
 
+    const filterKey = [selectedFilter, q, currentUser.role, currentUser.name].join('\u0001');
+    const sameFilter = filterKey === lastListFilterKey;
+    lastListFilterKey = filterKey;
+    const freshIds = trackFreshJobs(now);
+
     if (filtered.length === 0) {
       Array.from(container.children).forEach(el => { if (el.hasAttribute('data-job-card')) forgetJobCardNode(el); });
+      // ยังโหลดใบงานครั้งแรกไม่เสร็จ: แสดงโครงร่างการ์ดแทนข้อความ "ไม่พบรายการ"
+      if (jobs.length === 0 && !q && !jobsFirstLoadDone) {
+        if (!container.querySelector(':scope > [data-skeleton]')) container.innerHTML = jobSkeletonHtml();
+        return;
+      }
       container.innerHTML = `<div class="p-8 text-center theme-muted border border-dashed rounded-2xl" style="border-color: var(--border);">ไม่พบรายการใบงานในหมวดนี้</div>`;
       return;
     }
@@ -5170,10 +5292,11 @@
     // วาดใหม่เฉพาะการ์ดที่ข้อมูลเปลี่ยน การ์ดที่เหมือนเดิมใช้ของเดิม (เร็วขึ้นมาก และช่องพิมพ์/การเลื่อนไม่หลุด)
     const ctx = { now };
     const prevNodes = new Map();
+    let hadSkeleton = false;
     Array.from(container.children).forEach(el => {
       const id = el.getAttribute('data-job-card');
       if (id) prevNodes.set(id, el);
-      else el.remove();
+      else { if (el.hasAttribute('data-skeleton')) hadSkeleton = true; el.remove(); }
     });
 
     // สร้างการ์ดใหม่ทีละชุด (ไม่เกิน RENDER_BUILD_BUDGET ใบต่อเฟรม) ใบงานเยอะๆ จะไม่ทำให้จอค้างตอนเปิดแอป
@@ -5209,6 +5332,15 @@
       el.setAttribute('data-job-card', String(j.id));
       el.__renderKey = key;
       el.__status = j.status;
+      const railEl = el.querySelector('[data-rail]');
+      el.__rail = railEl ? railEl.style.background : '';
+      if (freshGlowAt.size) {
+        const glowAge = now - (freshGlowAt.get(j.id) || 0);
+        if (glowAge < 3000) {
+          el.classList.add('jt-newglow');
+          el.style.setProperty('--jt-glow-age', -glowAge + 'ms');
+        } else freshGlowAt.delete(j.id);
+      }
       // อ่านตำแหน่งเลื่อนของแชทในใบงานเดิมเฉพาะการ์ดที่อยู่บนจอ (การ์ดนอกจอไม่ต้องคำนวณ ประหยัดเวลามาก)
       const oldChat = existing && existing.__onScreen ? existing.querySelector('[data-ticket-chat-id]') : null;
       replaced.push({
@@ -5216,20 +5348,29 @@
         scrollTop: oldChat ? oldChat.scrollTop : null,
         atBottom: oldChat ? (oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight) < 36 : true,
         onScreen: !!(existing && existing.__onScreen),
-        fx: !existing ? 'new' : (existing.__onScreen && existing.__status !== j.status ? j.status : '')
+        fx: !existing ? 'new' : (existing.__onScreen && existing.__status !== j.status ? j.status : ''),
+        oldStatus: existing ? existing.__status : '',
+        oldRail: existing ? existing.__rail : '',
+        fresh: !existing && freshIds.has(j.id),
+        job: j
       });
       if (existing) forgetJobCardNode(existing);
       nextNodes.push(el);
     }
 
+    // การ์ดที่หลุดออกจากรายการเพราะข้อมูลเปลี่ยน (ไม่ใช่เพราะเปลี่ยนตัวกรอง) และอยู่บนจอ: ทำสำเนาไว้หดหายนุ่มๆ
+    const ghosts = sameFilter ? prepareLeavingCards(prevNodes) : [];
     prevNodes.forEach(el => { forgetJobCardNode(el); el.remove(); });
     nextNodes.forEach((el, i) => {
       const cur = container.children[i];
       if (cur !== el) container.insertBefore(el, cur || null);
     });
     while (container.children.length > nextNodes.length) container.lastElementChild.remove();
+    if (ghosts.length) playLeavingCards(container, ghosts, nextNodes);
+    if (hadSkeleton) revealCardsAfterSkeleton(nextNodes);
 
     playJobCardEffects(replaced);
+    playFreshJobCues(replaced);
     replaced.forEach(({ el, scrollTop, atBottom, onScreen }) => {
       watchJobCardNode(el);
       const chat = el.querySelector('[data-ticket-chat-id]');
@@ -5278,6 +5419,7 @@
           const card = el.querySelector('.glass-ticket-card');
           if (!card) continue;
           M.animate(card, { scale: [0.985, 1] }, { type: 'spring', bounce: 0.4, duration: 0.5 }).then(() => { card.style.transform = ''; });
+          playStatusSwap(el, item.oldStatus, item.oldRail);
           if (item.fx === 'งานเสร็จแล้ว') {
             const b = document.createElement('span');
             b.className = 'jt-burst';
@@ -5290,6 +5432,201 @@
         }
       } catch (e) {}
     }
+  }
+
+  // ==================== ลูกเล่นการเคลื่อนไหวของรายการใบงาน (ตกแต่งเท่านั้น) ====================
+  // ทุกอย่างใช้ el.animate ของเบราว์เซอร์ ถ้าเครื่องเก่าไม่มี หรือตั้ง "ลดการเคลื่อนไหว" ไว้ ก็ข้ามไปเฉยๆ
+  var JT_OUT = 'cubic-bezier(.22, 1, .36, 1)';
+  var JT_SPRING = 'cubic-bezier(.34, 1.56, .64, 1)';
+  function jtAnim(el, keyframes, opts) {
+    if (JT_REDUCE || !el || typeof el.animate !== 'function') return null;
+    try { return el.animate(keyframes, Object.assign({ duration: 400, easing: JT_OUT }, opts)); } catch (e) { return null; }
+  }
+  var jobsFirstLoadDone = false;
+  var lastListFilterKey = null;
+
+  // 4) โครงร่างการ์ดระหว่างโหลดครั้งแรก
+  function jobSkeletonHtml() {
+    const one = (w) => `<div class="jt-skel-card"><div class="jt-skel" style="width:58px;height:58px;border-radius:16px;flex:none"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="jt-skel" style="height:14px;width:${w}%"></div><div class="jt-skel" style="height:11px;width:40%"></div><div class="jt-skel" style="height:10px;width:62%"></div></div></div>`;
+    return `<div data-skeleton aria-label="กำลังโหลดใบงาน" class="flex flex-col gap-3">${one(72)}${one(58)}${one(66)}</div>`;
+  }
+  function markJobsFirstLoadDone() {
+    if (jobsFirstLoadDone) return;
+    jobsFirstLoadDone = true;
+    scheduleRenderJobs(true);
+  }
+  function revealCardsAfterSkeleton(nodes) {
+    if (loginLeaveTimer) return;
+    nodes.slice(0, 6).forEach((el, i) => jtAnim(el, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 60, fill: 'backwards' }));
+  }
+
+  // 5) ใบงานที่เพิ่งเข้ามาจริงๆ (ไม่ใช่แค่เปลี่ยนตัวกรอง): จำ id ที่เคยเห็นแล้ว
+  var knownJobIds = new Set();
+  var knownJobsReady = false;
+  function trackFreshJobs(now) {
+    const fresh = new Set();
+    const ready = knownJobsReady;
+    for (const j of jobs) {
+      if (!j || knownJobIds.has(j.id)) continue;
+      knownJobIds.add(j.id);
+      if (ready && now - (Number(j.createdAt) || 0) < 10 * 60000) fresh.add(j.id);
+    }
+    if (!knownJobsReady && (jobs.length > 0 || jobsFirstLoadDone)) knownJobsReady = true;
+    return fresh;
+  }
+
+  // 1) ป้ายสถานะเลื่อนเปลี่ยนคำ + แถบสีซ้ายของการ์ดไหลเปลี่ยนสี
+  function playStatusSwap(slot, oldStatus, oldRail) {
+    if (JT_REDUCE) return;
+    const badge = slot.querySelector('[data-st]');
+    if (badge && oldStatus && badge.textContent !== oldStatus) {
+      const text = badge.textContent;
+      badge.textContent = '';
+      const inner = document.createElement('span');
+      inner.className = 'jt-st-in';
+      inner.textContent = text;
+      badge.appendChild(inner);
+      badge.setAttribute('data-old', oldStatus);
+      badge.classList.add('jt-st-swap');
+      jtAnim(inner, [{ transform: 'translateY(110%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 440, easing: JT_SPRING });
+      setTimeout(() => { badge.classList.remove('jt-st-swap'); badge.removeAttribute('data-old'); }, 480);
+    }
+    const rail = slot.querySelector('[data-rail]');
+    if (rail && oldRail) {
+      const next = rail.style.background;
+      if (!next || next === oldRail) return;
+      const flow = document.createElement('i');
+      flow.style.background = next;
+      rail.style.background = oldRail;
+      rail.appendChild(flow);
+      const a = jtAnim(flow, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 650 });
+      const done = () => { rail.style.background = next; flow.remove(); };
+      if (a) a.finished.then(done, done); else done();
+    }
+  }
+
+  // 6) การ์ดที่หลุดจากรายการ (เช่น กรอง "รอรับ" แล้วมีคนรับงาน): สำเนาภาพค่อยๆ หดหาย การ์ดข้างล่างเลื่อนขึ้นตาม
+  // อ่านตำแหน่งเฉพาะการ์ดที่กำลังจะหาย ไม่เกิน 3 ใบ (ไม่อ่านทั้งรายการ)
+  function prepareLeavingCards(prevNodes) {
+    if (JT_REDUCE || document.hidden || !jobCardsShownOnce || prevNodes.size === 0 || prevNodes.size > 3) return [];
+    const out = [];
+    prevNodes.forEach((el, id) => {
+      if (!el.__onScreen || !el.isConnected) return;
+      const r = el.getBoundingClientRect();
+      if (r.height <= 0 || r.bottom < 0 || r.top > window.innerHeight) return;
+      let p = el.previousElementSibling;
+      while (p && !p.hasAttribute('data-job-card')) p = p.previousElementSibling;
+      const ghost = el.cloneNode(true);
+      ghost.removeAttribute('data-job-card');
+      ghost.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+      ghost.querySelectorAll('[data-ticket-chat-id]').forEach(n => n.removeAttribute('data-ticket-chat-id'));
+      ghost.querySelectorAll('[data-timer-base]').forEach(n => n.removeAttribute('data-timer-base'));
+      ghost.querySelectorAll('[data-booth-history]').forEach(n => n.removeAttribute('data-booth-history'));
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.setAttribute('data-leaving', '');
+      ghost.inert = true;
+      ghost.style.pointerEvents = 'none';
+      ghost.classList.remove('is-dragging', 'is-releasing', 'is-accepting', 'is-armed', 'is-left', 'jt-newglow');
+      const card = ghost.querySelector('.glass-ticket-card');
+      if (card) card.style.transform = '';
+      out.push({ ghost, id, after: p ? p.getAttribute('data-job-card') : null, h: r.height, oldStatus: el.__status, oldRail: el.__rail });
+    });
+    return out;
+  }
+  function playLeavingCards(container, ghosts, nextNodes) {
+    const byId = new Map(nextNodes.map(n => [n.getAttribute('data-job-card'), n]));
+    const gap = parseFloat(getComputedStyle(container).rowGap) || 0;
+    ghosts.forEach(g => {
+      const anchor = g.after ? byId.get(g.after) : null;
+      if (g.after && !anchor) return;
+      if (anchor) anchor.after(g.ghost); else container.insertBefore(g.ghost, container.firstChild);
+      // ถ้าใบงานยังอยู่ (แค่สถานะเปลี่ยน) ให้เห็นสถานะใหม่ก่อนหาย
+      const job = jobs.find(j => String(j.id) === g.id);
+      let wait = 0;
+      if (job && job.status !== g.oldStatus) {
+        const badge = g.ghost.querySelector('[data-st]');
+        const rail = g.ghost.querySelector('[data-rail]');
+        const statusKey = job.status === 'งานเสร็จแล้ว' ? 'done' : job.status === 'ยกเลิกใบงาน' ? 'cancel' : job.status === 'กำลังทำ' ? 'doing' : 'wait';
+        if (badge) {
+          badge.classList.remove('jt-st-wait', 'jt-st-doing', 'jt-st-done', 'jt-st-cancel');
+          badge.classList.add('jt-st-' + statusKey);
+          badge.textContent = job.status;
+        }
+        if (rail) rail.style.background = job.status === 'ยกเลิกใบงาน' ? '#A0A8B6' : ({ done: 'var(--done)', doing: 'var(--tint)', wait: 'var(--wait)' })[statusKey];
+        playStatusSwap(g.ghost, g.oldStatus, g.oldRail);
+        wait = 650;
+      }
+      const a = jtAnim(g.ghost, [
+        { height: g.h + 'px', marginBottom: '0px', opacity: 1, transform: 'scale(1)' },
+        { height: '0px', marginBottom: -gap + 'px', opacity: 0, transform: 'scale(.95)' }
+      ], { duration: 460, delay: wait, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+      g.ghost.style.overflow = 'hidden';
+      const done = () => g.ghost.remove();
+      if (a) a.finished.then(done, done); else done();
+    });
+  }
+
+  // 5) แสงวิ่งรอบการ์ดใบงานใหม่ + ป้าย "ใบงานใหม่" เมื่อการ์ดอยู่นอกจอ
+  var freshGlowAt = new Map();
+  var newJobPillIds = [];
+  var newJobPillTimer = 0;
+  var newJobPillRaf = 0;
+  function playFreshJobCues(list) {
+    const fresh = list.filter(item => item.fresh);
+    if (!fresh.length || document.hidden) return;
+    fresh.forEach(item => {
+      if (JT_REDUCE) return;
+      freshGlowAt.set(item.job.id, Date.now());
+      item.el.classList.add('jt-newglow');
+    });
+    const others = fresh.filter(item => item.job && item.job.createdBy !== currentUser?.name);
+    if (!others.length) return;
+    // อ่านตำแหน่งแค่การ์ดใบแรก ว่าอยู่บนจอหรือไม่
+    const first = others[0].el;
+    const r = first.getBoundingClientRect();
+    if (r.bottom > 60 && r.top < window.innerHeight - 60) return;
+    showNewJobPill(others.map(item => item.job.id), r.top < 60 ? 'up' : 'down');
+  }
+  function showNewJobPill(ids, dir) {
+    let pill = document.getElementById('newJobPill');
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.type = 'button';
+      pill.id = 'newJobPill';
+      pill.addEventListener('click', () => {
+        const id = newJobPillIds[0];
+        hideNewJobPill();
+        if (id) focusJobCard(id);
+      });
+      (document.getElementById('appScreen') || document.body).appendChild(pill);
+    }
+    const wasShown = !pill.hidden && newJobPillIds.length > 0;
+    newJobPillIds = [...ids, ...newJobPillIds.filter(x => !ids.includes(x))];
+    pill.textContent = `${dir === 'down' ? '↓' : '↑'} ใบงานใหม่ ${newJobPillIds.length} ใบ`;
+    pill.hidden = false;
+    if (!wasShown) { pill.classList.remove('is-in'); void pill.offsetWidth; pill.classList.add('is-in'); }
+    clearTimeout(newJobPillTimer);
+    newJobPillTimer = setTimeout(hideNewJobPill, 10000);
+    window.addEventListener('scroll', onNewJobPillScroll, { passive: true });
+  }
+  function hideNewJobPill() {
+    const pill = document.getElementById('newJobPill');
+    if (pill) { pill.hidden = true; pill.classList.remove('is-in'); }
+    newJobPillIds = [];
+    clearTimeout(newJobPillTimer);
+    window.removeEventListener('scroll', onNewJobPillScroll);
+  }
+  // เลื่อนจอจนเห็นใบงานใหม่แล้ว: ป้ายหายเอง (ตรวจแค่การ์ดใบเดียว เฟรมละครั้ง)
+  function onNewJobPillScroll() {
+    if (newJobPillRaf) return;
+    newJobPillRaf = requestAnimationFrame(() => {
+      newJobPillRaf = 0;
+      const id = newJobPillIds[0];
+      const el = id ? document.querySelector(`#jobsList > [data-job-card="${CSS.escape(String(id))}"]`) : null;
+      if (!el) { hideNewJobPill(); return; }
+      const r = el.getBoundingClientRect();
+      if (r.bottom > 60 && r.top < window.innerHeight - 60) hideNewJobPill();
+    });
   }
 
   function buildJobCardHtml(j, ctx) {
@@ -5372,12 +5709,15 @@
 
     // ช่าง (Electrical) ปัดการ์ดไปทางขวาเพื่อรับงานที่ยังรอรับได้
     const canSwipe = currentUser.role === 'Electrical' && j.status === 'รอรับใบงาน';
+    // ทุกคนที่พิมพ์แชทได้ ปัดการ์ดไปทางซ้ายเพื่อพิมพ์แชทในใบงานนี้
+    const canSwipeLeft = currentUser.role !== 'ผู้เยี่ยมชม';
 
     return `
-      <div class="job-slot${canSwipe ? ' can-swipe' : ''}">
+      <div class="job-slot${canSwipe ? ' can-swipe' : ''}${canSwipeLeft ? ' can-swipe-left' : ''}">
       ${canSwipe ? `<div class="swipe-reveal" aria-hidden="true"><b>✓</b>ปล่อยเพื่อรับงาน</div>` : ''}
+      ${canSwipeLeft ? `<div class="swipe-reveal swipe-reveal-left" aria-hidden="true">ปล่อยเพื่อพิมพ์แชท<b><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></b></div>` : ''}
       <div class="glass-ticket-card overflow-hidden pl-5 pr-4 py-4${overdue ? ' is-late' : ''}${isCancelled ? ' opacity-80' : ''}">
-        <div class="absolute left-0 top-0 bottom-0 w-1" style="background: ${railColor};"></div>
+        <div data-rail class="absolute left-0 top-0 bottom-0 w-1" style="background: ${railColor};"></div>
 
         <div class="flex items-start gap-3 mb-2">
           ${j.booth ? `
@@ -5389,7 +5729,7 @@
             <div class="flex items-center gap-1.5 flex-wrap mb-1">
               <span class="font-extrabold text-sm tracking-tight ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.jobLabel)}</span>
               <span class="px-2.5 py-0.5 rounded-full ${catStyle.badgeBg} text-xs font-semibold">${escapeHtml(j.category)}</span>
-              <span class="px-2.5 py-0.5 rounded-full ${statusBadgeClass} text-xs font-semibold">${escapeHtml(j.status)}</span>
+              <span data-st class="px-2.5 py-0.5 rounded-full ${statusBadgeClass} text-xs font-semibold">${escapeHtml(j.status)}</span>
               ${overdue ? `<span class="px-2.5 py-0.5 rounded-full jt-st jt-st-late is-late text-xs font-semibold">ล่าช้าเกิน 30 นาที</span>` : ''}
               ${schedDisplay ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold">นัด ${escapeHtml(schedDisplay)}</span>` : ''}
               ${j.editedBy ? `<span class="px-2 py-0.5 rounded-full glass-sub text-[11px] font-medium">แก้ไขโดย ${escapeHtml(j.editedBy)} (${escapeHtml(j.editedTimeStr || '')})</span>` : ''}
@@ -5510,24 +5850,31 @@
     setTimeout(() => { try { document.getElementById('jobDetails').focus({ preventScroll: true }); } catch (e) {} }, 350);
   }
 
-  // ==================== ปัดการ์ดไปทางขวาเพื่อรับงาน (ช่าง Electrical) ====================
+  // ==================== ปัดการ์ด: ขวา = รับงาน (ช่าง Electrical) / ซ้าย = พิมพ์แชทในใบงาน ====================
   let swipeDrag = null;
-  function resetSwipeSlot(slot) {
+  function resetSwipeSlot(slot, spring) {
     const card = slot.querySelector('.glass-ticket-card');
-    slot.classList.remove('is-dragging', 'is-accepting');
+    slot.classList.remove('is-dragging', 'is-accepting', 'is-armed');
     slot.classList.add('is-releasing');
+    if (spring && !JT_REDUCE) slot.classList.add('is-snapback');
     if (card) card.style.transform = '';
-    setTimeout(() => slot.classList.remove('is-releasing'), 260);
+    setTimeout(() => slot.classList.remove('is-releasing', 'is-snapback', 'is-left'), 460);
+  }
+  function swipeThreshold(slot) {
+    return Math.min((slot.clientWidth || 300) * 0.35, 140);
   }
   document.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
-    const slot = e.target.closest?.('#jobsList > .job-slot.can-swipe');
+    const slot = e.target.closest?.('#jobsList > .job-slot.can-swipe, #jobsList > .job-slot.can-swipe-left');
     if (!slot || slot.classList.contains('is-accepting')) return;
     // แตะปุ่ม ช่องพิมพ์ รูป หรือกล่องแชทในใบงาน = ใช้งานปกติ ไม่ใช่การปัด
     if (e.target.closest('button, a, input, textarea, select, label, img, [data-ticket-chat-id]')) return;
     const card = slot.querySelector('.glass-ticket-card');
     if (!card) return;
-    swipeDrag = { slot, card, id: slot.getAttribute('data-job-card'), x0: e.clientX, y0: e.clientY, dx: 0, active: false, pid: e.pointerId };
+    swipeDrag = {
+      slot, card, id: slot.getAttribute('data-job-card'), x0: e.clientX, y0: e.clientY, dx: 0, dir: 0, active: false, armed: false, pid: e.pointerId,
+      right: slot.classList.contains('can-swipe'), left: slot.classList.contains('can-swipe-left')
+    };
   }, { passive: true });
   document.addEventListener('pointermove', (e) => {
     const d = swipeDrag;
@@ -5536,17 +5883,28 @@
     const dy = e.clientY - d.y0;
     if (!d.active) {
       if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { swipeDrag = null; return; }
-      if (dx > 10 && dx > Math.abs(dy) * 1.2) {
+      const horizontal = Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2;
+      if (horizontal && ((dx > 0 && d.right) || (dx < 0 && d.left))) {
         d.active = true;
-        d.slot.classList.remove('is-releasing');
+        d.dir = dx > 0 ? 1 : -1;
+        d.slot.classList.remove('is-releasing', 'is-snapback');
+        d.slot.classList.toggle('is-left', d.dir < 0);
         d.slot.classList.add('is-dragging');
         try { d.slot.setPointerCapture(e.pointerId); } catch (err) {}
       } else {
+        if (horizontal) swipeDrag = null;
         return;
       }
     }
-    d.dx = Math.max(0, dx);
+    d.dx = d.dir > 0 ? Math.max(0, dx) : Math.min(0, dx);
     d.card.style.transform = `translateX(${d.dx}px)`;
+    // ปัดถึงจุดที่ปล่อยแล้วทำงาน: ไอคอนขยาย + สั่นเบาๆ หนึ่งครั้ง
+    const armed = Math.abs(d.dx) >= swipeThreshold(d.slot);
+    if (armed !== d.armed) {
+      d.armed = armed;
+      d.slot.classList.toggle('is-armed', armed);
+      if (armed) { try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {} }
+    }
   }, { passive: true });
   function endSwipe(e, cancelled) {
     const d = swipeDrag;
@@ -5554,8 +5912,9 @@
     swipeDrag = null;
     if (!d.active) return;
     const w = d.slot.clientWidth || 300;
-    if (!cancelled && d.dx >= Math.min(w * 0.35, 140)) {
-      d.slot.classList.remove('is-dragging');
+    const reached = !cancelled && Math.abs(d.dx) >= swipeThreshold(d.slot);
+    if (reached && d.dir > 0) {
+      d.slot.classList.remove('is-dragging', 'is-armed');
       d.slot.classList.add('is-releasing', 'is-accepting');
       d.card.style.transform = `translateX(${w}px)`;
       try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
@@ -5565,10 +5924,81 @@
         // ถ้ารับไม่สำเร็จ (เช่น มีคนรับไปก่อน แล้วการ์ดยังเป็นใบเดิมอยู่) ให้การ์ดกลับที่เดิม
         setTimeout(() => { if (d.slot.isConnected && d.slot.classList.contains('is-accepting')) resetSwipeSlot(d.slot); }, 900);
       }, 200);
+    } else if (reached && d.dir < 0) {
+      resetSwipeSlot(d.slot, true);
+      // เปิดคีย์บอร์ดพิมพ์แชทในใบงานนี้ (ต้องสั่งตอนนิ้วยกขึ้น iPhone จึงยอมเปิดคีย์บอร์ด)
+      const input = d.slot.querySelector('[id^="noteInput_"]');
+      if (input) {
+        try { input.focus({ preventScroll: true }); } catch (err) { input.focus(); }
+        try { input.scrollIntoView({ block: 'center', behavior: JT_REDUCE ? 'auto' : 'smooth' }); } catch (err) {}
+      }
     } else {
-      resetSwipeSlot(d.slot);
+      resetSwipeSlot(d.slot, true);
     }
   }
+  // ==================== 2) กดปุ่ม: ยุบลงนิดแล้วเด้งกลับ + วงระลอกจากจุดที่นิ้วแตะ ====================
+  function addButtonRipple(btn, x, y) {
+    if (getComputedStyle(btn).position === 'static') {
+      // ปุ่มที่มีของวางลอยอยู่ข้างใน (เช่น ตัวเลขแจ้งเตือน) ไม่ยุ่ง เพื่อไม่ให้ตำแหน่งของพวกนั้นเปลี่ยน
+      if (btn.querySelector('.absolute, .fixed')) return;
+      btn.style.position = 'relative';
+    }
+    const r = btn.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const px = x - r.left;
+    const py = y - r.top;
+    const d = Math.hypot(Math.max(px, r.width - px), Math.max(py, r.height - py)) * 2;
+    const host = document.createElement('span');
+    host.className = 'jt-ripple-host';
+    host.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('i');
+    dot.style.left = px + 'px';
+    dot.style.top = py + 'px';
+    dot.style.width = dot.style.height = d + 'px';
+    host.appendChild(dot);
+    btn.appendChild(host);
+    const a = jtAnim(dot, [
+      { transform: 'translate(-50%, -50%) scale(0)', opacity: 0.28 },
+      { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 }
+    ], { duration: 600, easing: 'ease-out' });
+    const done = () => host.remove();
+    if (a) a.finished.then(done, done); else done();
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (JT_REDUCE || (e.button !== undefined && e.button !== 0)) return;
+    const btn = e.target.closest?.('button');
+    if (!btn || btn.disabled || btn.closest('#mobileTabBar')) return;
+    try {
+      // ปุ่มบนการ์ดใบงานและปุ่มหมวดมีภาพตอนกดของตัวเองอยู่แล้ว ใส่แค่วงระลอก
+      if (!btn.classList.contains('jt-act') && !btn.classList.contains('glass-category-tile')) {
+        jtAnim(btn, [{ scale: '1' }, { scale: '0.95', offset: 0.3 }, { scale: '1.015', offset: 0.7 }, { scale: '1' }], { duration: 380, easing: 'ease-out' });
+      }
+      addButtonRipple(btn, e.clientX, e.clientY);
+    } catch (err) {}
+  }, { passive: true });
+
+  // ==================== 8) ไอคอนแถบล่างขยับตอนกด (แต่ละปุ่มขยับไม่เหมือนกัน) ====================
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('#mobileTabBar button[data-tabfx]');
+    const svg = btn && btn.querySelector('svg');
+    if (!svg || JT_REDUCE) return;
+    const kind = btn.getAttribute('data-tabfx');
+    if (kind === 'list') {
+      svg.style.transformOrigin = '50% 80%';
+      jtAnim(svg, [{ transform: 'scale(1, 1)' }, { transform: 'scale(1.15, .8)', offset: 0.25 }, { transform: 'scale(.9, 1.15) translateY(-3px)', offset: 0.55 }, { transform: 'scale(1, 1)' }], { duration: 520, easing: 'ease-out' });
+    } else if (kind === 'sum') {
+      svg.querySelectorAll('.jt-tab-bar').forEach((bar, i) => jtAnim(bar, [{ transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 480, delay: i * 70, easing: JT_SPRING, fill: 'backwards' }));
+    } else if (kind === 'new') {
+      const plus = svg.querySelector('.jt-tab-plus');
+      if (plus) jtAnim(plus, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(90deg)' }], { duration: 480, easing: JT_SPRING });
+      jtAnim(svg, [{ transform: 'scale(1)' }, { transform: 'scale(1.15)', offset: 0.5 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+    } else if (kind === 'chat') {
+      svg.style.transformOrigin = '30% 90%';
+      jtAnim(svg, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-14deg)', offset: 0.2 }, { transform: 'rotate(11deg)', offset: 0.45 }, { transform: 'rotate(-6deg)', offset: 0.7 }, { transform: 'rotate(0deg)' }], { duration: 600, easing: 'ease-out' });
+    } else if (kind === 'set') {
+      jtAnim(svg, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(90deg)' }], { duration: 650, easing: JT_SPRING });
+    }
+  });
   document.addEventListener('pointerup', (e) => endSwipe(e, false));
   // iPhone (Safari) แสดงสถานะ "กดอยู่" ของปุ่ม (จางลง) ก็ต่อเมื่อหน้าเว็บรับสัมผัสนิ้ว
   document.addEventListener('touchstart', () => {}, { passive: true });
@@ -6344,38 +6774,98 @@
     });
   }
 
+  // รายงานสำหรับบันทึก PDF / พิมพ์: เปิดในหน้าเดิม (ไม่เปิดหน้าต่างใหม่) มีปุ่ม "ปิด" กลับเข้าแอปเสมอ
+  // (บน iPhone/iPad ที่ติดตั้งเป็นแอป หน้าต่างใหม่ไม่มีปุ่มย้อนกลับ ทำให้ออกไม่ได้)
+  // ใบงานที่มีรูปจะใส่รูปลงในรายงานเลย คืนค่า Promise ที่เสร็จเมื่อรูปโหลดครบ (หรือรอนานเกิน 15 วินาที)
+  let printReportKeyHandler = null;
+  function closePrintReport() {
+    const el = document.getElementById('printReport');
+    if (el) el.remove();
+    document.body.classList.remove('jt-printing');
+    if (printReportKeyHandler) { document.removeEventListener('keydown', printReportKeyHandler); printReportKeyHandler = null; }
+  }
+  function printReportNow() {
+    try { window.print(); } catch (e) {}
+  }
   function exportJobsPDF() {
-    const win = window.open('', '_blank');
-    if (!win) return alert('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาตป๊อปอัปเพื่อพิมพ์ PDF');
+    closePrintReport();
+    const cell = 'border:1px solid #ccc;padding:6px;vertical-align:top;';
+    let photoCount = 0;
     const rows = jobs.map(j => {
       const schedStr = formatThaiSchedule(j.scheduledDate, j.scheduledTime);
+      const photos = (Array.isArray(j.images) ? j.images : []).filter(Boolean).map((src, idx) => {
+        photoCount++;
+        return `<img src="${safeMediaSrc(src)}" alt="รูปใบงาน ${escapeHtml(j.jobLabel)} รูปที่ ${idx + 1}" class="jt-rp-img" />`;
+      }).join('');
       return `
         <tr>
-          <td style="border:1px solid #ccc;padding:6px;">${escapeHtml(j.jobLabel)}</td>
-          <td style="border:1px solid #ccc;padding:6px;">${escapeHtml(j.booth || '-')}</td>
-          <td style="border:1px solid #ccc;padding:6px;">${escapeHtml(j.category)}${schedStr ? `<br><small>(${escapeHtml(schedStr)})</small>` : ''}</td>
-          <td style="border:1px solid #ccc;padding:6px;">${escapeHtml(j.details)}</td>
-          <td style="border:1px solid #ccc;padding:6px;">${escapeHtml(j.createdBy)}</td>
-          <td style="border:1px solid #ccc;padding:6px;">${escapeHtml(j.acceptedBy || j.completedBy || '-')}</td>
-          <td style="border:1px solid #ccc;padding:6px;">${escapeHtml(j.status)}</td>
-          <td style="border:1px solid #ccc;padding:6px;">${escapeHtml(j.status === 'ยกเลิกใบงาน' ? (j.cancelReason || '-') : (j.closeNote || '-'))}</td>
+          <td style="${cell}">${escapeHtml(j.jobLabel)}</td>
+          <td style="${cell}">${escapeHtml(j.booth || '-')}</td>
+          <td style="${cell}">${escapeHtml(j.category)}${schedStr ? `<br><small>(${escapeHtml(schedStr)})</small>` : ''}</td>
+          <td style="${cell}">${escapeHtml(j.details)}${photos ? `<div class="jt-rp-photos">${photos}</div>` : ''}</td>
+          <td style="${cell}">${escapeHtml(j.createdBy)}</td>
+          <td style="${cell}">${escapeHtml(j.acceptedBy || j.completedBy || '-')}</td>
+          <td style="${cell}">${escapeHtml(j.status)}</td>
+          <td style="${cell}">${escapeHtml(j.status === 'ยกเลิกใบงาน' ? (j.cancelReason || '-') : (j.closeNote || '-'))}</td>
         </tr>
       `;
     }).join('');
-    win.document.write(`
-      <html><head><title>รายงานสรุปใบงาน ระบบรับ-ปิดใบงาน</title>
-      <style>body{font-family:sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;font-size:12px;}</style></head>
-      <body><h2>รายงานสรุปผลการดำเนินงาน ระบบรับ-ปิดใบงาน (${new Date().toLocaleString('th-TH')})</h2>
-      <p>ทั้งหมด: ${jobs.length} งาน | เสร็จแล้ว: ${jobs.filter(j => j.status === 'งานเสร็จแล้ว').length} งาน | ถูกยกเลิก: ${jobs.filter(j => j.status === 'ยกเลิกใบงาน').length} งาน</p>
-      <table><thead><tr style="background:#eee;">
-        <th style="border:1px solid #ccc;padding:6px;">ใบงาน</th><th style="border:1px solid #ccc;padding:6px;">บูธ</th>
-        <th style="border:1px solid #ccc;padding:6px;">ประเภท / นัดหมาย</th><th style="border:1px solid #ccc;padding:6px;">รายละเอียด</th>
-        <th style="border:1px solid #ccc;padding:6px;">ผู้แจ้ง</th><th style="border:1px solid #ccc;padding:6px;">ผู้รับงาน</th>
-        <th style="border:1px solid #ccc;padding:6px;">สถานะ</th><th style="border:1px solid #ccc;padding:6px;">หมายเหตุ / เหตุผลยกเลิก</th>
-      </tr></thead><tbody>${rows}</tbody></table>
-      <script>window.onload=function(){window.print();}<\/script></body></html>
-    `);
-    win.document.close();
+    const th = 'border:1px solid #ccc;padding:6px;';
+    const wrap = document.createElement('div');
+    wrap.id = 'printReport';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-label', 'รายงานสรุปใบงาน');
+    wrap.innerHTML = `
+      <div class="jt-rp-bar">
+        <button type="button" id="printReportCloseBtn" onclick="closePrintReport()" class="jt-rp-btn jt-rp-close">✕ ปิด</button>
+        <span id="printReportStatus" class="jt-rp-status">${photoCount ? `กำลังโหลดรูป 0/${photoCount}...` : 'พร้อมบันทึก'}</span>
+        <button type="button" id="printReportPrintBtn" onclick="printReportNow()" class="jt-rp-btn jt-rp-print">บันทึก PDF / พิมพ์</button>
+      </div>
+      <div class="jt-rp-hint">บันทึกหรือพิมพ์เสร็จแล้ว กดปุ่ม "✕ ปิด" เพื่อกลับเข้าแอป</div>
+      <div class="jt-rp-page">
+        <h2>รายงานสรุปผลการดำเนินงาน ระบบรับ-ปิดใบงาน (${escapeHtml(new Date().toLocaleString('th-TH'))})</h2>
+        <p>ทั้งหมด: ${jobs.length} งาน | เสร็จแล้ว: ${jobs.filter(j => j.status === 'งานเสร็จแล้ว').length} งาน | ถูกยกเลิก: ${jobs.filter(j => j.status === 'ยกเลิกใบงาน').length} งาน</p>
+        <div class="jt-rp-scroll">
+          <table><thead><tr style="background:#eee;">
+            <th style="${th}">ใบงาน</th><th style="${th}">บูธ</th>
+            <th style="${th}">ประเภท / นัดหมาย</th><th style="${th}">รายละเอียด</th>
+            <th style="${th}">ผู้แจ้ง</th><th style="${th}">ผู้รับงาน</th>
+            <th style="${th}">สถานะ</th><th style="${th}">หมายเหตุ / เหตุผลยกเลิก</th>
+          </tr></thead><tbody>${rows}</tbody></table>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    document.body.classList.add('jt-printing');
+    printReportKeyHandler = (e) => { if (e.key === 'Escape') closePrintReport(); };
+    document.addEventListener('keydown', printReportKeyHandler);
+
+    const imgs = Array.from(wrap.querySelectorAll('img.jt-rp-img'));
+    const status = wrap.querySelector('#printReportStatus');
+    let loaded = 0;
+    const each = imgs.map(img => new Promise(resolve => {
+      const done = () => {
+        loaded++;
+        if (status && loaded < imgs.length) status.textContent = `กำลังโหลดรูป ${loaded}/${imgs.length}...`;
+        resolve();
+      };
+      if (img.complete && img.naturalWidth) return done();
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', () => { img.classList.add('jt-rp-img-failed'); done(); }, { once: true });
+    }));
+    return new Promise(resolve => {
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (status && wrap.isConnected) status.textContent = 'พร้อมบันทึก';
+        resolve();
+        // พิมพ์ให้อัตโนมัติหนึ่งครั้ง (เหมือนเดิม) ถ้ายังเปิดรายงานอยู่ ถ้าไม่ขึ้นก็กดปุ่ม "บันทึก PDF / พิมพ์" ได้
+        if (wrap.isConnected) setTimeout(() => { if (wrap.isConnected) printReportNow(); }, 50);
+      };
+      Promise.all(each).then(finish);
+      setTimeout(finish, 15000);
+    });
   }
 
   function exportJobsCSV() {
@@ -6447,7 +6937,8 @@
     if (!navigator.onLine) return alert('เครื่องกำลังออฟไลน์ กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนกดรีเซ็ตระบบ');
     if (!acquireActionLock(1500)) return;
 
-    if (exportType === 'pdf') exportJobsPDF();
+    // รายงาน PDF เก็บข้อมูลไว้ก่อนลบ (รูปต้องโหลดเสร็จก่อนล้างไฟล์รูปเก่า)
+    const reportReady = exportType === 'pdf' ? exportJobsPDF() : null;
     if (exportType === 'csv') exportJobsCSV();
 
     ['editJobModal', 'closeJobModal', 'cancelJobModal', 'lineShareModal', 'resetModal', 'summaryModal'].forEach(closeModal);
@@ -6494,7 +6985,8 @@
       setLastResetEpoch(resetEpoch);
       await clearLocalWorkspaceState();
       broadcastEvent('jobs_reset', { resetAt: resetEpoch });
-      cleanupOldMediaFiles();
+      if (reportReady) reportReady.then(() => cleanupOldMediaFiles());
+      else cleanupOldMediaFiles();
 
       const staleThreshold = Date.now() - 75000;
       const { data: allOnline } = await sb.from('online_users').select('id, data');

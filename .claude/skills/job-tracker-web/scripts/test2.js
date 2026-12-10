@@ -92,13 +92,15 @@ async function login(dev, name, role) {
   record('appointment: alert pops at time', apptMs >= 0, `${apptMs}ms`);
   await B.page.evaluate(() => acknowledgeAlert());
 
-  // 4) PDF export opens print window
+  // 4) PDF export opens the report inside the app (no pop-up window; test11.js checks it in detail)
   const [popup] = await Promise.all([
-    A.page.waitForEvent('popup', { timeout: 4000 }).catch(() => null),
-    A.page.evaluate(() => exportJobsPDF())
+    A.page.waitForEvent('popup', { timeout: 1500 }).catch(() => null),
+    A.page.evaluate(() => { window.print = () => {}; exportJobsPDF(); })
   ]);
-  record('PDF/print window opens', !!popup && (await popup.content()).includes('รายงานสรุปผลการดำเนินงาน'));
+  const reportOk = await A.page.evaluate(() => { const r = document.getElementById('printReport'); return !!r && r.textContent.includes('รายงานสรุปผลการดำเนินงาน'); });
+  record('PDF/print report opens', !popup && reportOk);
   if (popup) await popup.close();
+  await A.page.evaluate(() => closePrintReport());
 
   // 5) session restore after reload (stays logged in, data back)
   await B.page.reload();
