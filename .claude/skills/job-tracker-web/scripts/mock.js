@@ -5,7 +5,13 @@ const path = require('path');
 const SB_HOST = 'cptxntlllvexgywlteqi.supabase.co';
 const APP_ORIGIN = 'https://jt.local';
 
-function createMock({ indexPath }) {
+// keepLine: serve the page as it is. By default the LINE login is turned off (LIFF ID emptied) so the tests can
+// log in by typing a name; the LINE-only login page is tested by test13.js
+function createMock({ indexPath, keepLine = false }) {
+  const pageHtml = () => {
+    const html = fs.readFileSync(indexPath, 'utf8');
+    return keepLine ? html : html.replace(/const LINE_LIFF_ID = '[^']*';/, "const LINE_LIFF_ID = '';");
+  };
   const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map() };
   let tsCounter = Date.now();
   const sockets = new Set(); // { ws, channels: Map(topic -> {joinRef, config, pgBindings:[{id,event,schema,table}], presenceKey}) , label }
@@ -444,8 +450,9 @@ function createMock({ indexPath }) {
         const file = rel ? path.join(path.dirname(indexPath), rel) : indexPath;
         if (!rel || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
           if (rel && path.extname(rel)) return route.fulfill({ status: 404, body: 'not found' });
-          return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(indexPath, 'utf8') });
+          return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: pageHtml() });
         }
+        if (path.resolve(file) === path.resolve(indexPath)) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: pageHtml() });
         const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
         return route.fulfill({ status: 200, contentType: types[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
       }

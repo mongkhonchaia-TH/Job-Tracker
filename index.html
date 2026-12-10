@@ -449,7 +449,9 @@
     .jt-hand h2 { margin: 16px 0 8px; font-size: 20px; font-weight: 700; line-height: 1.4; }
     .jt-hand p { font-size: 15px; line-height: 1.6; color: #9AA4B2; }
     .jt-hand .jt-line { margin-top: 24px; }
+    .jt-inp[readonly] { cursor: default; opacity: .85; }
     .jt-or { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 12px; color: var(--on-night-muted); }
+    .jt-or.hidden { display: none; }
     .jt-or::before, .jt-or::after { content: ''; flex: 1; height: 1px; background: var(--night-line); }
     .jt-quiet { background: none; border: 0; color: var(--on-night-muted); font-size: 13px; padding: 4px 8px; align-self: center; }
     .jt-quiet:hover { color: var(--on-night); }
@@ -776,11 +778,11 @@
           <span id="lineLoginBtnText">เข้าสู่ระบบด้วย LINE</span>
         </button>
         <div id="lineLoginStatus" class="jt-line-st hidden" role="status"></div>
-        <div class="jt-or"><span>หรือกรอกชื่อเอง</span></div>
+        <div id="lineOrSep" class="jt-or"><span>หรือกรอกชื่อเอง</span></div>
       </div>
 
       <div class="fi">
-        <label class="jt-f" for="loginName">ชื่อเล่นผู้ใช้งาน <em>*</em></label>
+        <label id="loginNameLabel" class="jt-f" for="loginName">ชื่อเล่นผู้ใช้งาน <em>*</em></label>
         <input id="loginName" type="text" autocomplete="nickname" aria-describedby="loginNameErr" onkeydown="if(event.key==='Enter') handleLogin()" placeholder="เช่น พี่ปอน, ก๊อฟ, อ๊อฟ, Big" class="jt-inp" />
         <div id="loginNameErr" class="hidden text-[13px] mt-1.5" style="color:#FF9A9A;" role="alert">กรุณากรอกชื่อเล่นก่อนเข้าสู่ระบบ</div>
       </div>
@@ -3344,9 +3346,16 @@
 
   // ==================== INSTANT 0ms SESSION PERSISTENCE & LOGIN ====================
   function loadSavedDeviceProfile() {
-    const savedProfile = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
+    let savedProfile = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
     const banner = document.getElementById('savedProfileBanner');
+    lineVerifiedName = '';
+    // เข้าสู่ระบบด้วย LINE เท่านั้น: ชื่อที่จำไว้ต้องมาจาก LINE (ชื่อที่เคยพิมพ์เองใช้เข้าไม่ได้แล้ว แต่ยังจำกลุ่มงานไว้)
+    if (LINE_ONLY && savedProfile && savedProfile.name && !savedProfile.line) {
+      if (savedProfile.role) document.getElementById('loginRole').value = savedProfile.role;
+      savedProfile = null;
+    }
     if (savedProfile && savedProfile.name) {
+      if (LINE_ONLY) lineVerifiedName = savedProfile.name;
       document.getElementById('loginName').value = savedProfile.name;
       document.getElementById('loginRole').value = savedProfile.role || 'กลุ่ม Counter';
       const avatarSrc = safeImgSrc(savedProfile.avatar);
@@ -3362,6 +3371,8 @@
   function clearSavedDeviceProfile() {
     if (!confirm('ต้องการล้างข้อมูลชื่อเล่นและรูปโปรไฟล์ที่จำไว้ในเครื่องนี้ใช่หรือไม่?')) return;
     localStorage.removeItem('jt_saved_profile');
+    lineVerifiedName = '';
+    setLineStatus('');
     document.getElementById('loginName').value = '';
     document.getElementById('loginRole').value = 'กลุ่ม Counter';
     document.getElementById('avatarPreview').src = DEFAULT_AVATAR_SVG;
@@ -3396,7 +3407,8 @@
 
   function handleLogin() {
     unlockAudioContext();
-    const name = document.getElementById('loginName').value.trim();
+    // เข้าสู่ระบบด้วย LINE เท่านั้น: ใช้ชื่อที่ได้จาก LINE ไม่ใช้ชื่อที่พิมพ์
+    const name = LINE_ONLY ? lineVerifiedName : document.getElementById('loginName').value.trim();
     const role = document.getElementById('loginRole').value;
     const avatar = safeImgSrc(document.getElementById('avatarPreview').src);
     const nameErr = document.getElementById('loginNameErr');
@@ -3404,7 +3416,7 @@
       if (nameErr) nameErr.classList.remove('hidden');
       const M = jtMotion();
       if (M) M.animate('#loginCard', { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.45 });
-      try { document.getElementById('loginName').focus(); } catch (e) {}
+      try { document.getElementById(LINE_ONLY ? 'lineLoginBtn' : 'loginName').focus(); } catch (e) {}
       return;
     }
     if (nameErr) nameErr.classList.add('hidden');
@@ -3414,12 +3426,12 @@
     currentUser = { id: userId, name, role, avatar };
 
     try {
-      localStorage.setItem('jt_saved_profile', JSON.stringify({ name, role, avatar, savedAt: Date.now() }));
+      localStorage.setItem('jt_saved_profile', JSON.stringify({ name, role, avatar, savedAt: Date.now(), line: LINE_ONLY }));
       localStorage.setItem('jt_active_session', JSON.stringify(currentUser));
     } catch (err) {
       const fallbackUser = { id: userId, name, role, avatar: DEFAULT_AVATAR_SVG };
       try {
-        localStorage.setItem('jt_saved_profile', JSON.stringify(fallbackUser));
+        localStorage.setItem('jt_saved_profile', JSON.stringify({ ...fallbackUser, line: LINE_ONLY }));
         localStorage.setItem('jt_active_session', JSON.stringify(fallbackUser));
       } catch (e2) {}
     }
@@ -3438,6 +3450,9 @@
   const LINE_SDK_URL = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
   const LINE_PENDING_KEY = 'jt_line_login_pending';
   const LINE_URL_PARAMS = ['code', 'state', 'liffClientId', 'liffRedirectUri', 'liff.state', 'error', 'error_description', 'friendship_status_changed', 'jt_handoff'];
+  // ตั้ง LIFF ID แล้ว = เข้าสู่ระบบด้วย LINE เท่านั้น (ช่องชื่อพิมพ์เองไม่ได้ ชื่อมาจาก LINE) ยังเลือกกลุ่มงานเองเหมือนเดิม
+  const LINE_ONLY = !!LINE_LIFF_ID;
+  let lineVerifiedName = '';
   let lineSdkPromise = null;
   let lineInitPromise = null;
 
@@ -3478,6 +3493,16 @@
 
   function setupLineLoginUi() {
     document.getElementById('lineLoginBox')?.classList.toggle('hidden', !LINE_LIFF_ID);
+    if (!LINE_ONLY) return;
+    document.getElementById('lineOrSep')?.classList.add('hidden');
+    const input = document.getElementById('loginName');
+    input.readOnly = true;
+    input.placeholder = 'กด "เข้าสู่ระบบด้วย LINE" ด้านบนก่อน';
+    input.setAttribute('autocomplete', 'off');
+    const label = document.getElementById('loginNameLabel');
+    if (label) label.innerHTML = 'ชื่อจาก LINE <em>*</em>';
+    const err = document.getElementById('loginNameErr');
+    if (err) err.textContent = 'กด "เข้าสู่ระบบด้วย LINE" ก่อน แล้วเลือกกลุ่มงานและกดเข้าสู่ระบบ';
   }
 
   function lineRedirectUri() {
@@ -3582,6 +3607,7 @@
 
   async function applyLineProfileData(rawName, rawPic) {
     const name = cleanLineName(rawName);
+    if (LINE_ONLY) lineVerifiedName = name;
     if (name) {
       document.getElementById('loginName').value = name;
       document.getElementById('loginNameErr')?.classList.add('hidden');
@@ -3592,6 +3618,7 @@
       document.getElementById('avatarPreview').src = safeImgSrc(avatar);
     }
     document.getElementById('savedProfileBanner')?.classList.add('hidden');
+    if (!name && LINE_ONLY) { setLineStatus('LINE ไม่ได้ส่งชื่อมา กดปุ่ม LINE อีกครั้ง', 'error'); return; }
     setLineStatus(name ? `✓ ได้ชื่อและรูปจาก LINE แล้ว: ${name} — เลือกกลุ่มงาน แล้วกด "เข้าสู่ระบบ"` : '✓ เชื่อมกับ LINE แล้ว — กรอกชื่อ เลือกกลุ่มงาน แล้วกด "เข้าสู่ระบบ"', 'ok');
     const role = document.getElementById('loginRole');
     try { role.scrollIntoView({ block: 'center', behavior: JT_REDUCE ? 'auto' : 'smooth' }); } catch (e) {}
@@ -3670,7 +3697,7 @@
         if (error) {
           if (isMissingRpcError(error)) {
             stopLineHandoff(true);
-            setLineStatus('ฐานข้อมูลยังไม่ได้อัปเดตสำหรับ LINE บน iPhone (แจ้งผู้ดูแลระบบ) ตอนนี้กรอกชื่อเองไปก่อนได้', 'error');
+            setLineStatus('ฐานข้อมูลยังไม่ได้อัปเดตสำหรับ LINE บน iPhone (แจ้งผู้ดูแลระบบ)', 'error');
           }
           return;
         }
@@ -3737,7 +3764,7 @@
       if (!liff.isLoggedIn()) {
         if (cancelled) {
           cleanLineUrlParams();
-          showLineHandoffScreen('ยกเลิกการเข้าสู่ระบบด้วย LINE แล้ว', 'กลับไปที่แอป Job Tracker แล้วกรอกชื่อเอง หรือกดปุ่ม LINE อีกครั้งได้', 'error', { label: 'ลองอีกครั้ง', onClick: again });
+          showLineHandoffScreen('ยกเลิกการเข้าสู่ระบบด้วย LINE แล้ว', 'กลับไปที่แอป Job Tracker แล้วกดปุ่ม LINE อีกครั้งได้', 'error', { label: 'ลองอีกครั้ง', onClick: again });
           return;
         }
         liff.login({ redirectUri: lineRedirectUri() + '?jt_handoff=' + token });

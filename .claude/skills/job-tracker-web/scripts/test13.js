@@ -185,10 +185,13 @@ const lineBox = (page) => page.evaluate(() => {
   const failMsg = await until(X.page, () => /ไม่สำเร็จ/.test(document.getElementById('lineLoginStatus').textContent));
   record('LINE unreachable: error message, button can be tapped again', failMsg && await X.page.evaluate(() => !document.getElementById('lineLoginBtn').disabled),
     await X.page.evaluate(() => document.getElementById('lineLoginStatus').textContent));
-  await X.page.fill('#loginName', 'ทดสอบ');
+  // LINE only: a typed name cannot be used (even if put into the box by a script)
+  await X.page.evaluate(() => { document.getElementById('loginName').value = 'ทดสอบ'; });
   await X.page.locator('button.jt-go').last().evaluate(el => el.click());
-  record('LINE unreachable: normal name login still works', await until(X.page, () => !document.getElementById('appScreen').classList.contains('hidden')));
-  const box2 = await (async () => { await X.page.evaluate(() => handleLogout()); await X.page.waitForTimeout(500); return lineBox(X.page); })();
+  await X.page.waitForTimeout(800);
+  const xRefused = await X.page.evaluate(() => ({ loggedIn: !!currentUser, err: !document.getElementById('loginNameErr').classList.contains('hidden') && document.getElementById('loginNameErr').textContent }));
+  record('LINE only: without LINE the login is refused with a message', !xRefused.loggedIn && /เข้าสู่ระบบด้วย LINE/.test(xRefused.err || ''), JSON.stringify(xRefused));
+  const box2 = await lineBox(X.page);
   record('computer: LINE button shown and tappable', box2.shown && box2.inside && box2.tappable, JSON.stringify(box2));
   if (process.env.SHOT_DIR) { await X.page.waitForTimeout(2500); await X.page.screenshot({ path: path.join(process.env.SHOT_DIR, 'line-login-pc.png') }); }
   record('no page errors (computer)', X.errors.length === 0 && D.errors.length === 0, [...X.errors, ...D.errors].join(' | '));
@@ -252,6 +255,45 @@ const lineBox = (page) => page.evaluate(() => {
   record('database not updated: says so in the app', noDb, await I.page.evaluate(() => document.getElementById('lineLoginStatus').textContent));
   mock.setRpcAvailable(true);
   record('no page errors (iPhone app, LINE, Safari)', I.errors.length === 0 && L.errors.length === 0 && S.errors.length === 0, [...I.errors, ...L.errors, ...S.errors].join(' | '));
+
+  // 5) LINE only: the form
+  const F = await device(browser, mock, 'F', { ...devices['iPhone 13'] });
+  const fUi = await F.page.evaluate(() => {
+    const n = document.getElementById('loginName'), r = document.getElementById('loginRole');
+    return { readOnly: n.readOnly, placeholder: n.placeholder, label: document.getElementById('loginNameLabel').textContent.trim(), sep: getComputedStyle(document.getElementById('lineOrSep')).display === 'none' && !/หรือกรอกชื่อเอง/.test(document.getElementById('loginCard').innerText), roleEnabled: !r.disabled, roles: [...r.options].map(o => o.value) };
+  });
+  record('LINE only: name box is filled by LINE only (cannot type), "หรือกรอกชื่อเอง" removed', fUi.readOnly && /LINE/.test(fUi.placeholder) && /ชื่อจาก LINE/.test(fUi.label) && fUi.sep, JSON.stringify(fUi));
+  record('LINE only: the group can still be chosen as before (3 groups)', fUi.roleEnabled && fUi.roles.join('|') === 'กลุ่ม Counter|Electrical|ผู้เยี่ยมชม', fUi.roles.join('|'));
+  await F.page.locator('#loginName').type('พิมพ์เอง').catch(() => {});
+  record('LINE only: typing in the name box does nothing', await F.page.evaluate(() => document.getElementById('loginName').value === ''));
+  if (process.env.SHOT_DIR) { await F.page.waitForTimeout(1500); await F.page.screenshot({ path: path.join(process.env.SHOT_DIR, 'line-only-phone.png') }); }
+
+  // a name typed in an older version and remembered on this device is not offered any more (the group is kept)
+  await F.page.evaluate(() => localStorage.setItem('jt_saved_profile', JSON.stringify({ name: 'ชื่อเก่าพิมพ์เอง', role: 'Electrical', avatar: '', savedAt: Date.now() })));
+  await F.page.reload();
+  await F.page.waitForSelector('#loginScreen:not(.hidden)');
+  const fOld = await F.page.evaluate(() => ({ banner: !document.getElementById('savedProfileBanner').classList.contains('hidden'), name: document.getElementById('loginName').value, role: document.getElementById('loginRole').value }));
+  record('LINE only: a remembered typed name is not offered, the remembered group is kept', !fOld.banner && fOld.name === '' && fOld.role === 'Electrical', JSON.stringify(fOld));
+  await F.page.locator('button.jt-go').last().evaluate(el => el.click());
+  await F.page.waitForTimeout(800);
+  record('LINE only: cannot log in with the old remembered name', await F.page.evaluate(() => !currentUser));
+
+  // LINE name, group, log in; after logout the LINE name is remembered for a quick login like before
+  await F.page.evaluate(() => localStorage.setItem('__fakeLine', JSON.stringify({ name: 'ฟ้า LINE' })));
+  await Promise.all([F.page.waitForNavigation({ timeout: 10000 }).catch(() => null), F.page.evaluate(() => document.getElementById('lineLoginBtn').click())]);
+  await F.page.waitForSelector('#loginScreen:not(.hidden)');
+  await until(F.page, () => document.getElementById('loginName').value === 'ฟ้า LINE', null, 10000);
+  await F.page.selectOption('#loginRole', 'ผู้เยี่ยมชม');
+  await F.page.locator('button.jt-go').last().evaluate(el => el.click());
+  await F.page.waitForSelector('#appScreen:not(.hidden)');
+  record('LINE only: logs in with the LINE name and the chosen group', await F.page.evaluate(() => currentUser.name === 'ฟ้า LINE' && currentUser.role === 'ผู้เยี่ยมชม'));
+  await F.page.evaluate(() => handleLogout());
+  await F.page.waitForSelector('#loginScreen:not(.hidden)');
+  const fSaved = await F.page.evaluate(() => ({ banner: !document.getElementById('savedProfileBanner').classList.contains('hidden'), name: document.getElementById('loginName').value }));
+  await F.page.locator('button.jt-go').last().evaluate(el => el.click());
+  const quick = await until(F.page, () => currentUser && currentUser.name === 'ฟ้า LINE', null, 8000);
+  record('LINE only: the LINE name remembered on this device still allows the quick login', fSaved.banner && fSaved.name === 'ฟ้า LINE' && quick, JSON.stringify(fSaved));
+  record('no page errors (LINE only form)', F.errors.length === 0, F.errors.join(' | '));
 
   await browser.close();
   const passed = results.filter(r => r.ok).length;
