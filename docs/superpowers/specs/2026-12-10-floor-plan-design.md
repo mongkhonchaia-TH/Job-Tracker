@@ -52,8 +52,9 @@ matched the owner's table). Row 17's 2-sub-pit pits are numbered 1, 2.
 - Symbols are stored in the job (`planItems`) and drawn over the plan image wherever the plan is shown; cancelling the
   job removes them. Placement (owner, 2026-12-10): always inside the booth box and never over the booth's name.
   The page picks free space (no existing ink on the plan, no other new symbol). If the booth has no free space left,
-  it shows the best spot it found and asks Counter "ลงตำแหน่งนี้ได้ไหม" before placing; Counter can confirm or drag
-  the symbol elsewhere inside the booth.
+  it shows the best spot it found and asks "ลงตำแหน่งนี้ได้ไหม" before placing; the person can confirm or drag the
+  symbol elsewhere inside the booth. This question goes to Counter when sending and to the technician when closing
+  (owner: "ถามช่างได้เหมือนกัน").
 - New main: if the text says "ขึ้นหลุมเดิม", the line goes to the booth's main pit. Otherwise the technician taps a pit
   on the plan when closing the job, and the line goes there.
 - "บันทึกแปลนเป็น PDF": the plan with all symbols, for printing or sending.
