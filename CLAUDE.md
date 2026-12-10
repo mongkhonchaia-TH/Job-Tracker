@@ -67,6 +67,11 @@ holds the workflow and the test scripts. Before a change to sync, photos, reset,
     - Before this design, 5 idle devices used about 3.7 million realtime messages and 3.7 GB a month. Run `usage.js`
       after any change to polling, heartbeats or subscriptions.
 
+## Floor-plan pits (หลุม)
+
+When the owner talks about pits (หลุม) such as `4D2` or about an event floor plan (แปลน), read
+`docs/floor-plan-holes.md`: the confirmed naming (lines A–W, rows 1–17, 4 sub-pits) and the Hall 5–6 table.
+
 ## Talking with the owner
 
 - Reply in Thai, in plain words, with short steps they can follow (exact SQL to paste in the Supabase SQL Editor, where
