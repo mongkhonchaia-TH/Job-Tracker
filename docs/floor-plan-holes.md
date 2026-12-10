@@ -145,3 +145,10 @@ Handwritten. All five ticked "New order / เพิ่มเติม". Ⓑ = br
 | 4797 | HA9 | HA9 เพิ่ม Ⓑ 15A/s (ก่อสร้าง), dated 10/12/69 on the second line | |
 | 4800 | HB17 | HB17 เพิ่ม CE = 1 หน่วย | |
 | 4799 | HA7 | HA7 เพิ่ม CE = 4 หน่วย | |
+
+Owner's answers (2026-12-10):
+- Counter **types** the form's details into the web (e.g. "HB21 เพิ่ม B 15A/s (L) 1 ชุด"); the web reads that text.
+- If the form does not say "ขึ้นหลุมเดิม", the new main's pit is chosen by the technician, who may pick it on the
+  plan in the web when closing the job.
+- Adding CE to a booth that already has CE: merge into one circle with the total (CE2 + 1 → CE3).
+- Form 4797 reading confirmed: construction power on 10/12/69, so it is drawn as "Set15/s 10" in red.
