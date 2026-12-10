@@ -203,6 +203,7 @@ async function addJob(page, mode, details, images) {
     return b && b.textContent === 'กำลังทำ';
   }, ids[0]);
   record('status badge text changes to the new status straight away', badgeNow);
+  record('a card that only changes status gets no shrinking copy', await P.page.evaluate(() => document.querySelectorAll('#jobsList > [data-leaving]').length === 0));
   await P.page.waitForTimeout(800);
   const badgeAfter = await P.page.evaluate((id) => {
     const el = document.querySelector(`#jobsList > [data-job-card="${id}"]`);

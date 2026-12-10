@@ -5359,7 +5359,7 @@
     }
 
     // การ์ดที่หลุดออกจากรายการเพราะข้อมูลเปลี่ยน (ไม่ใช่เพราะเปลี่ยนตัวกรอง) และอยู่บนจอ: ทำสำเนาไว้หดหายนุ่มๆ
-    const ghosts = sameFilter ? prepareLeavingCards(prevNodes) : [];
+    const ghosts = sameFilter ? prepareLeavingCards(prevNodes, filtered) : [];
     prevNodes.forEach(el => { forgetJobCardNode(el); el.remove(); });
     nextNodes.forEach((el, i) => {
       const cur = container.children[i];
@@ -5507,10 +5507,15 @@
 
   // 6) การ์ดที่หลุดจากรายการ (เช่น กรอง "รอรับ" แล้วมีคนรับงาน): สำเนาภาพค่อยๆ หดหาย การ์ดข้างล่างเลื่อนขึ้นตาม
   // อ่านตำแหน่งเฉพาะการ์ดที่กำลังจะหาย ไม่เกิน 3 ใบ (ไม่อ่านทั้งรายการ)
-  function prepareLeavingCards(prevNodes) {
-    if (JT_REDUCE || document.hidden || !jobCardsShownOnce || prevNodes.size === 0 || prevNodes.size > 3) return [];
+  function prepareLeavingCards(prevNodes, filtered) {
+    if (JT_REDUCE || document.hidden || !jobCardsShownOnce || prevNodes.size === 0) return [];
+    // prevNodes ยังมีการ์ดเดิมของใบที่แค่ถูกวาดใหม่ด้วย: เอาเฉพาะใบที่ไม่อยู่ในรายการแล้วจริงๆ
+    const stillListed = new Set(filtered.map(j => String(j.id)));
+    const leaving = [];
+    prevNodes.forEach((el, id) => { if (!stillListed.has(id)) leaving.push([el, id]); });
+    if (leaving.length === 0 || leaving.length > 3) return [];
     const out = [];
-    prevNodes.forEach((el, id) => {
+    leaving.forEach(([el, id]) => {
       if (!el.__onScreen || !el.isConnected) return;
       const r = el.getBoundingClientRect();
       if (r.height <= 0 || r.bottom < 0 || r.top > window.innerHeight) return;
@@ -5568,24 +5573,39 @@
 
   // 5) แสงวิ่งรอบการ์ดใบงานใหม่ + ป้าย "ใบงานใหม่" เมื่อการ์ดอยู่นอกจอ
   var freshGlowAt = new Map();
+  var pendingPillIds = [];
+  var pendingPillTimer = 0;
   var newJobPillIds = [];
   var newJobPillTimer = 0;
   var newJobPillRaf = 0;
   function playFreshJobCues(list) {
     const fresh = list.filter(item => item.fresh);
     if (!fresh.length || document.hidden) return;
+    // แสงวิ่งรอบการ์ดพร้อมกันไม่เกิน 2 ใบ (ใบงานเข้ามารัวๆ ไม่ทำให้เครื่องช้า)
+    const nowMs = Date.now();
+    let glowing = 0;
+    freshGlowAt.forEach(t => { if (nowMs - t < 3000) glowing++; });
     fresh.forEach(item => {
-      if (JT_REDUCE) return;
-      freshGlowAt.set(item.job.id, Date.now());
+      if (JT_REDUCE || glowing >= 2) return;
+      glowing++;
+      freshGlowAt.set(item.job.id, nowMs);
       item.el.classList.add('jt-newglow');
     });
     const others = fresh.filter(item => item.job && item.job.createdBy !== currentUser?.name);
     if (!others.length) return;
-    // อ่านตำแหน่งแค่การ์ดใบแรก ว่าอยู่บนจอหรือไม่
-    const first = others[0].el;
-    const r = first.getBoundingClientRect();
-    if (r.bottom > 60 && r.top < window.innerHeight - 60) return;
-    showNewJobPill(others.map(item => item.job.id), r.top < 60 ? 'up' : 'down');
+    pendingPillIds = [...others.map(item => item.job.id), ...pendingPillIds.filter(id => !others.some(item => item.job.id === id))];
+    // ใบงานเข้ามาหลายใบติดกัน: ตรวจตำแหน่งครั้งเดียว (การ์ดใบใหม่สุดใบเดียว) ไม่อ่านทุกครั้งที่วาด
+    if (pendingPillTimer) return;
+    pendingPillTimer = setTimeout(() => {
+      pendingPillTimer = 0;
+      const ids = pendingPillIds;
+      pendingPillIds = [];
+      const el = ids.length ? document.querySelector(`#jobsList > [data-job-card="${CSS.escape(String(ids[0]))}"]`) : null;
+      if (!el || document.hidden) return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom > 60 && r.top < window.innerHeight - 60) return;
+      showNewJobPill(ids.filter(id => document.querySelector(`#jobsList > [data-job-card="${CSS.escape(String(id))}"]`)), r.top < 60 ? 'up' : 'down');
+    }, 200);
   }
   function showNewJobPill(ids, dir) {
     let pill = document.getElementById('newJobPill');
