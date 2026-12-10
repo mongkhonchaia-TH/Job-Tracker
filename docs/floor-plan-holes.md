@@ -152,3 +152,7 @@ Owner's answers (2026-12-10):
   plan in the web when closing the job.
 - Adding CE to a booth that already has CE: merge into one circle with the total (CE2 + 1 → CE3).
 - Form 4797 reading confirmed: construction power on 10/12/69, so it is drawn as "Set15/s 10" in red.
+- Plan setup (upload, check booth names) is done by the head (หัวหน้า) or the owner.
+- When the web does not know what to draw from a job's text, Counter sees what will be drawn before sending and can
+  change it or pick symbols from the legend.
+- Design draft: `docs/superpowers/specs/2026-12-10-floor-plan-design.md`.
