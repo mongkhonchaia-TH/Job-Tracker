@@ -16,6 +16,9 @@ Confirmed by the owner on 2026-12-10. Use this whenever a job, a plan or a quest
    1 ●   ● 3
 ```
 
+- **Row 17 is different:** some of its pits have 4 sub-pits, some have only 2 (owner, 2026-12-10). On the Hall 5–6
+  plan, A17 and B17 show only the bottom pair of dots; C17 shows the bottom pair plus the top-right dot (the GR main,
+  17C4); D17–K17 show all 4. How the owner numbers a 2-sub-pit pit is not confirmed yet: ask before using it.
 - On the plan, sub-pits are small orange-red dots in 2 × 2 groups. A blue circle on a dot, with a blue line to a
   booth's breakers (`15/s`, `30/s`, …), means a main comes up from that sub-pit.
 
