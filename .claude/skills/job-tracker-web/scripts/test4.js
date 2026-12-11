@@ -133,7 +133,7 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
     return { n: srcs.length, ok: files.filter(f => f && f.size > 100 && f.type === 'image/jpeg').length };
   }, jobId);
   record('LINE share: every linked photo can be turned into a file', share.n === 3 && share.ok === 3, JSON.stringify(share));
-  // LINE gets only the job's own photo (not the close photo or the chat photo), plus the summary text
+  // closed job: LINE gets the job's own photo + the close photo (not the chat photo), plus the summary text
   const modal = await B.page.evaluate(async (id) => {
     const job = jobs.find(j => j.id === id);
     const saveShare = navigator.share; navigator.share = undefined;
@@ -143,14 +143,15 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
     const shown = [...document.querySelectorAll('#lineShareImagesBox img')].map(im => im.getAttribute('src'));
     const label = document.querySelector(`[data-job-card="${id}"] button[onclick^="shareJobToLine"]`)?.textContent.trim();
     return { open: !document.getElementById('lineShareModal').classList.contains('hidden'), imgs: shown.length,
-      isJobPhoto: shown.length === 1 && shown[0] === safeMediaSrc(job.images[0]), label,
+      isJobPhoto: shown.length === 2 && shown[0] === safeMediaSrc(job.images[0]) && shown[1] === safeMediaSrc(job.closeImages[0]),
+      noChatPhoto: !shown.includes(safeMediaSrc((job.notes || []).find(n => n.image).image)), label,
       text: /รายละเอียด: ปลั๊กเสีย/.test(document.getElementById('lineShareTextPreview').value),
       // only label / booth / category / (schedule) / details: no status, creator, acceptor or closer
       onlyFour: (() => { const t = document.getElementById('lineShareTextPreview').value.split('\n');
         return t[0] === `📋 ${job.jobLabel}` && t.length <= 4 && !t.some(l => l.startsWith('⏰'))
           && t.every(l => /^(📋|📍 บูธ:|🏷️ ประเภท:|📝 รายละเอียด:)/.test(l)); })() };
   }, jobId);
-  record('LINE share sends only the job photo, with the summary text', modal.open && modal.imgs === 1 && modal.isJobPhoto && modal.text && modal.onlyFour && modal.label === 'แชร์รูปเข้า LINE (1 รูป)', JSON.stringify(modal));
+  record('LINE share of a closed job: job photo + close photo (no chat photo), with the summary text', modal.open && modal.imgs === 2 && modal.isJobPhoto && modal.noChatPhoto && modal.text && modal.onlyFour && modal.label === 'แชร์รูปเข้า LINE (2 รูป)', JSON.stringify(modal));
   await B.page.evaluate(() => { document.getElementById('lineShareModal').classList.add('hidden'); });
   // a scheduled job also gets the date/time line, between category and details
   const sched = await B.page.evaluate(async (id) => {
@@ -168,7 +169,7 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   }, jobId);
   record('LINE share: scheduled job adds the date/time line', (() => { const i = sched.indexOf('⏰ วัน/เวลานัดหมาย: 10 ธ.ค. 69 เวลา 09:30 น.');
     return i > 0 && sched.length <= 5 && sched[i - 1].startsWith('🏷️ ประเภท:') && sched[i + 1]?.startsWith('📝 รายละเอียด:'); })(), JSON.stringify(sched));
-  // phone share sheet (navigator.share): also only the job photo, with the text
+  // phone share sheet (navigator.share): job photo + close photo, with the text
   const native = await B.page.evaluate(async (id) => {
     const save = [navigator.share, navigator.canShare];
     let got = null;
@@ -179,7 +180,16 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
     [navigator.share, navigator.canShare] = save;
     return got;
   }, jobId);
-  record('phone share sheet gets only the job photo + text', native && native.files === 1 && native.text, JSON.stringify(native));
+  record('phone share sheet gets the job photo + close photo + text', native && native.files === 2 && native.text, JSON.stringify(native));
+  // the same job before it was closed (still open): only the job photo, even if a close photo is there
+  const openShare = await B.page.evaluate(async (id) => {
+    const job = jobs.find(j => j.id === id);
+    const keep = job.status; job.status = 'กำลังทำ';
+    const n = collectJobSharePhotos(job).length;
+    job.status = keep;
+    return n;
+  }, jobId);
+  record('LINE share of a job not closed yet: only the job photo', openShare === 1, String(openShare));
 
   // 7) Storage not set up (old SQL) -> photos saved the old way, nothing lost
   mock.setStorageAvailable(false);

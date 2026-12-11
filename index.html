@@ -355,6 +355,7 @@
     #printReport tr { break-inside: avoid; page-break-inside: avoid; }
     #printReport .jt-rp-photos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     #printReport .jt-rp-img { display: block; width: 160px; max-width: 100%; height: auto; max-height: 220px; object-fit: contain; border: 1px solid #ddd; border-radius: 4px; background: #f8f8f8; }
+    #printReport .jt-rp-img-close { width: 90px; max-height: 120px; }
     #printReport .jt-rp-img-failed { display: none; }
     @media print {
       @page { margin: 10mm; }
@@ -1150,7 +1151,7 @@
       </label>
       <label class="shrink-0 cursor-pointer p-2 rounded-xl hover:bg-tint-100 text-slate-700 text-base" title="เลือกรูปส่งแชท">
         🖼️
-        <input type="file" accept="image/*" class="hidden" onchange="handleChatImage(event)" />
+        <input type="file" accept="image/*" multiple class="hidden" onchange="handleChatImage(event)" />
       </label>
       <input id="chatInput" type="text" onpaste="handleChatPaste(event)" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 min-w-0 px-3.5 py-2 rounded-full glass-input text-base sm:text-sm outline-none focus:ring-2 focus:ring-tint-500/40" />
       <button onclick="sendChatMessage()" aria-label="ส่ง" class="shrink-0 w-9 h-9 rounded-full bg-tint-600 hover:bg-tint-500 text-white flex items-center justify-center transition"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="sr-only">ส่ง</span></button>
@@ -5236,10 +5237,10 @@
   }
 
   function handleNoteImageSelect(e, jobId) {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
-    compressImage(file, 1100, 0.8, (base64) => addNotePendingImage(jobId, base64));
+    if (!files.length) return;
+    processImageFilesQueue(files, 1100, 0.8, (base64) => addNotePendingImage(jobId, base64));
   }
 
   function handleNotePaste(e, jobId) {
@@ -5435,11 +5436,17 @@
   }
 
   // ส่งเข้า LINE เฉพาะรูปใบงาน (รูปที่แนบตอนสร้างใบงาน) ไม่รวมรูปปิดงานและรูปในแชทของใบงาน
+  // รูปที่แชร์เข้า LINE: รูปใบงาน + รูปปิดงาน (เฉพาะใบที่ปิดงานแล้ว) ไม่รวมรูปในแชทของใบงาน
   function collectJobSharePhotos(job) {
     const list = [];
     (job.images || []).forEach((src, i) => {
       if (src) list.push({ src, tag: `รูปใบงาน #${i + 1}`, fileName: `job_photo_${list.length + 1}.jpg` });
     });
+    if (job.status === 'งานเสร็จแล้ว') {
+      (job.closeImages || []).forEach((src, i) => {
+        if (src) list.push({ src, tag: `รูปปิดงาน #${i + 1}`, fileName: `close_photo_${i + 1}.jpg` });
+      });
+    }
     return list;
   }
 
@@ -6464,7 +6471,7 @@
               </label>
               <label class="shrink-0 cursor-pointer p-1.5 rounded-lg hover:bg-tint-100 text-slate-700 text-base" title="เลือกรูปส่งในใบงาน">
                 🖼️
-                <input type="file" accept="image/*" class="hidden" onchange="handleNoteImageSelect(event, ${jsArg(j.id)})" />
+                <input type="file" accept="image/*" multiple class="hidden" onchange="handleNoteImageSelect(event, ${jsArg(j.id)})" />
               </label>
               <input id="noteInput_${escapeHtml(j.id)}" type="text" onpaste="handleNotePaste(event, ${jsArg(j.id)})" onkeydown="if(event.key==='Enter') addPostSubmitNote(${jsArg(j.id)})" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 min-w-0 px-3 py-1.5 rounded-full glass-input text-base sm:text-xs outline-none focus:ring-2 focus:ring-tint-500/40" />
               <button onclick="addPostSubmitNote(${jsArg(j.id)})" aria-label="ส่ง" class="shrink-0 w-8 h-8 rounded-full bg-tint-600 hover:bg-tint-500 text-white flex items-center justify-center transition"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="sr-only">ส่ง</span></button>
@@ -6853,10 +6860,10 @@
   }
 
   function handleChatImage(e) {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
-    compressImage(file, 1100, 0.8, addChatPendingImage);
+    if (!files.length) return;
+    processImageFilesQueue(files, 1100, 0.8, addChatPendingImage);
   }
 
   function handleChatPaste(e) {
@@ -7515,6 +7522,8 @@
     { k: 'status', w: 66, t: 'สถานะ' }, { k: 'note', w: 150, t: 'หมายเหตุ / เหตุผลยกเลิก' }
   ];
   const PDF_PAD = 5, PDF_LH = 12, PDF_FS = 8.5, PDF_THUMB_W = 120, PDF_THUMB_H = 90, PDF_MAX_PHOTOS = 6;
+  // รูปปิดงานอยู่ในช่องหมายเหตุ (แคบกว่า): รูปเล็กลง แถวละ 2 รูป
+  const PDF_NOTE_THUMB_W = 64, PDF_NOTE_THUMB_H = 48;
   // รูปในไฟล์ PDF ใส่เป็นรูปแยกที่ความละเอียดเดิมของรูป (ยาวสุดไม่เกินค่านี้) จึงซูมแล้วไม่แตก
   const PDF_PHOTO_MAX = 1600, PDF_PHOTO_Q = 0.9;
   // หน้ากระดาษ (ตัวหนังสือ เส้นตาราง) วาดละเอียด 5 เท่า (360 dpi) และเก็บแบบไม่เสียคุณภาพ (ไม่ใช่ JPEG) ตัวหนังสือจึงคมเวลาซูม
@@ -7546,13 +7555,13 @@
     });
     return lines;
   }
-  function pdfPhotoLayout(imgs, innerW) {
+  function pdfPhotoLayout(imgs, innerW, thumbW = PDF_THUMB_W, thumbH = PDF_THUMB_H) {
     const boxes = [];
     let x = 0, y = 0, rowH = 0;
     imgs.slice(0, PDF_MAX_PHOTOS).forEach(img => {
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) return;
-      const k = Math.min(PDF_THUMB_W / w, PDF_THUMB_H / h);
+      const k = Math.min(thumbW / w, thumbH / h);
       const dw = w * k, dh = h * k;
       if (x > 0 && x + dw > innerW) { x = 0; y += rowH + 6; rowH = 0; }
       boxes.push({ img, x, y, w: dw, h: dh });
@@ -7651,14 +7660,24 @@
     const headLines = PDF_COLS.map(c => pdfWrap(ctx, c.t, c.w - PDF_PAD * 2));
     const headH = Math.max(...headLines.map(l => l.length)) * PDF_LH + PDF_PAD * 2;
     ctx.font = fontBody;
+    // รูปต่อแถว: details = รูปใบงาน, note = รูปปิดงาน (วางใต้ข้อความในช่องนั้น)
     const rows = snap.rows.map((r, idx) => {
       const cells = PDF_COLS.map(c => pdfWrap(ctx, r[c.k], c.w - PDF_PAD * 2));
-      const detailsCol = PDF_COLS.find(c => c.k === 'details');
-      const photos = pdfPhotoLayout(photoEls[idx] || [], detailsCol.w - PDF_PAD * 2);
-      const textH = Math.max(...cells.map(l => l.length)) * PDF_LH;
-      const detailsH = cells[3].length * PDF_LH + (photos.h ? photos.h + 4 : 0) + (photos.more ? PDF_LH : 0);
-      return { cells, photos, h: Math.max(textH, detailsH) + PDF_PAD * 2 };
+      const els = photoEls[idx] || {};
+      const photoCols = {};
+      PDF_COLS.forEach(c => {
+        if (c.k !== 'details' && c.k !== 'note') return;
+        photoCols[c.k] = c.k === 'note'
+          ? pdfPhotoLayout(els.note || [], c.w - PDF_PAD * 2, PDF_NOTE_THUMB_W, PDF_NOTE_THUMB_H)
+          : pdfPhotoLayout(els.details || [], c.w - PDF_PAD * 2);
+      });
+      const colH = PDF_COLS.map((c, i) => {
+        const lay = photoCols[c.k];
+        return cells[i].length * PDF_LH + (lay && lay.h ? lay.h + 4 : 0) + (lay && lay.more ? PDF_LH : 0);
+      });
+      return { cells, photoCols, h: Math.max(...colH) + PDF_PAD * 2 };
     });
+    const rowBoxes = (row) => Object.values(row.photoCols).flatMap(lay => lay.boxes);
     const pages = [];
     let cur = [];
     let y = PDF_M + 44 + headH; // หน้าแรกมีหัวรายงาน
@@ -7676,7 +7695,7 @@
     const photoIndex = new Map();
     const photoCanvas = document.createElement('canvas');
     for (const row of rows) {
-      for (const b of row.photos.boxes) {
+      for (const b of rowBoxes(row)) {
         if (photoIndex.has(b.img)) continue;
         try {
           photoFiles.push(await pdfPhotoJpeg(b.img, photoCanvas));
@@ -7738,9 +7757,10 @@
           PDF_COLS.forEach((c, i) => {
             ctx.fillStyle = '#111';
             row.cells[i].forEach((ln, k) => ctx.fillText(ln, cx + PDF_PAD, yy + PDF_PAD + k * PDF_LH + 1.5));
-            if (c.k === 'details') {
+            const lay = row.photoCols[c.k];
+            if (lay && lay.boxes.length) {
               const py = yy + PDF_PAD + row.cells[i].length * PDF_LH + 4;
-              row.photos.boxes.forEach(b => {
+              lay.boxes.forEach(b => {
                 const k = photoIndex.get(b.img);
                 if (k >= 0) {
                   places.push({ i: k, x: cx + PDF_PAD + b.x, y: py + b.y, w: b.w, h: b.h, clip: { x: PDF_M, y: yy, w: tableW, h: rh } });
@@ -7751,9 +7771,9 @@
                 ctx.lineWidth = 0.5;
                 ctx.strokeRect(cx + PDF_PAD + b.x, py + b.y, b.w, b.h);
               });
-              if (row.photos.more) {
+              if (lay.more) {
                 ctx.fillStyle = '#555';
-                ctx.fillText(`+ อีก ${row.photos.more} รูป`, cx + PDF_PAD, py + row.photos.h + 3);
+                ctx.fillText(`+ อีก ${lay.more} รูป`, cx + PDF_PAD, py + lay.h + 3);
               }
             }
             cx += c.w;
@@ -7781,7 +7801,7 @@
         continue;
       }
       // รูปที่เตรียมเป็นรูปแยกไม่ได้ถูกวาดลงหน้ากระดาษ: หน้านั้นเก็บเป็นสี ไม่เช่นนั้นเก็บเป็นขาวดำ (ตัวหนังสือ/เส้นเป็นสีเทาทั้งหมด)
-      const rgb = pages[p].some(row => row.photos.boxes.some(b => !(photoIndex.get(b.img) >= 0)));
+      const rgb = pages[p].some(row => rowBoxes(row).some(b => !(photoIndex.get(b.img) >= 0)));
       const bpp = rgb ? 3 : 1;
       const raw = new Uint8Array(pageW * pageH * bpp);
       let places = [];
@@ -7860,7 +7880,13 @@
       const photos = (Array.isArray(j.images) ? j.images : []).filter(Boolean).map((src, i) => {
         photoCount++;
         const show = safeMediaSrc(src);
-        return `<img src="${show}"${show.startsWith('https://') ? ' crossorigin="anonymous"' : ''} data-row="${idx}" alt="รูปใบงาน ${escapeHtml(j.jobLabel)} รูปที่ ${i + 1}" class="jt-rp-img" />`;
+        return `<img src="${show}"${show.startsWith('https://') ? ' crossorigin="anonymous"' : ''} data-row="${idx}" data-col="details" alt="รูปใบงาน ${escapeHtml(j.jobLabel)} รูปที่ ${i + 1}" class="jt-rp-img" />`;
+      }).join('');
+      // รูปปิดงาน (ใบที่ปิดงานแล้ว) อยู่ใต้หมายเหตุการปิดงาน / รูปและข้อความในแชทของใบงานไม่ใส่ในรายงาน
+      const closePhotos = (j.status === 'งานเสร็จแล้ว' && Array.isArray(j.closeImages) ? j.closeImages : []).filter(Boolean).map((src, i) => {
+        photoCount++;
+        const show = safeMediaSrc(src);
+        return `<img src="${show}"${show.startsWith('https://') ? ' crossorigin="anonymous"' : ''} data-row="${idx}" data-col="note" alt="รูปปิดงาน ${escapeHtml(j.jobLabel)} รูปที่ ${i + 1}" class="jt-rp-img jt-rp-img-close" />`;
       }).join('');
       return `
         <tr>
@@ -7871,7 +7897,7 @@
           <td style="${cell}">${escapeHtml(j.createdBy)}</td>
           <td style="${cell}">${escapeHtml(j.acceptedBy || j.completedBy || '-')}</td>
           <td style="${cell}">${escapeHtml(j.status)}</td>
-          <td style="${cell}">${escapeHtml(j.status === 'ยกเลิกใบงาน' ? (j.cancelReason || '-') : (j.closeNote || '-'))}</td>
+          <td style="${cell}">${escapeHtml(j.status === 'ยกเลิกใบงาน' ? (j.cancelReason || '-') : (j.closeNote || '-'))}${closePhotos ? `<div class="jt-rp-photos">${closePhotos}</div>` : ''}</td>
         </tr>
       `;
     }).join('');
@@ -7944,15 +7970,18 @@
         resolve();
         if (!wrap.isConnected || seq !== printReportSeq) return;
         // สร้างไฟล์ PDF ไว้ก่อน (ใช้รูปที่โหลดในรายงานแล้ว ไม่ดาวน์โหลดซ้ำ)
-        const photoEls = snap.rows.map(() => []);
-        imgs.forEach(img => { if (img.naturalWidth && !img.hasAttribute('data-nopdf')) photoEls[Number(img.getAttribute('data-row'))].push(img); });
+        const photoEls = snap.rows.map(() => ({ details: [], note: [] }));
+        imgs.forEach(img => {
+          if (!img.naturalWidth || img.hasAttribute('data-nopdf')) return;
+          photoEls[Number(img.getAttribute('data-row'))][img.getAttribute('data-col') === 'note' ? 'note' : 'details'].push(img);
+        });
         setPrintReportStatus('กำลังสร้างไฟล์ PDF...');
         const building = buildReportPdf(snap, photoEls).catch(err => {
           console.warn('sharp report pdf failed, retrying the simple way:', err);
           return buildReportPdf(snap, photoEls, false);
         }).catch(err => {
           console.warn('report pdf with photos failed, retrying without photos:', err);
-          return buildReportPdf(snap, snap.rows.map(() => []), false);
+          return buildReportPdf(snap, snap.rows.map(() => ({ details: [], note: [] })), false);
         }).then(blob => {
           if (seq !== printReportSeq) return;
           printReportPdf = { file: new File([blob], reportFileName(), { type: 'application/pdf' }), url: null };

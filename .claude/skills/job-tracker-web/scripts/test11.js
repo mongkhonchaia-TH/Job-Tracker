@@ -331,6 +331,42 @@ async function addJob(page, mode, details, images) {
   }
   await C.page.evaluate(() => { closePrintReport(); jobs = []; });
 
+  // closed job: the closing note and closing photos go into the report (note column); the job's chat text/photo do not
+  const closeA = await makeImage(C.page, '#f1c40f', 'CLOSE');
+  const closeB = await makeImage(C.page, '#8e44ad', 'CLOSE');
+  const chatImg = await makeImage(C.page, '#e67e22', 'CHAT');
+  await C.page.evaluate(([a, ca, cb, chat]) => {
+    jobs = [{ id: 'job_closed', jobLabel: 'ใบงานปิดแล้ว', jobMode: 'photo', booth: 'K9', category: 'งานทั่วไป', details: '(ส่งใบงานด้วยรูปภาพ)',
+      status: 'งานเสร็จแล้ว', createdBy: 'แอน', acceptedBy: 'ก๊อฟ', completedBy: 'ก๊อฟ', closeNote: 'เปลี่ยนปลั๊กใหม่เรียบร้อย', createdAt: Date.now(),
+      images: [a], closeImages: [ca, cb], notes: [{ sender: 'ก๊อฟ', role: 'Electrical', time: '10:00', text: 'ข้อความแชทในใบงาน', image: chat }] },
+    { id: 'job_open_ci', jobLabel: 'ใบงานยังไม่ปิด', jobMode: 'text', booth: 'K8', category: 'งานทั่วไป', details: 'ยังทำอยู่',
+      status: 'กำลังทำ', createdBy: 'แอน', acceptedBy: 'ก๊อฟ', createdAt: Date.now(), images: [], closeImages: [cb], notes: [] }];
+    exportJobsPDF();
+  }, [img1, closeA, closeB, chatImg]);
+  await until(C.page, () => document.getElementById('printReportStatus').textContent === 'พร้อมบันทึก', null, 15000);
+  const closedHtml = await C.page.evaluate((chat) => {
+    const tr = document.querySelectorAll('#printReport tbody tr');
+    const noteCell = tr[0].querySelectorAll('td')[7];
+    return {
+      note: /เปลี่ยนปลั๊กใหม่เรียบร้อย/.test(noteCell.textContent),
+      closeImgs: noteCell.querySelectorAll('img.jt-rp-img[data-col="note"]').length,
+      jobImgs: tr[0].querySelectorAll('td')[3].querySelectorAll('img.jt-rp-img').length,
+      openRowImgs: tr[1].querySelectorAll('img').length,
+      noChatText: !/ข้อความแชทในใบงาน/.test(document.getElementById('printReport').textContent),
+      noChatImg: ![...document.querySelectorAll('#printReport img')].some(i => i.getAttribute('src') === safeMediaSrc(chat))
+    };
+  }, chatImg);
+  record('report of a closed job: closing note + 2 closing photos in the note column, job photo stays in details',
+    closedHtml.note && closedHtml.closeImgs === 2 && closedHtml.jobImgs === 1 && closedHtml.openRowImgs === 0, JSON.stringify(closedHtml));
+  record('report leaves out the job chat (its text and photo)', closedHtml.noChatText && closedHtml.noChatImg, JSON.stringify(closedHtml));
+  await C.page.click('#printReportSaveBtn');
+  const closedPdf = await takeShared(C.page);
+  const closedInfo = closedPdf && inspectPdf(closedPdf.buf, 'report-closed');
+  record('PDF of a closed job has the job photo + the 2 closing photos (3 photos, full size), not the chat photo',
+    !!closedInfo && closedInfo.pages === 1 && closedInfo.photos.length === 3 && closedInfo.photos.every(p => p.w === 320 && p.h === 240),
+    JSON.stringify(closedInfo && { photos: closedInfo.photos, pages: closedInfo.pages }));
+  await C.page.evaluate(() => { closePrintReport(); jobs = []; });
+
   record('no page errors', C.errors.length === 0, C.errors.join(' | '));
 
   // ==================== motion effects: decoration only, the list must stay correct ====================

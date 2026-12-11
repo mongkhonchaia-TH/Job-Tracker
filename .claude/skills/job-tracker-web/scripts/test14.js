@@ -277,6 +277,23 @@ const clearForm = (page) => page.evaluate(() => {
   }, jobId, 10000);
   record('job chat: 2 pictures sent as 2 notes, text with the first (other phone)', ok && await page.evaluate((id) => getNotePendingImages(id).length === 0, jobId));
 
+  // 21) the 🖼️ button picks several photos at once (team chat and a job's chat); 📸 stays one photo
+  const pick = (n) => Array.from({ length: n }, (_, i) => ({ name: `pick${i}.png`, mimeType: 'image/png', buffer: pngBytes }));
+  const chatPicker = page2.locator('#lineChatWidget input[type="file"]:not([capture])');
+  record('team chat 🖼️ allows several photos, 📸 does not', await chatPicker.getAttribute('multiple') !== null
+    && await page2.locator('#lineChatWidget input[type="file"][capture]').getAttribute('multiple') === null);
+  await page2.evaluate(() => { clearChatPendingImage(); toggleLineChat(true); });
+  await chatPicker.setInputFiles(pick(4));
+  ok = await until(page2, () => pendingChatImages.length === 4 && document.getElementById('chatPendingCount').textContent === 'พร้อมส่ง 4 รูป');
+  record('team chat 🖼️: 4 photos picked at once all wait to be sent', ok);
+  await page2.evaluate(() => clearChatPendingImage());
+  const notePicker = page.locator(`#jobsList > [data-job-card="${jobId}"] input[type="file"]:not([capture])`);
+  record('job chat 🖼️ allows several photos', await notePicker.getAttribute('multiple') !== null);
+  await notePicker.setInputFiles(pick(3));
+  ok = await until(page, (id) => getNotePendingImages(id).length === 3, jobId);
+  record('job chat 🖼️: 3 photos picked at once all wait to be sent', ok);
+  await page.evaluate((id) => clearNotePendingImage(id), jobId);
+
   record('no page errors', errors.length === 0, errors.join(' | '));
 
   await browser.close();
