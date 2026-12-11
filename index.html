@@ -5437,8 +5437,12 @@
 
   // ส่งเข้า LINE เฉพาะรูปใบงาน (รูปที่แนบตอนสร้างใบงาน) ไม่รวมรูปปิดงานและรูปในแชทของใบงาน
   // รูปที่แชร์เข้า LINE: รูปใบงาน + รูปปิดงาน (เฉพาะใบที่ปิดงานแล้ว) ไม่รวมรูปในแชทของใบงาน
+  // ใบที่ปิดแล้วและมีรูปปิดงาน: รูปแรกเป็น "รูปใบงาน" ที่ระบบวาดให้ (ทำตอนกดแชร์ ดู makeJobTicketImage)
   function collectJobSharePhotos(job) {
     const list = [];
+    if (job.status === 'งานเสร็จแล้ว' && (job.closeImages || []).some(Boolean)) {
+      list.push({ ticket: true, src: '', tag: 'ใบงาน', fileName: 'job_ticket.jpg' });
+    }
     (job.images || []).forEach((src, i) => {
       if (src) list.push({ src, tag: `รูปใบงาน #${i + 1}`, fileName: `job_photo_${list.length + 1}.jpg` });
     });
@@ -5513,6 +5517,78 @@
     }
   }
 
+  // วาดรูปใบงาน (เลขใบงาน บูธ ประเภท นัดหมาย รายละเอียด ผู้ปิด เวลาปิด หมายเหตุปิดงาน) เป็น JPEG
+  // LINE บนมือถือมักรับแค่รูป ไม่รับข้อความที่แนบมาด้วย คนใน LINE จะได้รู้ว่ารูปปิดงานเป็นของงานไหน
+  async function makeJobTicketImage(job) {
+    try {
+      if (document.fonts && document.fonts.load) {
+        await Promise.all(['400', '700'].map(w => document.fonts.load(`${w} 32px 'IBM Plex Sans Thai'`, 'กขค ABC 123'))).catch(() => {});
+      }
+    } catch (e) {}
+    const W = 1080, PAD = 56, INNER = W - PAD * 2, HEAD_H = 150;
+    const font = (weight, px) => `${weight} ${px}px ${PDF_FONT}`;
+    const canvas = document.createElement('canvas');
+    const g = canvas.getContext('2d');
+    const items = [];
+    const add = (label, value, maxLines = 30) => {
+      const v = String(value == null ? '' : value).trim();
+      if (!v) return;
+      g.font = font(400, 34);
+      let lines = pdfWrap(g, v, INNER);
+      if (lines.length > maxLines) lines = lines.slice(0, maxLines - 1).concat('…');
+      items.push({ label, lines });
+    };
+    const schedStr = formatThaiSchedule(job.scheduledDate, job.scheduledTime);
+    add('บูธ', job.booth);
+    add('ประเภท', job.category);
+    add('วัน/เวลานัดหมาย', schedStr);
+    add('รายละเอียด', job.details);
+    const closeStart = items.length;
+    add('ปิดงานโดย', job.completedBy);
+    if (Number(job.completedAt)) {
+      const d = new Date(Number(job.completedAt));
+      add('เวลาปิดงาน', `${d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })} เวลา ${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`);
+    }
+    add('หมายเหตุปิดงาน', job.closeNote, 12);
+    const LABEL_H = 38, LINE_H = 48, GAP = 22, SEP = 40;
+    let h = HEAD_H + 40;
+    items.forEach((it, i) => { if (i === closeStart && i > 0) h += SEP; h += LABEL_H + it.lines.length * LINE_H + GAP; });
+    h += 30;
+    canvas.width = W;
+    canvas.height = h;
+    g.textBaseline = 'top';
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, W, h);
+    // หัว: สีเขียว เลขใบงาน + สถานะ
+    g.fillStyle = '#047857';
+    g.fillRect(0, 0, W, HEAD_H);
+    g.fillStyle = '#ffffff';
+    g.font = font(700, 50);
+    g.fillText(pdfWrap(g, job.jobLabel || 'ใบงาน', INNER)[0] || '', PAD, 26);
+    g.font = font(400, 32);
+    g.fillText('งานเสร็จแล้ว (ปิดงานแล้ว)', PAD, 92);
+    let y = HEAD_H + 40;
+    items.forEach((it, i) => {
+      if (i === closeStart && i > 0) {
+        g.fillStyle = '#d1d5db';
+        g.fillRect(PAD, y + SEP / 2 - 2, INNER, 3);
+        y += SEP;
+      }
+      g.fillStyle = '#6b7280';
+      g.font = font(700, 28);
+      g.fillText(it.label, PAD, y);
+      y += LABEL_H;
+      g.fillStyle = '#111827';
+      g.font = font(400, 34);
+      it.lines.forEach(ln => { g.fillText(ln, PAD, y); y += LINE_H; });
+      y += GAP;
+    });
+    const url = canvas.toDataURL('image/jpeg', 0.9);
+    canvas.width = 0;
+    canvas.height = 0;
+    return url;
+  }
+
   async function shareJobToLine(jobId) {
     const job = jobs.find(j => j.id === jobId);
     if (!job) return;
@@ -5528,7 +5604,12 @@
       `📝 รายละเอียด: ${job.details}`
     ].filter(Boolean).join('\n');
 
-    const photos = collectJobSharePhotos(job);
+    let photos = collectJobSharePhotos(job);
+    if (photos.some(p => p.ticket)) {
+      let ticketSrc = '';
+      try { ticketSrc = await makeJobTicketImage(job); } catch (e) {}
+      photos = photos.filter(p => !p.ticket || ticketSrc).map(p => p.ticket ? { ...p, src: ticketSrc } : p);
+    }
     currentLineShareContext = { job, photos, textLines };
 
     copyTextToClipboard(textLines);
@@ -7854,6 +7935,21 @@
     setPrintReportStatus('ดาวน์โหลดไฟล์ PDF แล้ว');
   }
 
+  // ใบงานที่ปิดแล้ว: ชื่อผู้ปิดงานและวันเวลาปิด ใส่ใต้สถานะในรายงาน ("ปิดโดย: ก๊อฟ" / "11 ธ.ค. 69" / "เวลา 10:30 น.")
+  // วันกับเวลาแยกบรรทัด ช่องสถานะแคบ เวลาจะได้ไม่ถูกตัดกลางคำ
+  function reportCloseInfo(j) {
+    if (j.status !== 'งานเสร็จแล้ว') return [];
+    const lines = [];
+    if (j.completedBy) lines.push(`ปิดโดย: ${j.completedBy}`);
+    const t = Number(j.completedAt);
+    if (t) {
+      const d = new Date(t);
+      lines.push(d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }));
+      lines.push(`เวลา ${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`);
+    }
+    return lines;
+  }
+
   function exportJobsPDF() {
     closePrintReport();
     const seq = printReportSeq;
@@ -7871,7 +7967,7 @@
         return {
           label: j.jobLabel || '', booth: j.booth || '-', cat: (j.category || '') + (schedStr ? `\n(${schedStr})` : ''),
           details: j.details || '', createdBy: j.createdBy || '', acceptedBy: j.acceptedBy || j.completedBy || '-',
-          status: j.status || '', note: j.status === 'ยกเลิกใบงาน' ? (j.cancelReason || '-') : (j.closeNote || '-')
+          status: [j.status || '', ...reportCloseInfo(j)].join('\n'), note: j.status === 'ยกเลิกใบงาน' ? (j.cancelReason || '-') : (j.closeNote || '-')
         };
       })
     };
@@ -7896,7 +7992,7 @@
           <td style="${cell}">${escapeHtml(j.details)}${photos ? `<div class="jt-rp-photos">${photos}</div>` : ''}</td>
           <td style="${cell}">${escapeHtml(j.createdBy)}</td>
           <td style="${cell}">${escapeHtml(j.acceptedBy || j.completedBy || '-')}</td>
-          <td style="${cell}">${escapeHtml(j.status)}</td>
+          <td style="${cell}">${escapeHtml(j.status)}${reportCloseInfo(j).map(l => `<br><small>${escapeHtml(l)}</small>`).join('')}</td>
           <td style="${cell}">${escapeHtml(j.status === 'ยกเลิกใบงาน' ? (j.cancelReason || '-') : (j.closeNote || '-'))}${closePhotos ? `<div class="jt-rp-photos">${closePhotos}</div>` : ''}</td>
         </tr>
       `;

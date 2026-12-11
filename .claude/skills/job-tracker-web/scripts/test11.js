@@ -337,7 +337,7 @@ async function addJob(page, mode, details, images) {
   const chatImg = await makeImage(C.page, '#e67e22', 'CHAT');
   await C.page.evaluate(([a, ca, cb, chat]) => {
     jobs = [{ id: 'job_closed', jobLabel: 'ใบงานปิดแล้ว', jobMode: 'photo', booth: 'K9', category: 'งานทั่วไป', details: '(ส่งใบงานด้วยรูปภาพ)',
-      status: 'งานเสร็จแล้ว', createdBy: 'แอน', acceptedBy: 'ก๊อฟ', completedBy: 'ก๊อฟ', closeNote: 'เปลี่ยนปลั๊กใหม่เรียบร้อย', createdAt: Date.now(),
+      status: 'งานเสร็จแล้ว', createdBy: 'แอน', acceptedBy: 'ก๊อฟ', completedBy: 'ก๊อฟ', completedAt: new Date(2026, 11, 11, 10, 30).getTime(), closeNote: 'เปลี่ยนปลั๊กใหม่เรียบร้อย', createdAt: Date.now(),
       images: [a], closeImages: [ca, cb], notes: [{ sender: 'ก๊อฟ', role: 'Electrical', time: '10:00', text: 'ข้อความแชทในใบงาน', image: chat }] },
     { id: 'job_open_ci', jobLabel: 'ใบงานยังไม่ปิด', jobMode: 'text', booth: 'K8', category: 'งานทั่วไป', details: 'ยังทำอยู่',
       status: 'กำลังทำ', createdBy: 'แอน', acceptedBy: 'ก๊อฟ', createdAt: Date.now(), images: [], closeImages: [cb], notes: [] }];
@@ -352,12 +352,18 @@ async function addJob(page, mode, details, images) {
       closeImgs: noteCell.querySelectorAll('img.jt-rp-img[data-col="note"]').length,
       jobImgs: tr[0].querySelectorAll('td')[3].querySelectorAll('img.jt-rp-img').length,
       openRowImgs: tr[1].querySelectorAll('img').length,
+      status: tr[0].querySelectorAll('td')[6].innerText.split('\n').map(x => x.trim()),
+      openStatus: tr[1].querySelectorAll('td')[6].innerText.trim(),
+      head: document.querySelectorAll('#printReport thead th')[6].textContent,
       noChatText: !/ข้อความแชทในใบงาน/.test(document.getElementById('printReport').textContent),
       noChatImg: ![...document.querySelectorAll('#printReport img')].some(i => i.getAttribute('src') === safeMediaSrc(chat))
     };
   }, chatImg);
   record('report of a closed job: closing note + 2 closing photos in the note column, job photo stays in details',
     closedHtml.note && closedHtml.closeImgs === 2 && closedHtml.jobImgs === 1 && closedHtml.openRowImgs === 0, JSON.stringify(closedHtml));
+  record('report of a closed job: closer name and close date/time under the status',
+    JSON.stringify(closedHtml.status) === JSON.stringify(['งานเสร็จแล้ว', 'ปิดโดย: ก๊อฟ', '11 ธ.ค. 69', 'เวลา 10:30 น.']) && closedHtml.openStatus === 'กำลังทำ'
+    && closedHtml.head === 'สถานะ', JSON.stringify({ s: closedHtml.status, o: closedHtml.openStatus, h: closedHtml.head }));
   record('report leaves out the job chat (its text and photo)', closedHtml.noChatText && closedHtml.noChatImg, JSON.stringify(closedHtml));
   await C.page.click('#printReportSaveBtn');
   const closedPdf = await takeShared(C.page);
