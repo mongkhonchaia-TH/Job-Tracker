@@ -1,4 +1,5 @@
 // Drag and drop from other apps (file manager, LINE, a web page, Photos …) anywhere on the page: pictures and text go
+// (several pictures at once, also in the team chat and a job's chat: one message per picture when sent)
 // where they were dropped (new-job form, team chat, a job card's chat, the edit / close popups), nothing is ever sent
 // by itself, the browser never opens a dropped picture in place of the app. In-memory Supabase only.
 const { chromium } = require('playwright');
@@ -143,26 +144,28 @@ const clearForm = (page) => page.evaluate(() => {
   ok = await until(page, () => /วางได้เฉพาะรูปภาพและข้อความ/.test(document.getElementById('toastContainer').textContent));
   record('non-picture file: message, nothing added, page not replaced', ok && r.dropAccepted && (await form(page)).images === 0);
 
-  // 9) a job card: picture + text go into that job's chat box (not sent)
+  // 9) a job card: pictures + text go into that job's chat box (not sent); several pictures, one can be removed
   await clearForm(page);
   await page.evaluate(() => { document.getElementById('jobBooth').value = 'C3'; document.getElementById('jobDetails').value = 'ปลั๊กไม่ติด'; submitNewJob(); });
   await until(page, () => document.querySelector('#jobsList > [data-job-card]'));
   const jobId = await page.evaluate(() => document.querySelector('#jobsList > [data-job-card]').getAttribute('data-job-card'));
   await page.waitForTimeout(600);
   const jobsAfterSubmit = mock.db.jobs.size;
-  r = await drop(page, `#jobsList > [data-job-card="${jobId}"] .glass-ticket-card`, { images: 1, text: 'ดูรูปนี้' });
-  ok = await until(page, (id) => Boolean(notePendingImages[id]) && document.getElementById('noteInput_' + id)?.value === 'ดูรูปนี้', jobId);
-  record('picture + text dropped on a job card go into that job\'s chat box', ok && r.hint === 'ปล่อยเพื่อใส่ในแชทของใบงานนี้' && r.highlighted === jobId, JSON.stringify(r));
-  await page.evaluate((id) => { clearNotePendingImage(id); document.getElementById('noteInput_' + id).value = ''; }, jobId);
+  r = await drop(page, `#jobsList > [data-job-card="${jobId}"] .glass-ticket-card`, { images: 3, text: 'ดูรูปนี้' });
+  ok = await until(page, (id) => getNotePendingImages(id).length === 3 && document.getElementById('noteInput_' + id)?.value === 'ดูรูปนี้'
+    && document.querySelectorAll(`#jobsList > [data-job-card="${CSS.escape(id)}"] button[aria-label="ลบรูปนี้"]`).length === 3, jobId);
+  record('3 pictures + text dropped on a job card wait in that job\'s chat box', ok && r.hint === 'ปล่อยเพื่อใส่ในแชทของใบงานนี้' && r.highlighted === jobId, JSON.stringify(r));
+  await page.evaluate((id) => removeNotePendingImage(id, 1), jobId);
+  ok = await until(page, (id) => getNotePendingImages(id).length === 2 && /แนบ 2 รูปแล้ว/.test(document.querySelector(`#jobsList > [data-job-card="${CSS.escape(id)}"]`).textContent), jobId);
+  record('job card: one waiting picture can be removed (3 → 2)', ok);
 
-  // 10) team chat (collapsed): opens, picture waits to be sent, text in the box; 2 pictures → first one + message
+  // 10) team chat (collapsed): opens, all pictures + text wait to be sent
   await clearToasts(page);
-  r = await drop(page, '#lineChatWidget', { images: 2, text: 'ไฟดับโซน B' });
-  ok = await until(page, () => isChatExpanded && pendingChatImage && document.getElementById('chatInput').value === 'ไฟดับโซน B'
-    && !document.getElementById('chatImgPreviewBar').classList.contains('hidden'));
-  record('dropped on team chat: chat opens, picture + text wait to be sent', ok && r.hint === 'ปล่อยเพื่อใส่ในแชททีม', JSON.stringify(r));
-  record('2 pictures on chat: tells that the first one is used', /ใช้รูปแรก/.test(await lastToast(page)));
-  await page.evaluate(() => { clearChatPendingImage(); document.getElementById('chatInput').value = ''; });
+  r = await drop(page, '#lineChatWidget', { images: 3, text: 'ไฟดับโซน B' });
+  ok = await until(page, () => isChatExpanded && pendingChatImages.length === 3 && document.getElementById('chatInput').value === 'ไฟดับโซน B'
+    && !document.getElementById('chatImgPreviewBar').classList.contains('hidden')
+    && document.querySelectorAll('#chatPendingImgs img').length === 3 && document.getElementById('chatPendingCount').textContent === 'พร้อมส่ง 3 รูป');
+  record('3 pictures dropped on team chat: chat opens, all 3 + text wait to be sent', ok && r.hint === 'ปล่อยเพื่อใส่ในแชททีม', JSON.stringify(r));
 
   // 11) edit popup of a photo job: pictures + text go into the popup
   await clearForm(page);
@@ -202,7 +205,7 @@ const clearForm = (page) => page.evaluate(() => {
   r = await drop(page, '#settingsModal', { images: 1 });
   await page.waitForTimeout(400);
   record('other popup open: picture ignored but the page is not replaced', r.overAccepted && r.dropAccepted && !r.hint
-    && await page.evaluate((n) => newJobImages.length === n && !pendingChatImage, imgsBefore), JSON.stringify(r));
+    && await page.evaluate((n) => newJobImages.length === n && pendingChatImages.length === 3, imgsBefore), JSON.stringify(r));
   await page.evaluate(() => closeModal('settingsModal'));
 
   // 15) a drag that started inside the page (e.g. a picture in the list) is left alone
@@ -231,8 +234,48 @@ const clearForm = (page) => page.evaluate(() => {
   await login(page2, 'ช่างบี', 'Electrical');
   await page2.evaluate(() => toggleLineChat(false));
   r = await drop(page2, 'header', { images: 1, text: 'หน้างานเรียบร้อย' });
-  ok = await until(page2, () => isChatExpanded && pendingChatImage && document.getElementById('chatInput').value === 'หน้างานเรียบร้อย');
+  ok = await until(page2, () => isChatExpanded && pendingChatImages.length === 1 && document.getElementById('chatInput').value === 'หน้างานเรียบร้อย');
   record('electrical: dropped on an empty spot goes to team chat (phone size)', ok && r.hint === 'ปล่อยเพื่อใส่ในแชททีม', JSON.stringify(r));
+
+  // 18) phone: many waiting pictures do not push the send button off the screen
+  await page2.evaluate(() => { clearChatPendingImage(); document.getElementById('chatInput').value = ''; });
+  await drop(page2, '#lineChatWidget', { images: 8 });
+  await until(page2, () => pendingChatImages.length === 8);
+  const fit = await page2.evaluate(() => {
+    const send = document.querySelector('#lineChatWidget button[aria-label="ส่ง"]').getBoundingClientRect();
+    const cancel = document.querySelector('#chatImgPreviewBar > button').getBoundingClientRect();
+    return { send: send.right <= innerWidth && send.left >= 0, cancel: cancel.right <= innerWidth };
+  });
+  record('phone: 8 waiting pictures fit, send and cancel stay on screen', fit.send && fit.cancel, JSON.stringify(fit));
+  await page2.evaluate(() => { clearChatPendingImage(); toggleLineChat(false); document.getElementById('toastContainer').innerHTML = ''; });
+
+  // 19) send the 3 chat pictures: one message per picture in order, text with the first; other phone alerted once
+  const chatBeforeSend = mock.db.chat_messages.size;
+  const toastsB0 = await page2.evaluate(() => document.querySelectorAll('#toastContainer > div').length);
+  await page.evaluate(() => { lastChatSentAt = 0; sendChatMessage(); });
+  const cleared = await until(page, () => pendingChatImages.length === 0 && document.getElementById('chatImgPreviewBar').classList.contains('hidden') && document.getElementById('chatInput').value === '');
+  ok = await until(page2, () => {
+    const mine = chatMessages.filter(m => m.sender === 'แอน');
+    return mine.length === 3 && mine[0].text === 'ไฟดับโซน B' && !mine[1].text && !mine[2].text && mine.every(m => m.image)
+      && mine[0].timestamp < mine[1].timestamp && mine[1].timestamp < mine[2].timestamp;
+  }, null, 10000);
+  record('chat: 3 pictures sent as 3 messages in order, text with the first (other phone)', ok && cleared);
+  for (let i = 0; i < 60 && mock.db.chat_messages.size < chatBeforeSend + 3; i++) await page.waitForTimeout(100);
+  ok = mock.db.chat_messages.size === chatBeforeSend + 3;
+  record('chat: 3 messages saved in the database, pictures stored as links', ok && [...mock.db.chat_messages.values()].filter(r => (r.data || r).sender === 'แอน').every(r => /^https?:/.test((r.data || r).image)),
+    `${chatBeforeSend}→${mock.db.chat_messages.size}`);
+  await page2.waitForTimeout(600);
+  const toastsB = await page2.evaluate(() => [...document.querySelectorAll('#toastContainer > div')].map(d => d.textContent).filter(t => /แอน/.test(t)).length);
+  record('other phone: one alert for the batch, not one per picture', toastsB === 1 && await page2.evaluate(() => unreadChatCount === 3), `toasts ${toastsB0}→${toastsB}`);
+
+  // 20) send the 2 job-chat pictures: 2 notes in one save, text with the first
+  await page.evaluate((id) => addPostSubmitNote(id), jobId);
+  ok = await until(page2, (id) => {
+    const j = jobs.find(x => x.id === id);
+    const n = (j && j.notes) || [];
+    return n.length === 2 && n[0].text === 'ดูรูปนี้' && n[0].image && n[1].image && !n[1].text;
+  }, jobId, 10000);
+  record('job chat: 2 pictures sent as 2 notes, text with the first (other phone)', ok && await page.evaluate((id) => getNotePendingImages(id).length === 0, jobId));
 
   record('no page errors', errors.length === 0, errors.join(' | '));
 

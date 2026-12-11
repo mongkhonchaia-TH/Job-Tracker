@@ -98,7 +98,7 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
 
   // 4) team chat photo
   const img4 = await makeJpeg(A.page);
-  await A.page.evaluate((img) => { pendingChatImage = img; document.getElementById('chatInput').value = 'ดูรูปนี้'; lastChatSentAt = 0; sendChatMessage(); }, img4);
+  await A.page.evaluate((img) => { pendingChatImages = [img]; document.getElementById('chatInput').value = 'ดูรูปนี้'; lastChatSentAt = 0; sendChatMessage(); }, img4);
   await A.page.waitForTimeout(1500);
   const chatRow = [...mock.db.chat_messages.values()].find(r => r.data.text === 'ดูรูปนี้');
   record('chat photo: stored as a link', chatRow && isUrl(chatRow.data.image), String(chatRow?.data?.image).slice(0, 60));

@@ -1125,12 +1125,12 @@
   <div id="lineChatBody" class="flex flex-col h-[340px] sm:h-[380px] glass-chat-surface">
     <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-3 space-y-3 smooth-scroll-box"></div>
 
-    <div id="chatImgPreviewBar" class="hidden px-3 py-1.5 bg-white border-t border-tint-100 flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <img id="chatPendingImg" src="" class="w-10 h-10 object-cover rounded-lg border border-tint-100" />
-        <span class="text-xs text-slate-700">พร้อมส่งรูปภาพ</span>
+    <div id="chatImgPreviewBar" class="hidden px-3 py-1.5 bg-white border-t border-tint-100 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div id="chatPendingImgs" class="flex gap-1.5 overflow-x-auto min-w-0"></div>
+        <span id="chatPendingCount" class="shrink-0 text-xs text-slate-700">พร้อมส่งรูปภาพ</span>
       </div>
-      <button onclick="clearChatPendingImage()" class="text-xs text-rose-600 font-bold">✕ ยกเลิก</button>
+      <button onclick="clearChatPendingImage()" class="shrink-0 text-xs text-rose-600 font-bold">✕ ยกเลิก</button>
     </div>
 
     <!-- สติ๊กเกอร์: รูปอยู่ในโฟลเดอร์ stickers/ ของเว็บ ข้อความเก็บแค่ชื่อสติ๊กเกอร์ (ไม่ใช้พื้นที่เก็บรูปของ Supabase) -->
@@ -1352,7 +1352,9 @@
   let closingJobId = null;
   let editingJobId = null;
   let cancellingJobId = null;
-  let pendingChatImage = '';
+  let pendingChatImages = []; // รูปที่รอส่งในแชททีม (ส่งได้หลายรูป: ข้อความละรูป)
+  const MAX_PENDING_IMAGES = 20;
+  let lastChatAlert = { sender: '', at: 0 };
   let isChatExpanded = true;
   let unreadChatCount = 0;
   let heartbeatTimer = null;
@@ -2659,12 +2661,16 @@
           saveChatBackupToLocal();
           renderChatMessages();
           if (m.sender !== currentUser?.name && !markEventProcessed('chat_' + m.id)) {
+            // ส่งมาหลายรูปพร้อมกัน (ข้อความละรูป): เตือนครั้งเดียว ไม่ดังทุกรูป
+            const nowTs = Date.now();
+            const sameBurst = !m.text && lastChatAlert.sender === m.sender && nowTs - lastChatAlert.at < 3000;
+            lastChatAlert = { sender: m.sender, at: nowTs };
             if (!isChatExpanded) {
               unreadChatCount++;
               updateChatBadge();
-              showToast(`${m.sender} (${m.role})`, m.text || 'ส่งรูปภาพ');
+              if (!sameBurst) showToast(`${m.sender} (${m.role})`, m.text || 'ส่งรูปภาพ');
             }
-            playConfiguredSound();
+            if (!sameBurst) playConfiguredSound();
           }
         }
         if (hasHeavy) {
@@ -4605,13 +4611,6 @@
     try { field.focus({ preventScroll: true }); } catch (e) {}
   }
 
-  function setChatPendingImageFromFile(file) {
-    compressImage(file, 1100, 0.8, (base64) => {
-      pendingChatImage = base64;
-      document.getElementById('chatPendingImg').src = base64;
-      document.getElementById('chatImgPreviewBar').classList.remove('hidden');
-    });
-  }
 
   async function handleDroppedPayload(zone, p, field) {
     let text = p.text;
@@ -4666,23 +4665,18 @@
       return;
     }
 
-    const oneImageNote = images.length > 1 ? () => showToast(`ลากมา ${images.length} รูป ใช้รูปแรก`, 'แชทส่งได้ครั้งละ 1 รูป ส่งรูปนี้ก่อนแล้วลากรูปถัดไปมาได้') : () => {};
-
     if (zone.kind === 'note') {
       const input = document.getElementById('noteInput_' + zone.jobId);
       if (!input) return;
       if (text.trim()) insertDroppedText(input, text);
-      if (images.length) {
-        compressImage(images[0], 1100, 0.8, (base64) => { notePendingImages[zone.jobId] = base64; scheduleRenderJobs(true); });
-        oneImageNote();
-      }
+      if (images.length) processImageFilesQueue(images, 1100, 0.8, (base64) => addNotePendingImage(zone.jobId, base64));
       return;
     }
 
     // แชททีม
     if (!isChatExpanded) toggleLineChat(true);
     if (text.trim()) insertDroppedText(field && field.closest('#lineChatWidget') ? field : document.getElementById('chatInput'), text);
-    if (images.length) { setChatPendingImageFromFile(images[0]); oneImageNote(); }
+    if (images.length) processImageFilesQueue(images, 1100, 0.8, addChatPendingImage);
   }
 
   document.addEventListener('dragstart', () => { internalDragActive = true; }); // ลากของในหน้านี้เอง: ปล่อยให้เบราว์เซอร์จัดการตามปกติ
@@ -5245,10 +5239,7 @@
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    compressImage(file, 1100, 0.8, (base64) => {
-      notePendingImages[jobId] = base64;
-      scheduleRenderJobs(true);
-    });
+    compressImage(file, 1100, 0.8, (base64) => addNotePendingImage(jobId, base64));
   }
 
   function handleNotePaste(e, jobId) {
@@ -5257,10 +5248,7 @@
       if (item.type.indexOf('image') === 0) {
         e.preventDefault();
         const file = item.getAsFile();
-        compressImage(file, 1100, 0.8, (base64) => {
-          notePendingImages[jobId] = base64;
-          scheduleRenderJobs(true);
-        });
+        compressImage(file, 1100, 0.8, (base64) => addNotePendingImage(jobId, base64));
       }
     }
   }
@@ -5270,27 +5258,51 @@
     scheduleRenderJobs(true);
   }
 
+  // รูปที่รอส่งในแชทใบงาน: เก็บเป็นรายการ (รองรับค่าเดิมที่เป็นรูปเดียว)
+  function getNotePendingImages(jobId) {
+    const v = notePendingImages[jobId];
+    return Array.isArray(v) ? v : (v ? [v] : []);
+  }
+
+  function addNotePendingImage(jobId, base64) {
+    const list = getNotePendingImages(jobId);
+    if (list.length >= MAX_PENDING_IMAGES) {
+      showToast(`แนบได้ครั้งละไม่เกิน ${MAX_PENDING_IMAGES} รูป`, 'ส่งชุดนี้ก่อน แล้วค่อยแนบรูปที่เหลือ');
+      return;
+    }
+    notePendingImages[jobId] = list.concat(base64);
+    scheduleRenderJobs(true);
+  }
+
+  function removeNotePendingImage(jobId, idx) {
+    const list = getNotePendingImages(jobId).filter((_, i) => i !== idx);
+    if (list.length) notePendingImages[jobId] = list; else delete notePendingImages[jobId];
+    scheduleRenderJobs(true);
+  }
+
   function addPostSubmitNote(jobId) {
     const input = document.getElementById('noteInput_' + jobId);
     const text = input?.value.trim() || '';
-    const img = notePendingImages[jobId] || '';
-    if (!text && !img) return;
+    const imgs = getNotePendingImages(jobId);
+    if (!text && !imgs.length) return;
 
     delete notePendingImages[jobId];
     if (input) input.value = '';
 
-    const noteObj = {
+    // หลายรูป: แชทละรูป (ข้อความที่พิมพ์ไปกับรูปแรก) บันทึกพร้อมกันในครั้งเดียว
+    const time = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    const noteObjs = (imgs.length ? imgs : ['']).map((image, i) => ({
       sender: currentUser.name,
       role: currentUser.role,
       avatar: currentUser.avatar,
-      text,
-      image: img,
-      time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
-    };
+      text: i === 0 ? text : '',
+      image,
+      time
+    }));
 
     optimisticUpdateJob(jobId, (data) => {
       if (!Array.isArray(data.notes)) data.notes = [];
-      data.notes.push(noteObj);
+      data.notes.push(...noteObjs);
       return data;
     }, 'note');
   }
@@ -5949,10 +5961,10 @@
     let builtCount = 0;
     let deferredBuild = false;
     for (const j of filtered) {
-      const pendingNoteImg = notePendingImages[j.id] || '';
+      const pendingNoteImgs = getNotePendingImages(j.id);
       const key = [
         jobContentSig(j), currentUser.role, currentUser.name,
-        isJobOverdue(j) ? 1 : 0, pendingNoteImg ? pendingNoteImg.length : 0
+        isJobOverdue(j) ? 1 : 0, pendingNoteImgs.length, pendingNoteImgs.reduce((n, x) => n + x.length, 0)
       ].join('\u0002');
       const existing = prevNodes.get(String(j.id));
       if (existing && existing.__renderKey === key) {
@@ -6345,7 +6357,7 @@
       }
     }).join('');
 
-    const pendingNoteImg = notePendingImages[j.id];
+    const pendingNoteImgs = getNotePendingImages(j.id);
 
     let actionsHtml = '';
     if (currentUser.role === 'กลุ่ม Counter' && isOpen) {
@@ -6429,13 +6441,19 @@
             <span>แชทในใบงานนี้ (${(j.notes || []).length})</span>
           </div>
           ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${escapeHtml(j.id)}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>` : ''}
-          ${pendingNoteImg ? `
-            <div class="px-2.5 py-1.5 bg-tint-50 border-t border-tint-100 flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <img src="${safeMediaSrc(pendingNoteImg)}" class="w-9 h-9 object-cover rounded-lg border border-tint-100" />
-                <span class="text-[11px] text-slate-700 font-medium">แนบรูปในแชทใบงานนี้แล้ว</span>
+          ${pendingNoteImgs.length ? `
+            <div class="px-2.5 py-1.5 bg-tint-50 border-t border-tint-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="flex gap-1.5 overflow-x-auto min-w-0">
+                  ${pendingNoteImgs.map((src, idx) => `
+                    <div class="relative shrink-0 w-9 h-9 rounded-lg overflow-hidden border border-tint-100">
+                      <img src="${safeMediaSrc(src)}" class="w-full h-full object-cover" />
+                      ${pendingNoteImgs.length > 1 ? `<button type="button" onclick="removeNotePendingImage(${jsArg(j.id)}, ${idx})" aria-label="ลบรูปนี้" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] px-1 rounded-bl-lg">✕</button>` : ''}
+                    </div>`).join('')}
+                </div>
+                <span class="shrink-0 text-[11px] text-slate-700 font-medium">${pendingNoteImgs.length > 1 ? `แนบ ${pendingNoteImgs.length} รูปแล้ว` : 'แนบรูปในแชทใบงานนี้แล้ว'}</span>
               </div>
-              <button onclick="clearNotePendingImage(${jsArg(j.id)})" class="text-xs text-rose-600 font-bold">✕ ลบรูป</button>
+              <button onclick="clearNotePendingImage(${jsArg(j.id)})" class="shrink-0 text-xs text-rose-600 font-bold">✕ ${pendingNoteImgs.length > 1 ? 'ลบทั้งหมด' : 'ลบรูป'}</button>
             </div>
           ` : ''}
           ${currentUser.role !== 'ผู้เยี่ยมชม' ? `
@@ -6838,11 +6856,7 @@
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    compressImage(file, 1100, 0.8, (base64) => {
-      pendingChatImage = base64;
-      document.getElementById('chatPendingImg').src = base64;
-      document.getElementById('chatImgPreviewBar').classList.remove('hidden');
-    });
+    compressImage(file, 1100, 0.8, addChatPendingImage);
   }
 
   function handleChatPaste(e) {
@@ -6851,18 +6865,39 @@
       if (item.type.indexOf('image') === 0) {
         e.preventDefault();
         const file = item.getAsFile();
-        compressImage(file, 1100, 0.8, (base64) => {
-          pendingChatImage = base64;
-          document.getElementById('chatPendingImg').src = base64;
-          document.getElementById('chatImgPreviewBar').classList.remove('hidden');
-        });
+        compressImage(file, 1100, 0.8, addChatPendingImage);
       }
     }
   }
 
+  function addChatPendingImage(base64) {
+    if (pendingChatImages.length >= MAX_PENDING_IMAGES) {
+      showToast(`แนบได้ครั้งละไม่เกิน ${MAX_PENDING_IMAGES} รูป`, 'ส่งชุดนี้ก่อน แล้วค่อยแนบรูปที่เหลือ');
+      return;
+    }
+    pendingChatImages.push(base64);
+    renderChatPendingImages();
+  }
+
+  function removeChatPendingImage(idx) {
+    pendingChatImages.splice(idx, 1);
+    renderChatPendingImages();
+  }
+
+  function renderChatPendingImages() {
+    const n = pendingChatImages.length;
+    document.getElementById('chatImgPreviewBar').classList.toggle('hidden', n === 0);
+    document.getElementById('chatPendingCount').textContent = n > 1 ? `พร้อมส่ง ${n} รูป` : 'พร้อมส่งรูปภาพ';
+    document.getElementById('chatPendingImgs').innerHTML = pendingChatImages.map((src, idx) => `
+      <div class="relative shrink-0 w-10 h-10 rounded-lg overflow-hidden border border-tint-100">
+        <img src="${safeMediaSrc(src)}" class="w-full h-full object-cover" />
+        ${n > 1 ? `<button type="button" onclick="removeChatPendingImage(${idx})" aria-label="ลบรูปนี้" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] px-1 rounded-bl-lg">✕</button>` : ''}
+      </div>`).join('');
+  }
+
   function clearChatPendingImage() {
-    pendingChatImage = '';
-    document.getElementById('chatImgPreviewBar').classList.add('hidden');
+    pendingChatImages = [];
+    renderChatPendingImages();
   }
 
   // ==================== สติ๊กเกอร์ ====================
@@ -6920,25 +6955,28 @@
     const input = document.getElementById('chatInput');
     const sticker = opts && opts.sticker;
     const text = sticker ? `(สติ๊กเกอร์) ${sticker.label}` : input.value.trim();
-    const image = sticker ? '' : pendingChatImage;
-    if (!text && !image) return;
+    const images = sticker ? [] : pendingChatImages.slice();
+    if (!text && !images.length) return;
     lastChatSentAt = Date.now();
 
-    const msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const hasHeavyImage = Boolean(image && image.length > 150000);
-    const msgData = {
-      sender: currentUser.name,
-      role: currentUser.role,
-      avatar: currentUser.avatar,
-      text,
-      image,
-      timestamp: Date.now()
-    };
-    if (sticker) msgData.sticker = sticker.id;
-
-    const fullMsg = { id: msgId, ...msgData };
-    pendingChatOps.set(msgId, Date.now());
-    chatMessages.push(fullMsg);
+    // หลายรูป: ส่งเป็นข้อความละรูป (ข้อความที่พิมพ์ไปกับรูปแรก) เครื่องที่ยังเป็นเว็บรุ่นเก่าก็แสดงได้
+    // เวลาไล่ทีละ 1 ms ให้เรียงตามลำดับที่เลือกไว้ทุกเครื่อง
+    const baseTs = Date.now();
+    const outgoing = (images.length ? images : ['']).map((image, i) => {
+      const msgData = {
+        sender: currentUser.name,
+        role: currentUser.role,
+        avatar: currentUser.avatar,
+        text: i === 0 ? text : '',
+        image,
+        timestamp: baseTs + i
+      };
+      if (sticker) msgData.sticker = sticker.id;
+      const msgId = 'msg_' + (baseTs + i) + '_' + Math.random().toString(36).slice(2, 6);
+      pendingChatOps.set(msgId, Date.now());
+      chatMessages.push({ id: msgId, ...msgData });
+      return { msgId, msgData };
+    });
     lastChatFingerprint = computeChatFingerprint(chatMessages);
     saveChatBackupToLocal();
     if (!sticker) {
@@ -6952,6 +6990,13 @@
       setupRealtimeChannels(true);
     }
 
+    outgoing.forEach(({ msgId, msgData }) => postChatMessage(msgId, msgData));
+  }
+
+  // ส่งต่อทุกเครื่องทันที แล้วอัปโหลดรูปและบันทึกลงฐานข้อมูล
+  function postChatMessage(msgId, msgData) {
+    const fullMsg = { id: msgId, ...msgData };
+    const hasHeavyImage = Boolean(msgData.image && msgData.image.length > 150000);
     const broadcastMsg = hasHeavyImage
       ? { ...fullMsg, image: '', _hasHeavyImage: true }
       : fullMsg;

@@ -308,7 +308,7 @@ function makePngBuffer() {
     for (let i = 0; i < 4000; i++) { g.fillStyle = `hsl(${(i * 37) % 360},70%,50%)`; g.fillRect((i * 53) % 1100, (i * 29) % 900, 17, 13); }
     return c.toDataURL('image/jpeg', 0.95);
   });
-  await A.page.evaluate((img) => { pendingChatImage = img; document.getElementById('chatInput').value = 'รูปใหญ่'; sendChatMessage(); }, heavy);
+  await A.page.evaluate((img) => { pendingChatImages = [img]; document.getElementById('chatInput').value = 'รูปใหญ่'; sendChatMessage(); }, heavy);
   const heavyMs = await timeUntil(B.page, () => chatMessages.some(m => m.text === 'รูปใหญ่' && ((m.image || '').startsWith('https://') || (m.image || '').length > 150000)) && [...document.querySelectorAll('#chatMessagesBox img')].some(im => im.naturalWidth >= 1100), undefined, 6000);
   record('B gets heavy chat image', heavyMs >= 0, `${heavyMs}ms (img ${Math.round(heavy.length / 1024)}KB)`);
 
@@ -325,7 +325,7 @@ function makePngBuffer() {
   const raceIds = await A.page.evaluate((img) => {
     setJobMode('photo'); newJobImages = [img]; document.getElementById('jobDetails').value = 'อัปโหลดช้า'; isSubmittingJob = false; submitNewJob();
     const jobId = jobs[0].id;
-    pendingChatImage = img; document.getElementById('chatInput').value = 'รูปอัปโหลดช้า'; lastChatSentAt = 0; sendChatMessage();
+    pendingChatImages = [img]; document.getElementById('chatInput').value = 'รูปอัปโหลดช้า'; lastChatSentAt = 0; sendChatMessage();
     return { jobId, msgId: chatMessages[chatMessages.length - 1].id };
   }, heavy2);
   await B.page.waitForFunction(({ jobId, msgId }) => jobs.some(j => j.id === jobId) && chatMessages.some(m => m.id === msgId), raceIds, { timeout: 4000 }).catch(() => {});
