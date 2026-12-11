@@ -624,6 +624,14 @@
       #newJobPill.is-in { animation: none; }
       .swipe-reveal b, .job-slot.is-snapback .glass-ticket-card { transition: none !important; }
     }
+
+    /* ลากรูป/ข้อความจากแอปอื่นมาวาง: กรอบบอกที่ที่จะใส่ + ป้ายด้านบน */
+    .jt-drop-target { outline: 3px dashed rgba(14, 165, 233, 0.95) !important; outline-offset: -3px; }
+    #jtDropHint { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translateX(-50%);
+      z-index: 60; pointer-events: none; max-width: calc(100vw - 24px); padding: 8px 16px; border-radius: 999px;
+      background: rgba(2, 132, 199, 0.95); color: #fff; font-size: 14px; font-weight: 700; text-align: center;
+      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.35); opacity: 0; transition: opacity .15s; }
+    #jtDropHint.is-on { opacity: 1; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-tint-500 selection:text-white">
@@ -949,7 +957,7 @@
             </div>
           </div>
 
-          <div id="newPhotoAttachmentBox" ondragover="event.preventDefault()" ondrop="handleDropFiles(event, 'new')" class="hidden p-3.5 rounded-2xl border border-dashed border-tint-300 glass-sub mb-3.5">
+          <div id="newPhotoAttachmentBox" class="hidden p-3.5 rounded-2xl border border-dashed border-tint-300 glass-sub mb-3.5">
             <div class="flex flex-wrap items-center gap-2">
               <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-xs font-semibold transition">
                 ถ่ายรูปสด
@@ -1058,7 +1066,7 @@
       <textarea id="editJobDetails" rows="3" onpaste="handlePasteImage(event, 'edit')" placeholder="แก้ไขรายละเอียดงาน..." class="w-full p-2.5 rounded-xl glass-input text-base sm:text-sm"></textarea>
     </div>
 
-    <div id="editPhotoAttachmentBox" ondragover="event.preventDefault()" ondrop="handleDropFiles(event, 'edit')" class="hidden mb-3 p-3 rounded-2xl border border-dashed border-sky-400/50 glass-sub">
+    <div id="editPhotoAttachmentBox" class="hidden mb-3 p-3 rounded-2xl border border-dashed border-sky-400/50 glass-sub">
       <div class="flex flex-wrap gap-2 items-center">
         <label class="cursor-pointer px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">
           ถ่ายรูปเพิ่ม
@@ -1161,7 +1169,7 @@
     </div>
     <label class="block text-xs font-semibold theme-muted mb-1">หมายเหตุการปิดงาน</label>
     <textarea id="closeJobNote" rows="2" onpaste="handlePasteImage(event, 'close')" placeholder="ระบุรายละเอียดการแก้ไข หรือวางรูปภาพ (Ctrl+V)..." class="w-full p-2.5 rounded-xl glass-input text-base sm:text-sm mb-3"></textarea>
-    <div ondragover="event.preventDefault()" ondrop="handleDropFiles(event, 'close')" class="mb-3 p-3 rounded-2xl border border-dashed border-tint-100 glass-sub">
+    <div class="mb-3 p-3 rounded-2xl border border-dashed border-tint-100 glass-sub">
       <div class="flex flex-wrap gap-2 items-center">
         <label class="cursor-pointer px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
           ถ่ายรูปหน้างาน
@@ -4460,19 +4468,260 @@
     });
   }
 
-  function handleDropFiles(e, target) {
-    e.preventDefault();
-    if (target === 'new' && currentJobMode !== 'photo') {
-      setJobMode('photo');
+  // ==================== ลากรูป/ข้อความจากแอปอื่นมาวางได้ทั้งหน้า ====================
+  // วางตรงไหน ไปที่นั่น: หน้าต่างแก้ไข/ปิดงานที่เปิดอยู่ > แชททีม > การ์ดใบงาน (แชทในใบงาน) > ฟอร์มส่งใบงาน
+  // วางที่ว่าง: กลุ่ม Counter ไปฟอร์มส่งใบงาน คนอื่นไปแชททีม / วางทับช่องพิมพ์ ข้อความลงช่องนั้น
+  // ไม่กดส่งเอง: แค่แนบ/กรอกให้ ผู้ใช้ตรวจแล้วกดส่งเอง
+  const DROP_ZONE_LABELS = {
+    new: 'ปล่อยเพื่อใส่ในใบงานใหม่',
+    edit: 'ปล่อยเพื่อใส่ในใบงานที่กำลังแก้ไข',
+    close: 'ปล่อยเพื่อใส่ในการปิดงาน',
+    chat: 'ปล่อยเพื่อใส่ในแชททีม',
+    note: 'ปล่อยเพื่อใส่ในแชทของใบงานนี้'
+  };
+  let internalDragActive = false;
+  let dropHintEl = null;
+  let dropHintZoneEl = null;
+  let dropHintTimer = 0;
+
+  function isDropTextField(el) {
+    if (!el || el.disabled || el.readOnly) return false;
+    if (el.tagName === 'TEXTAREA') return true;
+    return el.tagName === 'INPUT' && ['text', 'search', 'url', 'email', 'tel'].includes((el.type || 'text').toLowerCase());
+  }
+
+  function resolveDropZone(target) {
+    if (!currentUser || document.getElementById('appScreen').classList.contains('hidden')) return null;
+    const el = target instanceof Element ? target : target?.parentElement || null;
+    const isOpen = id => !document.getElementById(id)?.classList.contains('hidden');
+    const openModals = Array.from(document.querySelectorAll('[id$="Modal"]')).filter(m => !m.classList.contains('hidden'));
+    if (openModals.length) {
+      if (openModals.length === 1 && isOpen('editJobModal')) return { kind: 'edit', el: document.querySelector('#editJobModal > div') };
+      if (openModals.length === 1 && isOpen('closeJobModal')) return { kind: 'close', el: document.querySelector('#closeJobModal > div') };
+      return null; // หน้าต่างอื่นบังอยู่: ไม่รับ (ข้อความลงช่องพิมพ์ได้ตามปกติของเบราว์เซอร์)
     }
-    const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
-    if (files.length === 0) return;
-    processImageFilesQueue(files, 1280, 0.8, (base64) => {
-      if (target === 'new') { newJobImages.push(base64); renderImagePreviews('new'); }
-      else if (target === 'close') { closeJobImages.push(base64); renderImagePreviews('close'); }
-      else if (target === 'edit') { editJobImages.push(base64); renderImagePreviews('edit'); }
+    const chatWidget = document.getElementById('lineChatWidget');
+    if (el && el.closest('#lineChatWidget')) return { kind: 'chat', el: chatWidget };
+    const card = el && el.closest('#jobsList > [data-job-card]');
+    if (card) {
+      const jobId = card.getAttribute('data-job-card');
+      if (document.getElementById('noteInput_' + jobId)) return { kind: 'note', jobId, el: card };
+    }
+    const sec = document.getElementById('createJobSection');
+    if (currentUser.role === 'กลุ่ม Counter' && sec && sec.style.display !== 'none') return { kind: 'new', el: sec };
+    return { kind: 'chat', el: chatWidget };
+  }
+
+  function clearDropHint() {
+    clearTimeout(dropHintTimer);
+    if (dropHintZoneEl) dropHintZoneEl.classList.remove('jt-drop-target');
+    dropHintZoneEl = null;
+    if (dropHintEl) dropHintEl.classList.remove('is-on');
+  }
+
+  function showDropHint(zone) {
+    clearTimeout(dropHintTimer);
+    dropHintTimer = setTimeout(clearDropHint, 800); // ลากออกนอกจอ/ยกเลิกลาก: ไม่มี dragover แล้ว ซ่อนเอง
+    const el = zone ? zone.el : null;
+    if (dropHintZoneEl !== el) {
+      if (dropHintZoneEl) dropHintZoneEl.classList.remove('jt-drop-target');
+      dropHintZoneEl = el;
+      if (el) el.classList.add('jt-drop-target');
+    }
+    if (!dropHintEl) {
+      dropHintEl = document.createElement('div');
+      dropHintEl.id = 'jtDropHint';
+      dropHintEl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(dropHintEl);
+    }
+    const label = zone ? DROP_ZONE_LABELS[zone.kind] : '';
+    if (dropHintEl.textContent !== label) dropHintEl.textContent = label;
+    dropHintEl.classList.toggle('is-on', Boolean(label));
+  }
+
+  function isDroppedImageFile(f) {
+    return Boolean(f) && (/^image\//i.test(f.type || '') || (!f.type && /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i.test(f.name || '')));
+  }
+
+  // อ่านของที่ลากมาทันทีในเหตุการณ์ drop (หลังจากนั้นเบราว์เซอร์ไม่ให้อ่านแล้ว)
+  function readDropPayload(dt) {
+    const allFiles = Array.from(dt.files || []);
+    const files = allFiles.filter(isDroppedImageFile);
+    let html = '', plain = '', uris = '';
+    try { html = dt.getData('text/html') || ''; } catch (e) {}
+    try { plain = dt.getData('text/plain') || ''; } catch (e) {}
+    try { uris = dt.getData('text/uri-list') || ''; } catch (e) {}
+    const okUrl = u => /^(https?:\/\/|data:image\/|blob:)/i.test(u);
+    const imageUrls = [];
+    let htmlText = '';
+    if (html) {
+      try {
+        const doc = new DOMParser().parseFromString(html, 'text/html'); // เอกสารเปล่า ไม่โหลดรูป ไม่รันสคริปต์
+        if (!files.length) Array.from(doc.images).forEach(img => { const u = (img.getAttribute('src') || '').trim(); if (okUrl(u)) imageUrls.push(u); });
+        htmlText = (doc.body ? doc.body.textContent : '') || '';
+      } catch (e) {}
+    }
+    const uriList = uris.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
+    if (!files.length && !imageUrls.length) {
+      uriList.forEach(u => { if (okUrl(u) && /^data:image\/|\.(jpe?g|png|gif|webp|bmp|avif)([?#]|$)/i.test(u)) imageUrls.push(u); });
+    }
+    let text = plain || htmlText;
+    const t = text.trim();
+    // ลากรูปจากหน้าเว็บ: ข้อความที่ติดมามักเป็นแค่ลิงก์ของรูปนั้น ไม่ต้องใส่
+    if ((files.length || imageUrls.length) && (/^data:/i.test(t) || (/^\S+$/.test(t) && (okUrl(t) && (imageUrls.includes(t) || uriList.includes(t)))))) text = '';
+    if (/^data:/i.test(text.trim())) text = '';
+    return { files, imageUrls: Array.from(new Set(imageUrls)).slice(0, 20), text, otherFileCount: allFiles.length - files.length };
+  }
+
+  async function fetchDroppedImage(url) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, 10000);
+    try {
+      const res = await fetch(url, { credentials: 'omit', signal: ctl ? ctl.signal : undefined });
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      return /^image\//i.test(blob.type || '') ? blob : null;
+    } catch (e) {
+      return null; // เว็บต้นทางไม่อนุญาตให้ดึงรูป
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function insertDroppedText(field, text) {
+    if (!field) return;
+    let val = String(text || '').replace(/\r\n?/g, '\n').trim();
+    if (!val) return;
+    if (field.tagName === 'INPUT') val = val.replace(/\s*\n\s*/g, ' ');
+    const sep = field.tagName === 'INPUT' ? ' ' : '\n';
+    if (document.activeElement === field && typeof field.selectionStart === 'number') {
+      field.setRangeText(val, field.selectionStart, field.selectionEnd, 'end');
+    } else {
+      const cur = field.value.replace(/\s+$/, '');
+      field.value = cur ? cur + sep + val : val;
+      try { field.setSelectionRange(field.value.length, field.value.length); } catch (e) {}
+    }
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    try { field.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function setChatPendingImageFromFile(file) {
+    compressImage(file, 1100, 0.8, (base64) => {
+      pendingChatImage = base64;
+      document.getElementById('chatPendingImg').src = base64;
+      document.getElementById('chatImgPreviewBar').classList.remove('hidden');
     });
   }
+
+  async function handleDroppedPayload(zone, p, field) {
+    let text = p.text;
+    let images = p.files.slice();
+    if (!images.length && p.imageUrls.length) {
+      images = (await Promise.all(p.imageUrls.map(fetchDroppedImage))).filter(Boolean);
+      if (!images.length) {
+        showToast('ดึงรูปจากที่นั่นไม่ได้', 'บันทึกรูปลงเครื่องก่อน แล้วลากไฟล์รูปมาวางอีกครั้ง (หรือคัดลอกรูปแล้ววาง)');
+        if (!text.trim()) return;
+      }
+    }
+    if (!images.length && !text.trim()) {
+      if (p.otherFileCount) showToast('วางได้เฉพาะรูปภาพและข้อความ', 'ไฟล์ชนิดอื่น (เช่น PDF, เอกสาร) แนบไม่ได้');
+      return;
+    }
+    if (field && !field.isConnected) field = null;
+
+    if (zone.kind === 'new') {
+      const detailsEl = document.getElementById('jobDetails');
+      const isEmptyDraft = () => !detailsEl.value.trim() && !document.getElementById('jobBooth').value.trim() && newJobImages.length === 0;
+      // วางทับช่องอื่นในฟอร์ม (เช่น เลขบูธ) ข้อความลงช่องนั้น / ฟอร์มว่าง: อ่านบูธ ประเภท เวลานัดให้ เหมือนวางจาก LINE
+      if (text.trim() && field && !(field === detailsEl && isEmptyDraft())) { insertDroppedText(field, text); text = ''; }
+      if (isEmptyDraft()) { applyLineShare({ text, files: images }); return; }
+      if (images.length) {
+        if (currentJobMode !== 'photo') setJobMode('photo');
+        processImageFilesQueue(images, 1280, 0.8, (base64) => { newJobImages.push(base64); renderImagePreviews('new'); });
+      }
+      if (text.trim()) insertDroppedText(detailsEl, text);
+      const sec = document.getElementById('createJobSection');
+      const r = sec.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (images.length) showToast(`แนบรูป ${images.length} รูปในใบงานใหม่แล้ว`, 'ตรวจแล้วกดส่งใบงาน');
+      return;
+    }
+
+    if (zone.kind === 'edit') {
+      if (images.length) {
+        const job = jobs.find(j => j.id === editingJobId);
+        if (!job || job.jobMode !== 'photo') {
+          showToast('ใบงานแบบพิมพ์ไม่รองรับแนบรูป', 'หากต้องการแนบรูป ให้ส่งใบงานใหม่ในโหมดแบบรูปภาพ');
+        } else {
+          processImageFilesQueue(images, 1280, 0.8, (base64) => { editJobImages.push(base64); renderImagePreviews('edit'); });
+        }
+      }
+      if (text.trim()) insertDroppedText(field || document.getElementById('editJobDetails'), text);
+      return;
+    }
+
+    if (zone.kind === 'close') {
+      if (images.length) processImageFilesQueue(images, 1280, 0.8, (base64) => { closeJobImages.push(base64); renderImagePreviews('close'); });
+      if (text.trim()) insertDroppedText(field || document.getElementById('closeJobNote'), text);
+      return;
+    }
+
+    const oneImageNote = images.length > 1 ? () => showToast(`ลากมา ${images.length} รูป ใช้รูปแรก`, 'แชทส่งได้ครั้งละ 1 รูป ส่งรูปนี้ก่อนแล้วลากรูปถัดไปมาได้') : () => {};
+
+    if (zone.kind === 'note') {
+      const input = document.getElementById('noteInput_' + zone.jobId);
+      if (!input) return;
+      if (text.trim()) insertDroppedText(input, text);
+      if (images.length) {
+        compressImage(images[0], 1100, 0.8, (base64) => { notePendingImages[zone.jobId] = base64; scheduleRenderJobs(true); });
+        oneImageNote();
+      }
+      return;
+    }
+
+    // แชททีม
+    if (!isChatExpanded) toggleLineChat(true);
+    if (text.trim()) insertDroppedText(field && field.closest('#lineChatWidget') ? field : document.getElementById('chatInput'), text);
+    if (images.length) { setChatPendingImageFromFile(images[0]); oneImageNote(); }
+  }
+
+  document.addEventListener('dragstart', () => { internalDragActive = true; }); // ลากของในหน้านี้เอง: ปล่อยให้เบราว์เซอร์จัดการตามปกติ
+  document.addEventListener('dragend', () => { internalDragActive = false; clearDropHint(); });
+  // ถ้าของที่ลากหายไประหว่างลาก (รายการวาดใหม่) จะไม่มี dragend: กด/แตะครั้งถัดไปล้างค่าให้ ลากจากแอปอื่นไม่มีการกดในหน้านี้
+  document.addEventListener('pointerdown', () => { internalDragActive = false; }, true);
+
+  document.addEventListener('dragover', (e) => {
+    const dt = e.dataTransfer;
+    if (!dt || internalDragActive) return;
+    const types = Array.from(dt.types || []);
+    const hasFiles = types.includes('Files');
+    if (!hasFiles && !types.some(t => t === 'text/plain' || t === 'text/html' || t === 'text/uri-list')) return;
+    const zone = resolveDropZone(e.target);
+    if (!zone) {
+      // ไม่มีที่รับ: กันเบราว์เซอร์เปิดไฟล์รูปทับหน้าแอป (ข้อความยังวางลงช่องพิมพ์ได้ตามปกติ)
+      if (hasFiles) { e.preventDefault(); dt.dropEffect = 'none'; }
+      clearDropHint();
+      return;
+    }
+    e.preventDefault();
+    dt.dropEffect = 'copy';
+    showDropHint(zone);
+  });
+
+  document.addEventListener('drop', (e) => {
+    clearDropHint();
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    if (internalDragActive) { internalDragActive = false; return; }
+    const zone = resolveDropZone(e.target);
+    if (!zone) {
+      if (Array.from(dt.types || []).includes('Files')) e.preventDefault();
+      return;
+    }
+    e.preventDefault();
+    const payload = readDropPayload(dt);
+    handleDroppedPayload(zone, payload, isDropTextField(e.target) ? e.target : null);
+  });
 
   function handlePasteImage(e, target) {
     const clip = e.clipboardData || e.originalEvent?.clipboardData;
