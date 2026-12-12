@@ -10,6 +10,7 @@
 //   chat          team chat message  -> everyone except the sender
 //   sched_soon    appointment in 15 minutes -> Electrical
 //   overdue       job late over 30 minutes  -> Electrical (same as the in-app alert)
+//   line_draft    job sent in from a LINE group (draft) -> Counter, to check and send it
 
 export const nameKey = (s) => String(s || '').trim().toLowerCase();
 
@@ -74,6 +75,21 @@ export function buildNotification(ev) {
       data: { jobId: a.jobId, quietIfOpen: true },
       ttl: 3600,
       audience: { type: 'roles', roles: ['Electrical', 'ผู้เยี่ยมชม'], exclude: a.sender || ev.actor },
+    };
+  }
+
+  if (ev.kind === 'line_draft') {
+    const d = ev.draft;
+    if (!d) return null;
+    const text = clip(d.text, 140);
+    const photos = Number(d.images) > 0 ? `รูป ${Number(d.images)} รูป` : '';
+    return {
+      title: `ใบงานจาก LINE รอตรวจ${d.groupName ? `: ${clip(d.groupName, 40)}` : ''}`,
+      body: [d.senderName ? `จาก ${clip(d.senderName, 40)}` : '', text, photos].filter(Boolean).join(' · ') || 'มีร่างใบงานใหม่จาก LINE',
+      tag: `linedraft-${ev.ref}`,
+      data: { lineDraft: ev.ref, quietIfOpen: true },
+      ttl: 6 * 3600,
+      audience: { type: 'role', role: 'กลุ่ม Counter' },
     };
   }
 

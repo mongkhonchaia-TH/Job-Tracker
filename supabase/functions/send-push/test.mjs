@@ -87,6 +87,12 @@ ok('follow-up of a closed job: nothing', buildNotification({ kind: 'followup', r
 ok('overdue of a closed job: nothing', buildNotification({ kind: 'overdue', ref: 'x', age_ms: 0, job: { ...job, status: 'งานเสร็จแล้ว' } }) === null);
 ok('event older than 10 minutes: nothing', buildNotification({ kind: 'job_new', ref: 'x', age_ms: 11 * 60000, job }) === null);
 ok('job deleted (reset): nothing', buildNotification({ kind: 'job_new', ref: 'x', age_ms: 0, job: null }) === null);
+n = buildNotification({ kind: 'line_draft', ref: 'ld_1', actor: '', age_ms: 0, draft: { groupName: 'งาน BIG Motor', senderName: 'พี่เอ', text: 'บูธ 4D2 ไฟดับ', images: 2 } });
+ok('LINE draft: Counter only (both phones), group, sender, text and photos',
+  n.title === 'ใบงานจาก LINE รอตรวจ: งาน BIG Motor' && n.body === 'จาก พี่เอ · บูธ 4D2 ไฟดับ · รูป 2 รูป' && ends(n) === 'e1,e3' && n.data.lineDraft === 'ld_1', n.title + ' | ' + n.body + ' | ' + ends(n));
+n = buildNotification({ kind: 'line_draft', ref: 'ld_2', age_ms: 0, draft: { groupName: '', senderName: '', text: '', images: 0 } });
+ok('LINE draft with nothing to say still reads well', n.title === 'ใบงานจาก LINE รอตรวจ' && n.body === 'มีร่างใบงานใหม่จาก LINE', n.title + ' | ' + n.body);
+ok('LINE draft deleted: nothing', buildNotification({ kind: 'line_draft', ref: 'x', age_ms: 0, draft: null }) === null);
 ok('unknown kind: nothing', buildNotification({ kind: 'weird', ref: 'x', age_ms: 0, job }) === null);
 ok('Thai date format matches the page', formatThaiSchedule('2026-01-05', '') === '5 ม.ค. 69' && formatThaiSchedule('', '08:00') === 'เวลา 08:00 น.');
 

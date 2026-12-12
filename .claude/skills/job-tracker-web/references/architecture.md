@@ -67,6 +67,20 @@
   have separate storage and logins.
 - `sw.js` hides a pushed notification when the app is open and focused (`quietIfOpen`): the page shows its own banner.
 
+## LINE bot: jobs from LINE groups (drafts)
+- Edge Function `line-webhook` (`supabase/functions/line-webhook/`, JWT verification off, every call must carry LINE's
+  signature made with `LINE_CHANNEL_SECRET`). In a group the bot was invited to, replying to a message or photo with
+  `ใบงาน` (or typing `#ใบงาน <text>`) makes a draft; an album brings all its photos; several replies by the same person
+  within 3 minutes go into one draft. It only replies (free); it never pushes LINE messages.
+- Group text/photo ids are kept 3 days in `private.line_inbox` so a reply can find the quoted message. Photos are copied
+  into `job-media` (`media/<date>/line_<id>.<ext>`) and drafts keep the links, so sending the job reuses them.
+- Drafts live in `public.job_drafts` (`created_at` bigint ms). anon can only read them; status changes go through
+  `line_draft_set_status` (pending → used / dismissed). Drafts older than 7 days are deleted when a new one is saved.
+- The page: only Counter devices fetch drafts and open a separate `postgres_changes` channel on `job_drafts`
+  (`jt-line-drafts-*`, rebuilt with the other channels). No drafts = no realtime messages. A database without the
+  table just hides the feature (`lineDraftsUnavailable`). A new draft queues push kind `line_draft` for Counter.
+- `line-parse.js` is deployed next to `index.ts` (same file as the page's) so the bot's answer shows booth/category.
+
 ## Layout rules learned the hard way (phones)
 - Header toolbar: `grid grid-cols-3` on phones, single row (`sm:flex`) on computers; header is sticky only on `sm+`.
 - Text inputs in flex rows need `min-w-0` (inputs don't shrink below ~270 px otherwise) and their buttons `shrink-0`.

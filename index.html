@@ -923,6 +923,16 @@
             </div>
           </div>
 
+          <!-- ใบงานที่ส่งมาจากกลุ่ม LINE (บอท) รอ Counter ตรวจ: แสดงเมื่อมีร่าง -->
+          <button type="button" id="lineDraftBanner" onclick="openLineDraftsModal()" class="hidden w-full mb-3.5 flex items-center gap-3 p-3 rounded-2xl glass-sub border border-emerald-600 text-left transition hover:opacity-90">
+            <span id="lineDraftBannerCount" class="shrink-0 w-9 h-9 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold text-sm">0</span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-semibold text-sm">ใบงานจาก LINE รอตรวจ</span>
+              <span id="lineDraftBannerText" class="block text-xs theme-muted truncate"></span>
+            </span>
+            <span class="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold">ดู</span>
+          </button>
+
           <div class="mb-3.5">
             <label class="block text-xs font-semibold theme-muted mb-1.5">ประเภทใบงาน</label>
             <input type="hidden" id="jobCategory" value="งานทั่วไป" />
@@ -1240,6 +1250,21 @@
       <button id="boothHistoryLineBtn" type="button" onclick="copyBoothHistoryForLine()" class="px-4 py-2.5 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white font-bold text-xs">คัดลอกส่ง LINE</button>
       <button id="boothHistoryCsvBtn" type="button" onclick="exportBoothHistoryCSV()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">ดาวน์โหลดไฟล์ Excel (CSV)</button>
     </div>
+  </div>
+</div>
+
+<!-- ใบงานจาก LINE รอตรวจ (บอทในกลุ่ม LINE ส่งเข้ามาเป็นร่าง) -->
+<div id="lineDraftsModal" onclick="if(event.target===this) closeModal('lineDraftsModal')" class="hidden ios-sheet fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="glass-panel rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col p-4 sm:p-6 shadow-2xl">
+    <div class="flex justify-between items-start gap-2 mb-3">
+      <div class="min-w-0">
+        <h3 class="font-bold text-lg">ใบงานจาก LINE รอตรวจ</h3>
+        <p class="text-xs theme-muted">กด "ใช้ใบงานนี้" ระบบกรอกให้ ตรวจแล้วกดส่งใบงาน</p>
+      </div>
+      <button type="button" onclick="closeModal('lineDraftsModal')" class="shrink-0 px-3 py-2 rounded-xl glass-sub text-xs font-semibold">ปิด</button>
+    </div>
+    <div id="lineDraftsList" class="flex-1 overflow-y-auto smooth-scroll-box text-sm pr-1 grid gap-2.5 content-start"></div>
+    <p class="pt-3 mt-3 border-t text-xs theme-muted" style="border-color: var(--border);">ส่งเข้ามาจากกลุ่ม LINE ที่เชิญบอทไว้: กดค้างที่ข้อความหรือรูปใบงาน &gt; ตอบกลับ แล้วพิมพ์ <b>ใบงาน</b></p>
   </div>
 </div>
 
@@ -2859,6 +2884,7 @@
 
     liveBusChannel = busCh;
     realtimeChannel = dbCh;
+    restartLineDraftWatch();
     setTimeout(() => {
       if (myEpoch === channelEpoch) isSettingUpChannels = false;
     }, 1500);
@@ -4016,6 +4042,8 @@
       setupRealtimeChannels(false);
     }
     announcePresenceJoin(isExplicitLogin);
+    if (sb) ensureLineDraftChannel();
+    renderLineDraftBanner();
     if (shouldFetchFresh && sb) loadAllData();
     // โครงร่างระหว่างโหลดแสดงไม่เกิน 8 วินาที (ออฟไลน์/ไม่มีฐานข้อมูล ก็แสดงข้อความปกติ)
     if (!sb) markJobsFirstLoadDone();
@@ -4112,6 +4140,7 @@
       sb.from('online_users').delete().eq('id', currentUser.id).then(() => {}, () => {});
     }
     forgetPushOnLogout();
+    resetLineDraftsOnLogout();
     localStorage.removeItem('jt_active_session');
     currentUser = null;
     document.getElementById('pushBanner').classList.add('hidden');
@@ -4845,6 +4874,10 @@
     jobData.updatedAt = jobData.createdAt;
 
     const fullJob = { id: jobId, ...jobData };
+    // ใบงานนี้กรอกจากใบงาน LINE (บอท): ส่งแล้วเอาออกจากรายการรอตรวจ
+    const fromLineDraft = formStillFromLineDraft(activeLineDraft, details, jobData.images) ? activeLineDraft.id : null;
+    activeLineDraft = null;
+    if (fromLineDraft) setLineDrafts(lineDrafts.filter(r => r.id !== fromLineDraft));
 
     pendingWriteOps.set(jobId, Date.now());
     jobs.unshift(fullJob);
@@ -4879,6 +4912,10 @@
     }).then(({ data: saved, error }) => {
       setTimeout(() => pendingWriteOps.delete(jobId), 1500);
       if (!error) adoptServerJobNumber(jobId, saved?.data);
+      if (fromLineDraft) {
+        if (!error) markLineDraftUsed(fromLineDraft, jobId, saved?.data?.jobLabel || jobLabel);
+        else fetchLineDrafts();
+      }
       if (error) {
         jobs = jobs.filter(j => j.id !== jobId);
         lastJobsFingerprint = computeJobsFingerprint(jobs);
@@ -8743,6 +8780,7 @@
   function openFromNotification(data) {
     if (!currentUser || !data) return;
     if (data.chat) { toggleLineChat(true); return; }
+    if (data.lineDraft) { if (currentUser.role === 'กลุ่ม Counter') openLineDraftsModal(); return; }
     if (data.jobId) {
       const el = document.querySelector(`[data-job-card="${CSS.escape(String(data.jobId))}"]`);
       if (el) scrollJobCardIntoView(el);
@@ -8759,7 +8797,7 @@
       const q = params.toString();
       history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
     } catch (e) { return; }
-    const data = open === 'chat' ? { chat: true } : (open.startsWith('job:') ? { jobId: open.slice(4) } : null);
+    const data = open === 'chat' ? { chat: true } : open === 'drafts' ? { lineDraft: true } : (open.startsWith('job:') ? { jobId: open.slice(4) } : null);
     if (data) setTimeout(() => openFromNotification(data), 900);
   }
 
@@ -8792,29 +8830,33 @@
     });
   })();
 
+  // item: { text, files: [File], imageUrls: [ลิงก์รูปที่อยู่ใน Storage แล้ว], draftId: ร่างจากบอท LINE }
   function applyLineShare(item) {
     const text = String(item?.text || '');
     const files = Array.from(item?.files || []).filter(f => f && /^image\//.test(f.type || ''));
-    if (!text.trim() && files.length === 0) {
+    const imageUrls = Array.from(item?.imageUrls || []).filter(u => typeof u === 'string' && u.startsWith('https://') && isSafeImgSrc(u));
+    const draftId = item?.draftId || null;
+    if (!text.trim() && files.length === 0 && imageUrls.length === 0) {
       showToast('ไม่พบข้อความหรือรูปจาก LINE', 'คัดลอกข้อความใน LINE ใหม่ แล้วลองอีกครั้ง');
-      return;
+      return false;
     }
-    if (!currentUser) { pendingLineShare = { text, files }; return; } // กรอกให้หลังเข้าสู่ระบบ
+    if (!currentUser) { pendingLineShare = { text, files, imageUrls, draftId }; return false; } // กรอกให้หลังเข้าสู่ระบบ
     if (currentUser.role !== 'กลุ่ม Counter') {
       showToast('เฉพาะกลุ่ม Counter ส่งใบงานได้', 'ส่งต่อข้อความนี้ให้เคาน์เตอร์เป็นคนส่งใบงาน');
-      return;
+      return false;
     }
     const hasDraft = document.getElementById('jobDetails').value.trim() || document.getElementById('jobBooth').value.trim() || newJobImages.length > 0;
-    if (hasDraft && !confirm('แทนที่ข้อมูลที่กรอกค้างไว้ด้วยข้อมูลจาก LINE ไหม?')) return;
+    if (hasDraft && !confirm('แทนที่ข้อมูลที่กรอกค้างไว้ด้วยข้อมูลจาก LINE ไหม?')) return false;
 
     const r = window.LineParse
       ? window.LineParse.parseLineJob(text)
       : { text: text.trim(), booth: '', booths: [], category: 'งานทั่วไป', isAppointment: false, scheduledDate: '', scheduledTime: '', timeUnclear: false };
 
     endLineFill();
-    setJobMode(files.length ? 'photo' : 'text');
-    newJobImages = [];
+    setJobMode(files.length || imageUrls.length ? 'photo' : 'text');
+    newJobImages = [...imageUrls];
     renderImagePreviews('new');
+    setActiveLineDraft(draftId, text, imageUrls);
 
     document.getElementById('jobBooth').value = r.booth;
     document.getElementById('jobDetails').value = r.text;
@@ -8829,16 +8871,17 @@
     lineFillActive = true;
 
     const parts = [];
-    if (files.length) parts.push(`แนบรูป ${files.length} รูป`);
+    const photoCount = files.length + imageUrls.length;
+    if (photoCount) parts.push(`แนบรูป ${photoCount} รูป`);
     if (r.booth) parts.push(`บูธ ${r.booth}`);
-    if (r.text || !files.length) parts.push(r.category);
+    if (r.text || !photoCount) parts.push(r.category);
     if (r.isAppointment && r.scheduledTime) parts.push(`นัด ${formatThaiSchedule(r.scheduledDate, r.scheduledTime)}`);
     const notes = [];
     if (r.booths.length > 1) notes.push(`พบหลายบูธ: ${r.booths.join(', ')}`);
     if (r.text && !r.booth) notes.push('ไม่พบเลขบูธ กรุณาใส่เอง');
     if (r.timeUnclear) notes.push('มีคำว่านัดแต่ไม่ชัดว่ากี่โมง กรุณาใส่เวลา');
     const hintEl = document.getElementById('parsedHint');
-    hintEl.textContent = `กรอกจาก LINE: ${parts.join(' · ')} — ตรวจแล้วกดส่ง` + (notes.length ? ` | ${notes.join(' | ')}` : '');
+    hintEl.textContent = `${draftId ? 'กรอกจากใบงาน LINE' : 'กรอกจาก LINE'}: ${parts.join(' · ')} — ตรวจแล้วกดส่ง` + (notes.length ? ` | ${notes.join(' | ')}` : '');
     hintEl.classList.remove('hidden');
 
     if (files.length) {
@@ -8848,6 +8891,7 @@
     const sec = document.getElementById('createJobSection');
     if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     showToast('รับข้อมูลจาก LINE แล้ว', 'ตรวจความถูกต้อง แก้หรือพิมพ์เพิ่มได้ แล้วกดส่งใบงาน');
+    return true;
   }
 
   // ปุ่ม "วางจาก LINE": อ่านข้อความ (และรูป ถ้าเครื่องยอม) จากที่คัดลอกไว้
@@ -8912,6 +8956,247 @@
     pendingLineShare = item;
     consumePendingLineShare();
   });
+
+  // ==================== ใบงานจากกลุ่ม LINE (บอทส่งเข้ามาเป็นร่าง รอ Counter ตรวจ) ====================
+  // บอท LINE (Edge Function "line-webhook") เก็บร่างไว้ในตาราง job_drafts หน้าเว็บอ่านได้อย่างเดียว
+  // และเปลี่ยนเป็น "ใช้แล้ว / ไม่ใช้" ผ่าน line_draft_set_status
+  // เฉพาะเครื่องกลุ่ม Counter: โหลดร่างตอนเข้าระบบ/ต่อสายใหม่ แล้วฟังร่างใหม่แบบสด
+  // (ไม่มีร่างใหม่ = ไม่มีข้อความ realtime เลย, ฐานข้อมูลที่ยังไม่มีตารางนี้ = ปิดส่วนนี้เงียบๆ)
+  const LINE_DRAFT_LIMIT = 30;
+  let lineDrafts = [];               // [{ id, data, created_at }] เฉพาะที่ยังรอตรวจ ใหม่สุดก่อน
+  let lineDraftsUnavailable = false; // ฐานข้อมูลยังไม่มีตาราง job_drafts
+  let lineDraftChannel = null;
+  let lineDraftsFetchSeq = 0;
+  let activeLineDraft = null;        // ร่างที่กรอกลงฟอร์มอยู่ { id, text, images }
+
+  function canSeeLineDrafts() {
+    return !!(sb && currentUser && currentUser.role === 'กลุ่ม Counter' && !lineDraftsUnavailable);
+  }
+
+  function isPendingLineDraft(row) {
+    return !!(row && row.id && row.data && typeof row.data === 'object' && row.data.status === 'pending');
+  }
+
+  function isMissingTableError(error) {
+    const code = String(error?.code || '');
+    return code === '42P01' || code === 'PGRST205' || /does not exist|could not find the table/i.test(String(error?.message || ''));
+  }
+
+  async function fetchLineDrafts() {
+    if (!canSeeLineDrafts()) { setLineDrafts([]); return; }
+    const seq = ++lineDraftsFetchSeq;
+    try {
+      const { data, error } = await sb.from('job_drafts').select('id,data,created_at')
+        .eq('data->>status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(LINE_DRAFT_LIMIT);
+      if (seq !== lineDraftsFetchSeq || !canSeeLineDrafts()) return;
+      if (error) {
+        if (isMissingTableError(error)) {
+          lineDraftsUnavailable = true;
+          stopLineDraftChannel();
+          setLineDrafts([]);
+        }
+        return;
+      }
+      setLineDrafts((data || []).filter(isPendingLineDraft));
+    } catch (e) {}
+  }
+
+  function setLineDrafts(list) {
+    lineDrafts = list.slice()
+      .sort((a, b) => (Number(b.data.createdAt) || 0) - (Number(a.data.createdAt) || 0))
+      .slice(0, LINE_DRAFT_LIMIT);
+    renderLineDraftBanner();
+    const modal = document.getElementById('lineDraftsModal');
+    if (modal && !modal.classList.contains('hidden')) renderLineDraftsList();
+  }
+
+  function lineDraftImages(d) {
+    return (Array.isArray(d?.images) ? d.images : []).filter(u => typeof u === 'string' && u.startsWith('https://') && isSafeImgSrc(u));
+  }
+
+  function lineDraftPreview(d) {
+    const t = String(d?.text || '').replace(/\s+/g, ' ').trim();
+    if (t) return t.length > 80 ? t.slice(0, 79) + '…' : t;
+    const n = lineDraftImages(d).length;
+    return n ? `รูป ${n} รูป` : '';
+  }
+
+  function formatLineDraftTime(ms) {
+    const t = Number(ms);
+    if (!t) return '';
+    const d = new Date(t);
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} น.`;
+    const today = new Date();
+    if (d.toDateString() === today.toDateString()) return hm;
+    return `${d.getDate()} ${THAI_MONTHS_SHORT[d.getMonth()]} ${hm}`;
+  }
+  const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+  function renderLineDraftBanner() {
+    const el = document.getElementById('lineDraftBanner');
+    if (!el) return;
+    const n = canSeeLineDrafts() ? lineDrafts.length : 0;
+    el.classList.toggle('hidden', n === 0);
+    if (!n) return;
+    document.getElementById('lineDraftBannerCount').textContent = String(n);
+    const d = lineDrafts[0].data;
+    document.getElementById('lineDraftBannerText').textContent =
+      `ล่าสุด: ${[d.groupName, lineDraftPreview(d)].filter(Boolean).join(' · ')}`;
+  }
+
+  function renderLineDraftsList() {
+    const box = document.getElementById('lineDraftsList');
+    if (!box) return;
+    if (!lineDrafts.length) {
+      box.innerHTML = `<div class="p-6 text-center theme-muted text-sm">ยังไม่มีใบงานจาก LINE รอตรวจ</div>`;
+      return;
+    }
+    box.innerHTML = lineDrafts.map(row => {
+      const d = row.data;
+      let parsed = null;
+      try { parsed = d.text && window.LineParse ? window.LineParse.parseLineJob(String(d.text)) : null; } catch (e) { parsed = null; }
+      const imgs = lineDraftImages(d);
+      const chips = [];
+      if (parsed?.booth) chips.push(`บูธ ${parsed.booth}`);
+      if (parsed?.category && parsed.category !== 'งานทั่วไป') chips.push(parsed.category);
+      if (imgs.length) chips.push(`รูป ${imgs.length} รูป`);
+      const from = [d.groupName || 'กลุ่ม LINE', d.senderName].filter(Boolean).join(' · ');
+      const thumbs = imgs.slice(0, 8).map((u, i) =>
+        `<img src="${safeImgSrc(u)}" data-caption="รูปจาก LINE ${i + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-14 h-14 rounded-xl object-cover border border-tint-100 cursor-pointer" />`).join('');
+      return `<div class="glass-sub rounded-2xl p-3 min-w-0" data-line-draft="${escapeHtml(row.id)}">
+        <div class="flex items-start justify-between gap-2 text-xs theme-muted"><span class="min-w-0 truncate">${escapeHtml(from)}</span><span class="shrink-0">${escapeHtml(formatLineDraftTime(d.createdAt))}</span></div>
+        ${chips.length ? `<div class="flex flex-wrap gap-1.5 mt-1.5">${chips.map(c => `<span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[11px] font-semibold">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+        ${d.text ? `<p class="mt-1.5 whitespace-pre-wrap break-words text-sm">${escapeHtml(String(d.text).slice(0, 600))}</p>` : ''}
+        ${imgs.length ? `<div class="flex flex-wrap gap-1.5 mt-2">${thumbs}${imgs.length > 8 ? `<span class="w-14 h-14 rounded-xl glass-sub flex items-center justify-center text-xs font-semibold">+${imgs.length - 8}</span>` : ''}</div>` : ''}
+        <div class="flex gap-2 mt-2.5 justify-end">
+          <button type="button" onclick="dismissLineDraft(${jsArg(row.id)})" class="px-3 py-2 rounded-xl glass-sub text-xs font-semibold">ไม่ใช้</button>
+          <button type="button" onclick="useLineDraft(${jsArg(row.id)})" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">ใช้ใบงานนี้</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function openLineDraftsModal() {
+    if (!currentUser) return;
+    renderLineDraftsList();
+    document.getElementById('lineDraftsModal').classList.remove('hidden');
+    fetchLineDrafts();
+  }
+
+  function useLineDraft(id) {
+    const row = lineDrafts.find(r => r.id === id);
+    if (!row) return;
+    closeModal('lineDraftsModal');
+    applyLineShare({ text: String(row.data.text || ''), files: [], imageUrls: lineDraftImages(row.data), draftId: id });
+  }
+
+  function setActiveLineDraft(id, text, images) {
+    activeLineDraft = id ? { id, text: String(text || ''), images: [...(images || [])] } : null;
+  }
+
+  // ตอนกดส่ง: ฟอร์มยังเป็นของร่างนี้อยู่ไหม (ยังมีรูปหรือข้อความจากร่างเหลืออยู่)
+  function formStillFromLineDraft(draft, details, images) {
+    if (!draft) return false;
+    if (draft.images.some(u => images.includes(u))) return true;
+    const head = draft.text.replace(/\s+/g, ' ').trim().slice(0, 12);
+    return !!head && details.replace(/\s+/g, ' ').includes(head);
+  }
+
+  async function markLineDraft(id, status, jobId = '', jobLabel = '') {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { data, error } = await sb.rpc('line_draft_set_status', {
+          p_id: id, p_status: status, p_by: currentUser?.name || '', p_job_id: jobId, p_job_label: jobLabel
+        });
+        if (!error) return data;
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+    }
+    return 'error';
+  }
+
+  async function dismissLineDraft(id) {
+    if (!confirm('ไม่ใช้ใบงานนี้? (จะหายจากรายการของทุกเครื่อง)')) return;
+    setLineDrafts(lineDrafts.filter(r => r.id !== id));
+    if (activeLineDraft?.id === id) activeLineDraft = null;
+    const res = await markLineDraft(id, 'dismissed');
+    if (res === 'error') {
+      showToast('บันทึกไม่สำเร็จ', 'ตรวจอินเทอร์เน็ต แล้วลองกด "ไม่ใช้" อีกครั้ง');
+      fetchLineDrafts();
+    }
+  }
+
+  // เรียกจาก submitNewJob เมื่อใบงานบันทึกลงฐานข้อมูลแล้ว
+  function markLineDraftUsed(id, jobId, jobLabel) {
+    markLineDraft(id, 'used', jobId, jobLabel).then(res => { if (res === 'error') fetchLineDrafts(); });
+  }
+
+  function onLineDraftChange(payload) {
+    if (!canSeeLineDrafts()) return;
+    const row = payload?.new && payload.new.id ? payload.new : null;
+    if (payload?.eventType === 'DELETE' || !row) {
+      const id = payload?.old?.id;
+      if (id) setLineDrafts(lineDrafts.filter(r => r.id !== id));
+      return;
+    }
+    const known = lineDrafts.some(r => r.id === row.id);
+    const rest = lineDrafts.filter(r => r.id !== row.id);
+    if (isPendingLineDraft(row)) {
+      setLineDrafts([row, ...rest]);
+      if (!known && payload.eventType === 'INSERT') {
+        const d = row.data;
+        showToast(`ใบงานจาก LINE รอตรวจ${d.groupName ? ': ' + d.groupName : ''}`,
+          [d.senderName, lineDraftPreview(d)].filter(Boolean).join(': ') || 'มีร่างใบงานใหม่');
+        playConfiguredSound();
+      }
+      return;
+    }
+    setLineDrafts(rest);
+    // อีกเครื่องส่ง/ทิ้งร่างที่เครื่องนี้กรอกค้างไว้
+    if (activeLineDraft?.id === row.id && currentUser && row.data?.doneBy !== currentUser.name) {
+      activeLineDraft = null;
+      showToast('ใบงานจาก LINE นี้มีคนจัดการแล้ว',
+        row.data?.status === 'used' ? `${row.data.doneBy || 'อีกเครื่อง'} ส่งเป็น${row.data.jobLabel || 'ใบงาน'}แล้ว ตรวจก่อนส่งซ้ำ` : `${row.data.doneBy || 'อีกเครื่อง'} เลือกไม่ใช้ใบงานนี้`);
+    }
+  }
+
+  function ensureLineDraftChannel() {
+    if (!canSeeLineDrafts()) { stopLineDraftChannel(); return; }
+    if (lineDraftChannel) return;
+    const ch = sb.channel(`jt-line-drafts-${Date.now().toString(36)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'job_drafts' }, (payload) => {
+        if (lineDraftChannel === ch) onLineDraftChange(payload);
+      })
+      .subscribe((status) => {
+        if (lineDraftChannel === ch && status === 'SUBSCRIBED') fetchLineDrafts();
+      });
+    lineDraftChannel = ch;
+  }
+
+  function stopLineDraftChannel() {
+    const ch = lineDraftChannel;
+    lineDraftChannel = null;
+    if (ch) detachChannel(ch);
+  }
+
+  // ต่อสาย realtime ใหม่ (หรือเพิ่งเข้าระบบ): เริ่มฟังใหม่และโหลดรายการล่าสุด
+  function restartLineDraftWatch() {
+    stopLineDraftChannel();
+    if (canSeeLineDrafts()) ensureLineDraftChannel();
+    else setLineDrafts([]);
+  }
+
+  function resetLineDraftsOnLogout() {
+    stopLineDraftChannel();
+    lineDraftsFetchSeq++;
+    lineDrafts = [];
+    activeLineDraft = null;
+    renderLineDraftBanner();
+    closeModal('lineDraftsModal');
+  }
+
   function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
   function savePreferences() {
