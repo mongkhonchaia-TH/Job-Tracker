@@ -133,7 +133,7 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
     return { n: srcs.length, ok: files.filter(f => f && f.size > 100 && f.type === 'image/jpeg').length };
   }, jobId);
   record('LINE share: every linked photo can be turned into a file', share.n === 3 && share.ok === 3, JSON.stringify(share));
-  // closed job: LINE gets a drawn picture of the job ticket first, then the job's own photo + the close photo (not the chat photo), plus the summary text
+  // closed job: LINE gets a drawn picture of the job ticket first, then the job's own photo + the close photo (not the chat photo), and no summary text
   const modal = await B.page.evaluate(async (id) => {
     const job = jobs.find(j => j.id === id);
     const saveShare = navigator.share; navigator.share = undefined;
@@ -147,14 +147,11 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
       ticket: /^data:image\/jpeg/.test(shown[0] || '') && document.querySelectorAll('#lineShareImagesBox span')[1]?.textContent === 'ใบงาน',
       ticketSrc: shown[0],
       noChatPhoto: !shown.includes(safeMediaSrc((job.notes || []).find(n => n.image).image)), label,
-      text: /รายละเอียด: ปลั๊กเสีย/.test(document.getElementById('lineShareTextPreview').value),
-      // only label / booth / category / (schedule) / details: no status, creator, acceptor or closer
-      onlyFour: (() => { const t = document.getElementById('lineShareTextPreview').value.split('\n');
-        return t[0] === `📋 ${job.jobLabel}` && t.length <= 4 && !t.some(l => l.startsWith('⏰'))
-          && t.every(l => /^(📋|📍 บูธ:|🏷️ ประเภท:|📝 รายละเอียด:)/.test(l)); })() };
+      noText: document.getElementById('lineShareTextPreview').value === '' && document.getElementById('lineShareTextPreview').classList.contains('hidden') && document.getElementById('lineShareTextLabel').classList.contains('hidden')
+        && document.getElementById('lineShareCopyTextBtn').classList.contains('hidden') };
   }, jobId);
   const ticketSrc = modal.ticketSrc; delete modal.ticketSrc;
-  record('LINE share of a closed job: ticket picture + job photo + close photo (no chat photo), with the summary text', modal.open && modal.imgs === 3 && modal.ticket && modal.isJobPhoto && modal.noChatPhoto && modal.text && modal.onlyFour && modal.label === 'แชร์รูปเข้า LINE (3 รูป)', JSON.stringify(modal));
+  record('LINE share of a closed job: ticket picture + job photo + close photo (no chat photo), no summary text', modal.open && modal.imgs === 3 && modal.ticket && modal.isJobPhoto && modal.noChatPhoto && modal.noText && modal.label === 'แชร์รูปเข้า LINE (3 รูป)', JSON.stringify(modal));
   if (ticketSrc && process.env.SHOT_DIR) require('fs').writeFileSync(require('path').join(process.env.SHOT_DIR, 'line-ticket.jpg'), Buffer.from(ticketSrc.split(',')[1], 'base64'));
   const ticketSize = await B.page.evaluate((src) => new Promise(r => { const im = new Image(); im.onload = () => r([im.naturalWidth, im.naturalHeight]); im.onerror = () => r(null); im.src = src; }), ticketSrc);
   record('ticket picture is a readable 1080-wide image', !!ticketSize && ticketSize[0] === 1080 && ticketSize[1] > 400, JSON.stringify(ticketSize));
@@ -162,12 +159,12 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   // a scheduled job also gets the date/time line, between category and details
   const sched = await B.page.evaluate(async (id) => {
     const job = jobs.find(j => j.id === id);
-    const keep = [job.scheduledDate, job.scheduledTime];
-    job.scheduledDate = '2026-12-10'; job.scheduledTime = '09:30';
+    const keep = [job.scheduledDate, job.scheduledTime, job.status];
+    job.scheduledDate = '2026-12-10'; job.scheduledTime = '09:30'; job.status = 'กำลังทำ';
     const saveShare = navigator.share; navigator.share = undefined;
     await shareJobToLine(id);
     navigator.share = saveShare;
-    [job.scheduledDate, job.scheduledTime] = keep;
+    [job.scheduledDate, job.scheduledTime, job.status] = keep;
     await new Promise(r => setTimeout(r, 300));
     const t = document.getElementById('lineShareTextPreview').value.split('\n');
     document.getElementById('lineShareModal').classList.add('hidden');
@@ -175,7 +172,7 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   }, jobId);
   record('LINE share: scheduled job adds the date/time line', (() => { const i = sched.indexOf('⏰ วัน/เวลานัดหมาย: 10 ธ.ค. 69 เวลา 09:30 น.');
     return i > 0 && sched.length <= 5 && sched[i - 1].startsWith('🏷️ ประเภท:') && sched[i + 1]?.startsWith('📝 รายละเอียด:'); })(), JSON.stringify(sched));
-  // phone share sheet (navigator.share): ticket picture + job photo + close photo, with the text
+  // phone share sheet (navigator.share): ticket picture + job photo + close photo, no text
   const native = await B.page.evaluate(async (id) => {
     const save = [navigator.share, navigator.canShare];
     let got = null;
@@ -186,7 +183,24 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
     [navigator.share, navigator.canShare] = save;
     return got;
   }, jobId);
-  record('phone share sheet gets the ticket picture + job photo + close photo + text', native && native.files === 3 && native.text, JSON.stringify(native));
+  record('phone share sheet gets the ticket picture + job photo + close photo, no text', native && native.files === 3 && !native.text, JSON.stringify(native));
+  // a job not closed yet: still the summary text (only label / booth / category / details) with the job photo
+  const openText = await B.page.evaluate(async (id) => {
+    const job = jobs.find(j => j.id === id);
+    const keep = job.status; job.status = 'กำลังทำ';
+    const save = [navigator.share, navigator.canShare];
+    let got = null;
+    navigator.canShare = () => true;
+    navigator.share = async (d) => { got = { files: (d.files || []).length, text: d.text || '' }; };
+    await shareJobToLine(id);
+    await new Promise(r => setTimeout(r, 300));
+    [navigator.share, navigator.canShare] = save;
+    job.status = keep;
+    const t = (got && got.text || '').split('\n');
+    return { files: got && got.files, ok: t[0] === `📋 ${job.jobLabel}` && t.length <= 4 && /รายละเอียด: ปลั๊กเสีย/.test(got.text)
+      && t.every(l => /^(📋|📍 บูธ:|🏷️ ประเภท:|📝 รายละเอียด:)/.test(l)) };
+  }, jobId);
+  record('LINE share of a job not closed yet: job photo + the summary text as before', openText.files === 1 && openText.ok, JSON.stringify(openText));
   // the same job before it was closed (still open): only the job photo, even if a close photo is there
   const openShare = await B.page.evaluate(async (id) => {
     const job = jobs.find(j => j.id === id);

@@ -715,10 +715,10 @@
       <button onclick="downloadAllLineShareImages()" class="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">บันทึกรูปทั้งหมดรวดเดียว</button>
     </div>
     <div id="lineShareImagesBox" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3"></div>
-    <label class="block text-xs font-semibold mb-1">ข้อความสรุป (คัดลอกอัตโนมัติแล้ว)</label>
+    <label id="lineShareTextLabel" class="block text-xs font-semibold mb-1">ข้อความสรุป (คัดลอกอัตโนมัติแล้ว)</label>
     <textarea id="lineShareTextPreview" rows="4" readonly class="w-full p-2.5 rounded-xl glass-input text-xs mb-3"></textarea>
     <div class="flex flex-wrap gap-2 justify-end">
-      <button onclick="copyLineShareText()" class="px-4 py-2 rounded-xl bg-tint-50 hover:bg-tint-100 text-slate-800 text-xs font-semibold">คัดลอกข้อความอีกครั้ง</button>
+      <button id="lineShareCopyTextBtn" onclick="copyLineShareText()" class="px-4 py-2 rounded-xl bg-tint-50 hover:bg-tint-100 text-slate-800 text-xs font-semibold">คัดลอกข้อความอีกครั้ง</button>
       <a id="lineShareWebLink" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white text-xs font-bold">เปิด LINE เพื่อวางส่ง ↗</a>
     </div>
   </div>
@@ -5509,7 +5509,7 @@
     if (files.length === 0 || !navigator.share) return;
     try {
       await navigator.share({ files });
-      showToast('ส่งรูปภาพเข้า LINE สำเร็จ', 'สามารถกดวางข้อความสรุปต่อท้ายในแชท LINE ได้เลย');
+      showToast('ส่งรูปภาพเข้า LINE สำเร็จ', currentLineShareContext.textLines ? 'สามารถกดวางข้อความสรุปต่อท้ายในแชท LINE ได้เลย' : 'รูปแรกเป็นใบงาน ตามด้วยรูปใบงานและรูปปิดงาน');
     } catch (err) {
       if (err.name !== 'AbortError') {
         showToast('เบราว์เซอร์นี้ไม่รองรับแชร์ไฟล์โดยตรง', 'กรุณากดปุ่มคัดลอกรูปนี้แล้ววาง (Ctrl+V) ใน LINE');
@@ -5610,9 +5610,11 @@
       try { ticketSrc = await makeJobTicketImage(job); } catch (e) {}
       photos = photos.filter(p => !p.ticket || ticketSrc).map(p => p.ticket ? { ...p, src: ticketSrc } : p);
     }
-    currentLineShareContext = { job, photos, textLines };
+    // มีรูปใบงานที่วาดให้แล้ว (ใบที่ปิดงานพร้อมรูปปิดงาน): ส่งแค่รูป ไม่ส่งข้อความสรุปซ้ำ
+    const picturesOnly = photos.some(p => p.ticket);
+    currentLineShareContext = { job, photos, textLines: picturesOnly ? '' : textLines };
 
-    copyTextToClipboard(textLines);
+    if (!picturesOnly) copyTextToClipboard(textLines);
 
     if (photos.length === 0) {
       window.open(`https://line.me/R/msg/text/?${encodeURIComponent(textLines)}`, '_blank', 'noopener,noreferrer');
@@ -5624,7 +5626,7 @@
     if (files.length > 0 && navigator.share && navigator.canShare) {
       let canShareCombined = false;
       let canShareFilesOnly = false;
-      try { canShareCombined = navigator.canShare({ files, text: textLines }); } catch (e) {}
+      if (!picturesOnly) { try { canShareCombined = navigator.canShare({ files, text: textLines }); } catch (e) {} }
       try { canShareFilesOnly = navigator.canShare({ files }); } catch (e) {}
 
       if (canShareCombined || canShareFilesOnly) {
@@ -5633,16 +5635,16 @@
           : navigator.share({ files });
 
         sharePromise.then(() => {
-          showToast(`ส่งรูปภาพ ${files.length} รูปไป LINE แล้ว`, 'ข้อความสรุปถูกคัดลอกไว้ในคลิปบอร์ดพร้อมวางต่อท้าย');
+          showToast(`ส่งรูปภาพ ${files.length} รูปไป LINE แล้ว`, picturesOnly ? 'รูปแรกเป็นใบงาน ตามด้วยรูปใบงานและรูปปิดงาน' : 'ข้อความสรุปถูกคัดลอกไว้ในคลิปบอร์ดพร้อมวางต่อท้าย');
         }).catch((err) => {
           if (err && err.name === 'AbortError') return;
-          openLineShareHelperModal(job, photos, textLines, true);
+          openLineShareHelperModal(job, photos, picturesOnly ? '' : textLines, true);
         });
         return;
       }
     }
 
-    openLineShareHelperModal(job, photos, textLines, false);
+    openLineShareHelperModal(job, photos, picturesOnly ? '' : textLines, false);
   }
 
   async function openLineShareHelperModal(job, photos, textLines, hasNativeShareFallback) {
@@ -5651,6 +5653,9 @@
     document.getElementById('lineShareImgTotal').textContent = photos.length;
     document.getElementById('lineShareTextPreview').value = textLines;
     document.getElementById('lineShareWebLink').href = `https://line.me/R/msg/text/?${encodeURIComponent(textLines)}`;
+    // ส่งแค่รูป (ใบที่ปิดงานแล้ว มีรูปใบงานที่วาดให้): ซ่อนข้อความสรุป
+    ['lineShareTextLabel', 'lineShareTextPreview'].forEach(id => document.getElementById(id).classList.toggle('hidden', !textLines));
+    document.getElementById('lineShareCopyTextBtn').classList.toggle('hidden', !textLines);
 
     const nativeBtn = document.getElementById('lineNativeShareBtn');
     if (nativeBtn) {
@@ -5659,7 +5664,7 @@
 
     document.getElementById('lineShareHint').textContent = firstCopied
       ? `คัดลอก "รูปที่ 1" ลงคลิปบอร์ดแล้ว! ไปกดวาง (Ctrl+V) ใน LINE ได้เลย จากนั้นกดปุ่ม "คัดลอกรูปนี้" ของรูปถัดไปทีละใบ หรือกด "บันทึกรูปทั้งหมดรวดเดียว" เพื่อส่งทั้ง ${photos.length} รูป`
-      : `คัดลอกข้อความสรุปแล้ว สามารถกดปุ่ม "คัดลอกรูปนี้" เพื่อวาง (Ctrl+V) ส่งเป็นรูปเข้า LINE ทีละใบ หรือกด "บันทึกรูปทั้งหมดรวดเดียว"`;
+      : `${textLines ? 'คัดลอกข้อความสรุปแล้ว ' : ''}สามารถกดปุ่ม "คัดลอกรูปนี้" เพื่อวาง (Ctrl+V) ส่งเป็นรูปเข้า LINE ทีละใบ หรือกด "บันทึกรูปทั้งหมดรวดเดียว"`;
 
     document.getElementById('lineShareImagesBox').innerHTML = photos.map((p, i) => `
       <div class="flex flex-col items-center gap-1.5 border p-2 rounded-2xl glass-sub">
