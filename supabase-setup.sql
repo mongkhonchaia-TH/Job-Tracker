@@ -1001,6 +1001,26 @@ grant execute on function public.line_handoff_put(text, text, text) to anon, aut
 grant execute on function public.line_handoff_take(text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
+-- 14) ลบของเก่าที่หน้าเว็บไม่ได้ใช้แล้ว (จากระบบรุ่นแรก) รันซ้ำได้ ไม่แตะใบงาน แชท รูป
+--    - ดัชนีซ้ำ (เหลือตัวที่ข้อ 3 สร้าง) และดัชนีของคอลัมน์เก่าที่ไม่เคยถูกใช้
+--    - ปุ่มรีเซ็ตแบบเก่า reset_all: ใครก็เรียกได้ ลบทุกอย่างทันที ไม่มีสำเนาสำรอง ไม่ล็อกเมื่อใส่ PIN ผิด
+--      (หน้าเว็บใช้ reset_all_workspace_data ในข้อ 7 แทน) พร้อม PIN เก่า (app_secrets) และตัวนับเลขแบบเก่า
+--    - ตารางแชทในใบงานแบบเก่า job_chats (แชทในใบงานเก็บอยู่ในใบงานแล้ว)
+-- ---------------------------------------------------------------------
+drop index if exists public.idx_jobs_created_at;
+drop index if exists public.idx_chat_messages_created_at;
+drop index if exists public.idx_jobs_status;
+drop index if exists public.idx_jobs_ticket_no;
+drop index if exists public.idx_jobs_updated_at;
+drop index if exists public.idx_chat_messages_job_id;
+drop function if exists public.reset_all(text);
+drop function if exists public.check_reset_pin(text);
+drop function if exists public.next_job_seq(text);
+drop table if exists public.app_secrets;
+drop table if exists public.job_counters;
+drop table if exists public.job_chats;
+
+-- ---------------------------------------------------------------------
 -- 12) ตรวจผล
 -- ---------------------------------------------------------------------
 do $$
