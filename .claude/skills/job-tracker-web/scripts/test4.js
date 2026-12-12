@@ -261,6 +261,35 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   record('reset: photo folders older than 14 days deleted', !keys.some(k => k.includes(day(20))), keys.filter(k => k.includes(day(20))).join(','));
   record('reset: newer photos and avatars kept', keys.includes(`media/${day(10)}/mid.jpg`) && keys.includes('avatars/old-avatar.jpg') && keys.some(k => k.includes(day(0))));
 
+  // 11) picking photos: one unreadable file among several, a very tall picture, an empty picture from the browser
+  const pick = await A.page.evaluate(async () => {
+    const jpg = async (w, h, c) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, w, h); return new Promise(r => cv.toBlob(b => r(new File([b], 'p.jpg', { type: 'image/jpeg' })), 'image/jpeg', 0.8)); };
+    const wait = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms && !fn()) await new Promise(r => setTimeout(r, 50)); };
+    const bad = new File([new TextEncoder().encode('not a picture')], 'broken.jpg', { type: 'image/jpeg' });
+    setJobMode('photo'); newJobImages = []; renderImagePreviews('new');
+    handleJobFiles({ target: { files: [await jpg(320, 240, '#c33'), bad, await jpg(320, 240, '#3c3')], value: 'x' } }, 'new');
+    await wait(() => newJobImages.length >= 2, 6000);
+    await new Promise(r => setTimeout(r, 300));
+    const multi = { n: newJobImages.length, busy: activeCompressions };
+    newJobImages = []; renderImagePreviews('new');
+    // long screenshot narrower than the resize width: iPhone can't draw more than ~16.7 MP, so it must be made smaller
+    const tall = await jpg(1080, 18000, '#eef');
+    const out = await new Promise(r => compressImage(tall, 1280, 0.8, r));
+    const im = new Image(); im.src = out; await im.decode();
+    const tallMp = im.naturalWidth * im.naturalHeight / 1e6;
+    // the browser hands back an empty picture (what iPhone does when out of canvas memory): not attached
+    const orig = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.toDataURL = function () { return 'data:,'; };
+    let got = null;
+    compressImage(await jpg(200, 150, '#333'), 1280, 0.8, (v) => { got = v; });
+    await wait(() => activeCompressions === 0, 3000);
+    HTMLCanvasElement.prototype.toDataURL = orig;
+    return { multi, tallMp, tallH: im.naturalHeight, emptyGot: got, emptyBusy: activeCompressions };
+  });
+  record('3 photos picked, middle one unreadable: the other 2 are still attached', pick.multi.n === 2 && pick.multi.busy === 0, JSON.stringify(pick.multi));
+  record('very tall picture is reduced to about 8 MP (iPhone can draw it)', pick.tallMp <= 8.05 && pick.tallH > 5000, pick.tallMp.toFixed(3) + ' MP'); // a pixel of rounding is fine: the iPhone limit is ~16.7 MP
+  record('empty picture from the browser is not attached, nothing left busy', pick.emptyGot === null && pick.emptyBusy === 0, JSON.stringify(pick));
+
   const errs = [A, B, C].flatMap(d => d.errors).filter(e => !/Failed to load resource|ERR_CONNECTION_RESET|net::/.test(e));
   console.log('\nUnexpected errors:', errs.slice(0, 10));
   const fails = results.filter(r => !r.ok);

@@ -4459,7 +4459,7 @@
         compressImage(file, maxWidth, quality, (base64) => {
           onEachBase64(base64);
           requestAnimationFrame(() => resolve());
-        });
+        }, resolve); // รูปไหนอ่านไม่ได้ ข้ามไปรูปถัดไป (เดิมรูปที่เหลือหายหมด)
       });
     }
   }
@@ -8380,7 +8380,31 @@
     }
   }
 
-  function compressImage(file, maxWidth, quality, callback) {
+  // รูปที่ย่อแล้วใหญ่สุด 8 ล้านพิกเซล: iPhone วาดภาพเกินราว 16.7 ล้านพิกเซลไม่ได้ (ได้ภาพว่าง)
+  // เช่น ภาพแคปหน้าจอยาวๆ ที่แคบกว่าขนาดย่อ จึงย่อตามพื้นที่ภาพด้วย ไม่ใช่แค่ความกว้าง
+  const PHOTO_MAX_PIXELS = 8000000;
+  // วาดรูปเป็น JPEG ตามขนาดที่ย่อแล้ว ได้ null ถ้าเครื่องวาดไม่ได้ (หน่วยความจำภาพเต็ม/ภาพใหญ่เกิน)
+  function drawPhotoJpeg(src, srcW, srcH, maxWidth, quality) {
+    const scale = Math.min(1, maxWidth / srcW, Math.sqrt(PHOTO_MAX_PIXELS / (srcW * srcH)));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(srcW * scale));
+    canvas.height = Math.max(1, Math.round(srcH * scale));
+    try {
+      const g = canvas.getContext('2d');
+      if (!g) return null;
+      g.drawImage(src, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      return /^data:image\/jpeg;base64,./.test(dataUrl) ? dataUrl : null;
+    } catch (e) {
+      return null;
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+
+  // onFail: เรียกเมื่อรูปนี้ใช้ไม่ได้ (ให้คิวเลือกหลายรูปไปต่อรูปถัดไป)
+  function compressImage(file, maxWidth, quality, callback, onFail) {
     updateCompressionState(1);
     compressionQueue = compressionQueue.then(async () => {
       let done = false;
@@ -8389,22 +8413,18 @@
         done = true;
         updateCompressionState(-1);
         if (result) callback(result);
+        else if (onFail) onFail();
       };
 
       try {
         if (typeof createImageBitmap === 'function') {
           const bitmap = await createImageBitmap(file);
-          const scale = Math.min(1, maxWidth / bitmap.width);
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(bitmap.width * scale);
-          canvas.height = Math.round(bitmap.height * scale);
-          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const dataUrl = drawPhotoJpeg(bitmap, bitmap.width, bitmap.height, maxWidth, quality);
           bitmap.close();
-          const dataUrl = canvas.toDataURL('image/jpeg', quality);
-          canvas.width = 0;
-          canvas.height = 0;
-          finish(dataUrl);
-          return;
+          if (dataUrl) {
+            finish(dataUrl);
+            return;
+          }
         }
       } catch (e) {}
 
@@ -8413,15 +8433,9 @@
         reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const scale = Math.min(1, maxWidth / img.width);
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-            const dataUrl = canvas.toDataURL('image/jpeg', quality);
-            canvas.width = 0;
-            canvas.height = 0;
+            const dataUrl = drawPhotoJpeg(img, img.width, img.height, maxWidth, quality);
             finish(dataUrl);
+            if (!dataUrl) showToast('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้', 'กรุณาลองเลือกไฟล์รูปภาพอื่น');
             resolve();
           };
           img.onerror = () => {

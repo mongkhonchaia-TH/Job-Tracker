@@ -3,7 +3,7 @@
 #   test.js   core features across 3 devices (jobs, chat, accept, close, sync, offline, mobile)
 #   test2.js  edge cases (simultaneous notes, offline start, reload, appointment alert, failed reset)
 #   test3.js  reset PIN checked by the database, unique job numbers
-#   test4.js  photos stored in Supabase Storage + fallbacks, LINE share, cleanup on reset
+#   test4.js  photos stored in Supabase Storage + fallbacks, LINE share, cleanup on reset, picking several/broken/very tall photos
 #   test5.js  installable app (manifest, icons, service worker, offline open)
 #   test6.js  push notifications (enable/banner, save device, re-save on open/return, logout race, iPhone steps, service worker show/tap)
 #   test-line-parse.js  reading a job copied/shared from LINE: booth, category, appointment time (no browser)
