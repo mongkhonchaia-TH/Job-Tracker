@@ -29,7 +29,6 @@
 --   11. แจ้งเตือนแบบพุช (เด้งบนมือถือแม้ปัดแอปออก) เปิด pg_net และ pg_cron ให้เอง
 --   12. ตรวจผลและแสดงสรุปท้ายไฟล์
 --   13. ที่ฝากชื่อ/รูปจาก LINE ชั่วคราว (ล็อกอินด้วย LINE บน iPhone แอปหน้าจอโฮม)
---   14. บอท LINE รับใบงานเข้าเว็บเป็นร่าง (ตาราง job_drafts) ให้ Counter กดยืนยัน
 --
 --  เปลี่ยนรหัสรีเซ็ต / กู้คืนข้อมูลหลังรีเซ็ต: ดูคำสั่งในข้อ 5 และข้อ 7
 -- =====================================================================
@@ -870,7 +869,6 @@ declare
   v_chat  jsonb;
   v_alert jsonb;
   v_note  jsonb;
-  v_draft jsonb;
   v_subs  jsonb;
   v_n     int;
 begin
@@ -886,12 +884,6 @@ begin
              'hasImage', coalesce(data->>'image', '') <> '', 'timestamp', data->>'timestamp')
       into v_chat
       from public.chat_messages where id = e.ref;
-  elsif e.kind = 'line_draft' then
-    select jsonb_build_object(
-             'groupName', data->>'groupName', 'senderName', data->>'senderName', 'text', data->>'text',
-             'images', jsonb_array_length(coalesce(data->'images', '[]'::jsonb)))
-      into v_draft
-      from public.job_drafts where id = e.ref;
   elsif e.kind = 'followup' then
     select jsonb_build_object(
              'sender', data->>'sender', 'message', data->>'message', 'jobId', data->>'jobId',
@@ -921,7 +913,7 @@ begin
   return jsonb_build_object(
     'id', e.id, 'kind', e.kind, 'ref', e.ref, 'actor', e.actor,
     'age_ms', (extract(epoch from (now() - e.created_at)) * 1000)::bigint,
-    'job', v_job, 'chat', v_chat, 'alert', v_alert, 'note', v_note, 'draft', v_draft, 'subs', v_subs,
+    'job', v_job, 'chat', v_chat, 'alert', v_alert, 'note', v_note, 'subs', v_subs,
     'vapid', (select jsonb_build_object(
                 'publicKey', max(value) filter (where key = 'push_vapid_public'),
                 'privateKey', max(value) filter (where key = 'push_vapid_private'),
@@ -1007,237 +999,6 @@ revoke all on function public.line_handoff_put(text, text, text) from public;
 revoke all on function public.line_handoff_take(text) from public;
 grant execute on function public.line_handoff_put(text, text, text) to anon, authenticated;
 grant execute on function public.line_handoff_take(text) to anon, authenticated;
-
--- ---------------------------------------------------------------------
--- 14) บอท LINE รับใบงานเข้าเว็บ (Edge Function "line-webhook")
---    - เชิญบอทเข้ากลุ่ม LINE แล้ว "ตอบกลับ" ข้อความ/รูปใบงานด้วยคำว่า ใบงาน (หรือพิมพ์ #ใบงาน ตามด้วยรายละเอียด)
---    - ข้อความและรูปในกลุ่มถูกจดไว้ 3 วัน (private.line_inbox) เพื่อให้หาข้อความที่ตอบกลับเจอ
---      (เก็บแค่ตัวหนังสือกับเลขรูป ไม่เก็บไฟล์รูป ลบเองเมื่อเกิน 3 วัน)
---    - ใบงานที่ได้เป็น "ร่าง" ในตาราง public.job_drafts ให้กลุ่ม Counter ตรวจแล้วกดส่งในเว็บ
---      หน้าเว็บอ่านได้ และเปลี่ยนเป็น "ใช้แล้ว / ไม่ใช้" ได้ทางฟังก์ชันเท่านั้น (เพิ่ม/แก้/ลบเองไม่ได้)
---      ร่างที่เก่ากว่า 7 วันถูกลบเอง
---    - ร่างใหม่: แจ้งเตือนแบบพุชถึงกลุ่ม Counter (ใช้ระบบในข้อ 11)
--- ---------------------------------------------------------------------
-create table if not exists private.line_inbox (
-  message_id text primary key,
-  chat_id    text not null,
-  user_id    text not null default '',
-  type       text not null,
-  body       text not null default '',
-  set_id     text,
-  set_index  int,
-  set_total  int,
-  created_at timestamptz not null default now()
-);
-create index if not exists line_inbox_set_idx on private.line_inbox (chat_id, set_id) where set_id is not null;
-create index if not exists line_inbox_created_at_idx on private.line_inbox (created_at);
-revoke all on table private.line_inbox from public, anon, authenticated;
-
-create table if not exists public.job_drafts (
-  id         text primary key,
-  data       jsonb not null default '{}'::jsonb,
-  created_at bigint not null default (extract(epoch from now()) * 1000)::bigint
-);
-create index if not exists job_drafts_created_at_idx on public.job_drafts (created_at desc);
-
-alter table public.job_drafts enable row level security;
-drop policy if exists job_drafts_select on public.job_drafts;
-create policy job_drafts_select on public.job_drafts
-  for select to anon, authenticated using (true);
-revoke all on public.job_drafts from anon, authenticated;
-grant select on public.job_drafts to anon, authenticated;
-grant all on public.job_drafts to service_role;
-
--- ตัวรับข้อความ LINE เรียก: จดข้อความ/รูปในกลุ่ม
-create or replace function public.line_inbox_put(p_row jsonb)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if coalesce(p_row->>'message_id', '') = '' or coalesce(p_row->>'chat_id', '') = ''
-     or coalesce(p_row->>'type', '') not in ('text', 'image') then
-    return;
-  end if;
-  insert into private.line_inbox (message_id, chat_id, user_id, type, body, set_id, set_index, set_total)
-  values (left(p_row->>'message_id', 64), left(p_row->>'chat_id', 64), left(coalesce(p_row->>'user_id', ''), 64),
-          p_row->>'type', left(coalesce(p_row->>'body', ''), 4000), nullif(left(p_row->>'set_id', 100), ''),
-          case when p_row->>'set_index' ~ '^\d{1,4}$' then (p_row->>'set_index')::int end,
-          case when p_row->>'set_total' ~ '^\d{1,4}$' then (p_row->>'set_total')::int end)
-  on conflict (message_id) do nothing;
-  delete from private.line_inbox where created_at < now() - interval '3 days';
-end;
-$$;
-
--- ตัวรับข้อความ LINE เรียก: ข้อความที่ถูกตอบกลับ (ถ้าเป็นรูปชุด ได้ทั้งชุด)
-create or replace function public.line_inbox_take(p_chat_id text, p_message_id text)
-returns jsonb
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  with m as (
-    select * from private.line_inbox where message_id = p_message_id and chat_id = p_chat_id
-  ), r as (
-    select * from m
-    union
-    select i.* from private.line_inbox i join m on m.set_id is not null and i.chat_id = m.chat_id and i.set_id = m.set_id
-  )
-  select coalesce(jsonb_agg(to_jsonb(r) - 'created_at' order by r.set_index nulls first, r.message_id), '[]'::jsonb)
-  from r;
-$$;
-
--- ตัวรับข้อความ LINE เรียก: สร้างร่างใบงาน หรือเพิ่มเข้าร่างเดิมของคนเดียวกันในกลุ่มเดียวกันภายใน 3 นาที
---   คืน { id, data, merged } หรือ { duplicate: true } เมื่อ LINE ส่งข้อความเดิมซ้ำ
-create or replace function public.line_draft_save(
-  p_chat_id text, p_user_id text, p_cmd_id text, p_group_name text, p_sender_name text,
-  p_text text, p_images jsonb)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  now_ms  bigint := (extract(epoch from now()) * 1000)::bigint;
-  v_cmd   text := left(coalesce(p_cmd_id, ''), 64);
-  v_text  text := left(btrim(coalesce(p_text, '')), 4000);
-  v_imgs  jsonb;
-  v_old   text;
-  d       public.job_drafts;
-  v_data  jsonb;
-  v_id    text;
-begin
-  select coalesce(jsonb_agg(x order by o), '[]'::jsonb) into v_imgs
-    from (select x, o from jsonb_array_elements_text(
-            case when jsonb_typeof(p_images) = 'array' then p_images else '[]'::jsonb end) with ordinality t(x, o)
-          where x ~ '^https://' and length(x) <= 1000
-          order by o limit 20) s;
-
-  -- ทีละคำสั่งต่อคนต่อกลุ่ม: ตอบกลับติดกันเร็วๆ จะไม่กลายเป็นสองร่าง
-  perform pg_advisory_xact_lock(hashtext('line_draft:' || coalesce(p_chat_id, '') || ':' || coalesce(p_user_id, '')));
-
-  delete from public.job_drafts where created_at < now_ms - 7 * 86400000;
-
-  if v_cmd <> '' and exists (select 1 from public.job_drafts where data->'cmdIds' ? v_cmd) then
-    return jsonb_build_object('duplicate', true);
-  end if;
-
-  select * into d from public.job_drafts
-   where data->>'status' = 'pending'
-     and data->>'chatId' = coalesce(p_chat_id, '')
-     and data->>'lineUserId' = coalesce(p_user_id, '')
-     and (case when data->>'updatedAt' ~ '^\d{1,15}$' then (data->>'updatedAt')::bigint else 0 end) > now_ms - 180000
-   order by created_at desc
-   limit 1
-   for update;
-
-  if found then
-    v_old := coalesce(d.data->>'text', '');
-    v_data := d.data || jsonb_build_object(
-      'text', case
-                when v_text = '' then v_old
-                when v_old = '' then v_text
-                when position(v_text in v_old) > 0 then v_old
-                else left(v_old || E'\n' || v_text, 4000)
-              end,
-      'images', (select coalesce(jsonb_agg(u order by o), '[]'::jsonb)
-                   from (select u, min(o) as o
-                           from (select x as u, o from jsonb_array_elements_text(coalesce(d.data->'images', '[]'::jsonb)) with ordinality a(x, o)
-                                 union all
-                                 select x, 1000 + o from jsonb_array_elements_text(v_imgs) with ordinality b(x, o)) z
-                          group by u
-                          order by min(o)
-                          limit 20) y),
-      'cmdIds', coalesce(d.data->'cmdIds', '[]'::jsonb) || case when v_cmd = '' then '[]'::jsonb else jsonb_build_array(v_cmd) end,
-      'groupName', coalesce(nullif(left(coalesce(p_group_name, ''), 100), ''), d.data->>'groupName', ''),
-      'senderName', coalesce(nullif(left(coalesce(p_sender_name, ''), 100), ''), d.data->>'senderName', ''),
-      'updatedAt', now_ms);
-    update public.job_drafts set data = v_data where id = d.id;
-    return jsonb_build_object('id', d.id, 'data', v_data, 'merged', true);
-  end if;
-
-  if v_text = '' and jsonb_array_length(v_imgs) = 0 then
-    return null;
-  end if;
-  v_id := 'ld_' || now_ms || '_' || substr(md5(random()::text || clock_timestamp()::text), 1, 8);
-  v_data := jsonb_build_object(
-    'source', 'line', 'status', 'pending',
-    'chatId', coalesce(p_chat_id, ''), 'lineUserId', coalesce(p_user_id, ''),
-    'groupName', left(coalesce(p_group_name, ''), 100), 'senderName', left(coalesce(p_sender_name, ''), 100),
-    'text', v_text, 'images', v_imgs,
-    'cmdIds', case when v_cmd = '' then '[]'::jsonb else jsonb_build_array(v_cmd) end,
-    'createdAt', now_ms, 'updatedAt', now_ms);
-  insert into public.job_drafts (id, data, created_at) values (v_id, v_data, now_ms);
-  return jsonb_build_object('id', v_id, 'data', v_data, 'merged', false);
-end;
-$$;
-
--- หน้าเว็บเรียก: ร่างนี้ "ใช้แล้ว" (ส่งเป็นใบงานแล้ว) หรือ "ไม่ใช้"  คืน 'ok' / 'gone' (มีคนจัดการไปก่อนแล้ว) / 'invalid'
-create or replace function public.line_draft_set_status(
-  p_id text, p_status text, p_by text, p_job_id text default '', p_job_label text default '')
-returns text
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  now_ms bigint := (extract(epoch from now()) * 1000)::bigint;
-begin
-  if p_status not in ('used', 'dismissed') then
-    return 'invalid';
-  end if;
-  update public.job_drafts
-     set data = data || jsonb_build_object(
-           'status', p_status, 'updatedAt', now_ms, 'doneAt', now_ms,
-           'doneBy', left(coalesce(p_by, ''), 100),
-           'jobId', left(coalesce(p_job_id, ''), 100), 'jobLabel', left(coalesce(p_job_label, ''), 100))
-   where id = p_id and data->>'status' = 'pending';
-  return case when found then 'ok' else 'gone' end;
-end;
-$$;
-
-revoke all on function public.line_inbox_put(jsonb) from public, anon, authenticated;
-revoke all on function public.line_inbox_take(text, text) from public, anon, authenticated;
-revoke all on function public.line_draft_save(text, text, text, text, text, text, jsonb) from public, anon, authenticated;
-grant execute on function public.line_inbox_put(jsonb) to service_role;
-grant execute on function public.line_inbox_take(text, text) to service_role;
-grant execute on function public.line_draft_save(text, text, text, text, text, text, jsonb) to service_role;
-revoke all on function public.line_draft_set_status(text, text, text, text, text) from public;
-grant execute on function public.line_draft_set_status(text, text, text, text, text) to anon, authenticated;
-
--- ร่างใหม่: แจ้งเตือนแบบพุชถึงกลุ่ม Counter
-create or replace function private.push_on_draft_insert()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  begin
-    perform private.push_queue('line_draft', new.id, '');
-  exception when others then
-    raise warning 'push_on_draft_insert: %', sqlerrm;
-  end;
-  return null;
-end;
-$$;
-
-drop trigger if exists job_drafts_push_notify on public.job_drafts;
-create trigger job_drafts_push_notify
-  after insert on public.job_drafts
-  for each row execute function private.push_on_draft_insert();
-
--- หน้าเว็บของกลุ่ม Counter ฟังร่างใหม่แบบสด
-do $$
-begin
-  if not (select puballtables from pg_publication where pubname = 'supabase_realtime')
-     and not exists (select 1 from pg_publication_tables
-                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'job_drafts') then
-    alter publication supabase_realtime add table public.job_drafts;
-  end if;
-end $$;
 
 -- ---------------------------------------------------------------------
 -- 12) ตรวจผล

@@ -322,4 +322,4 @@
   const api = { parseLineJob, findBooths, findTimes, findDate, cleanText, parseBoothItems, normalizeBooth };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LineParse = api;
-})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
+})(typeof window !== 'undefined' ? window : this);

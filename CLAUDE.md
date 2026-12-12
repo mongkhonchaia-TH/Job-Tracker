@@ -7,8 +7,6 @@ often on several devices at once. The owner is Thai and not a programmer.
 - **Live site**: GitHub Pages from `main`. Anything pushed to `main` reaches every user's phone.
 - **Backend**: Supabase project `cptxntlllvexgywlteqi` (Free plan), tables `jobs`, `chat_messages`, `online_users`
   and `system_alerts`, and photos in Storage bucket `job-media`.
-- **LINE bot**: Edge Function `line-webhook` turns job messages in LINE groups into drafts (table `job_drafts`) that a
-  Counter person confirms in the page. Setup steps for the owner: `docs/line-bot.md`.
 - **Code**: the whole app is `index.html` (HTML + inline JS), styled by a prebuilt `tailwind.css`.
 
 ## Before changing anything

@@ -165,7 +165,7 @@ self.addEventListener('notificationclick', (event) => {
       win.postMessage({ type: 'jt-open', data });
       return;
     }
-    const open = data.chat ? 'chat' : data.lineDraft ? 'drafts' : (data.jobId ? 'job:' + data.jobId : '');
+    const open = data.chat ? 'chat' : (data.jobId ? 'job:' + data.jobId : '');
     await self.clients.openWindow(scope + (open ? '?open=' + encodeURIComponent(open) : ''));
   })());
 });

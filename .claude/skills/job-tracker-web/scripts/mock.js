@@ -12,7 +12,7 @@ function createMock({ indexPath, keepLine = false }) {
     const html = fs.readFileSync(indexPath, 'utf8');
     return keepLine ? html : html.replace(/const LINE_LIFF_ID = '[^']*';/, "const LINE_LIFF_ID = '';");
   };
-  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map(), job_drafts: new Map() };
+  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map() };
   let tsCounter = Date.now();
   const sockets = new Set(); // { ws, channels: Map(topic -> {joinRef, config, pgBindings:[{id,event,schema,table}], presenceKey}) , label }
   const presence = new Map(); // topic -> Map(key -> [{socket, meta}])
@@ -293,18 +293,6 @@ function createMock({ indexPath, keepLine = false }) {
         lineHandoffs.delete(a.p_token);
         return respond(200, row && Date.now() - row.at < 15 * 60000 ? { name: row.name, picture: row.picture } : null);
       }
-      // ใบงานจากบอท LINE: หน้าเว็บเปลี่ยนสถานะร่างได้ทางนี้เท่านั้น (real DB: public.line_draft_set_status)
-      if (fn === 'line_draft_set_status' && rpcAvailable && db.job_drafts) {
-        const a = JSON.parse(request.postData() || '{}');
-        if (!['used', 'dismissed'].includes(a.p_status)) return respond(200, 'invalid');
-        const row = db.job_drafts.get(a.p_id);
-        if (!row || row.data.status !== 'pending') return respond(200, 'gone');
-        const now = Date.now();
-        const next = { ...row, data: { ...row.data, status: a.p_status, updatedAt: now, doneAt: now, doneBy: String(a.p_by || ''), jobId: String(a.p_job_id || ''), jobLabel: String(a.p_job_label || '') } };
-        db.job_drafts.set(a.p_id, next);
-        emitPg('job_drafts', 'UPDATE', next, row);
-        return respond(200, 'ok');
-      }
       return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
     }
     const table = db[p];
@@ -492,7 +480,7 @@ function createMock({ indexPath, keepLine = false }) {
     });
   }
 
-  return { db, stats, emitPg, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
 }
 
 module.exports = { createMock };
