@@ -392,6 +392,8 @@
     .jt-login-main { position: relative; z-index: 2; min-height: 100vh; min-height: 100svh; display: grid;
       grid-template-columns: minmax(0, 560px); align-content: center; gap: 26px;
       padding: calc(40px + env(safe-area-inset-top, 0px)) clamp(20px, 6vw, 88px) calc(40px + env(safe-area-inset-bottom, 0px)); }
+    /* ลากนิ้วซ้าย-ขวาเพื่อหมุนผังบูธ (เลื่อนหน้าขึ้นลงและซูมยังทำได้ตามปกติ) */
+    .jt-login-main { touch-action: pan-y pinch-zoom; }
     .jt-login-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .jt-brand { display: flex; align-items: center; gap: 12px; }
     .jt-brand b { font-size: 15px; font-weight: 600; }
@@ -3874,16 +3876,117 @@
     try {
       if (!loginGlobeCtl) loginGlobeCtl = JTBooth3D.create(document.querySelector('#loginGlobe canvas'), loginGlobePlace, {});
       loginGlobeCtl.start();
+      wireLoginPlan();
     } catch (e) {}
+  }
+  // หน้าล็อกอิน: ลากเพื่อหมุนผังบูธ เมาส์ชี้บูธแล้วบูธสว่าง แตะบูธแล้วมีใบงานวิ่งไปบูธนั้น (เป็นภาพเฉยๆ ไม่ได้ส่งใบงานจริง)
+  // กดบนกล่องล็อกอิน ปุ่ม หรือช่องกรอก: ไม่ยุ่งกับผังบูธ
+  let loginPlanWired = false;
+  function wireLoginPlan() {
+    if (loginPlanWired) return;
+    const ls = document.getElementById('loginScreen');
+    const main = ls && ls.querySelector('.jt-login-main');
+    const canvas = document.querySelector('#loginGlobe canvas');
+    if (!ls || !main || !canvas) return;
+    loginPlanWired = true;
+    let active = false;
+    const isUI = (t) => !!(t && t.closest && t.closest('button, input, select, textarea, a, label, .jt-login-card'));
+    const send = (type, e, onUI) => {
+      if (!loginGlobeCtl || !loginGlobeCtl.pointer || ls.classList.contains('hidden') || ls.classList.contains('is-leaving')) return false;
+      const r = canvas.getBoundingClientRect();
+      try { return loginGlobeCtl.pointer(type, e.clientX - r.left, e.clientY - r.top, e.pointerType, !!onUI); } catch (err) { return false; }
+    };
+    ls.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || isUI(e.target)) return;
+      active = true;
+      send('down', e);
+    });
+    ls.addEventListener('pointermove', (e) => {
+      if (!active && e.pointerType !== 'mouse') return;
+      const over = send('move', e, isUI(e.target));
+      main.style.cursor = active ? '' : (over ? 'pointer' : '');
+    });
+    window.addEventListener('pointerup', (e) => { if (active) { active = false; send('up', e); } });
+    window.addEventListener('pointercancel', (e) => { if (active) { active = false; send('cancel', e); } });
+    ls.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      active = false;
+      main.style.cursor = '';
+      send('leave', e);
+    });
   }
   function stopLoginGlobe() { if (loginGlobeCtl) loginGlobeCtl.stop(); }
   // ผังบูธบนหัวเว็บขยับ 8 วินาทีแรก (20 ภาพ/วินาที) แล้วค้างภาพไว้ ใช้งานทั้งวันไม่กินแบตเตอรี่และไม่แย่งเครื่องตอนโหลดใบงาน
   function startHeroGlobe() {
     if (!window.JTBooth3D) return;
     try {
-      if (!heroGlobeCtl) heroGlobeCtl = JTBooth3D.create(document.getElementById('heroGlobe'), heroGlobePlace, { runFor: 8000, fps: 20, tilt: 0.6 });
+      if (!heroGlobeCtl) heroGlobeCtl = JTBooth3D.create(document.getElementById('heroGlobe'), heroGlobePlace, { runFor: 8000, fps: 20, tilt: 0.6, demo: false, people: 12 });
       heroGlobeCtl.start();
+      planSeen.clear();
+      planQueue.clear();
+      clearTimeout(planTimer);
+      planTimer = 0;
+      planQueuedAt = 0;
+      planPrimed = false;
+      notePlanEvents();
     } catch (e) {}
+  }
+  // หัวเว็บเล่นตามใบงานจริง: ใบงานใหม่ (เส้นวิ่งไปบูธ สีเหลือง) ช่างรับงาน (ช่างเดินไปบูธ สีส้ม) ปิดงาน (บูธเขียว + พลุ)
+  // เล่นไม่กี่วินาทีแล้วหยุดนิ่งเหมือนเดิม ป้ายเป็นเลขบูธจริง แต่ตำแหน่งบูธในภาพเป็นภาพประกอบ
+  // ตอนเข้าระบบ: เล่นใบงานที่ยังเปิดอยู่ล่าสุดไม่เกิน 3 ใบ หลังจากนั้นเล่นเฉพาะใบที่เปลี่ยนสถานะ
+  // ใบงานยังเข้ามาเรื่อยๆ (เช่น ส่งหลายใบติดกัน): รอให้นิ่ง 1.2 วินาทีก่อนค่อยเล่น ภาพจะได้ไม่แย่งเครื่องตอนแสดงใบงาน
+  const planSeen = new Map();
+  const planQueue = new Map(); // รหัสใบงาน → [ชนิด, เลขบูธ] (เก็บไว้ไม่เกิน 6 ใบล่าสุด)
+  let planPrimed = false;
+  let planTimer = 0;
+  let planQueuedAt = 0;
+  function queuePlanPing(kind, label, id) {
+    planQueue.delete(id);
+    planQueue.set(id, [kind, label]);
+    while (planQueue.size > 6) planQueue.delete(planQueue.keys().next().value);
+    const now = Date.now();
+    if (!planQueuedAt) planQueuedAt = now;
+    clearTimeout(planTimer);
+    planTimer = setTimeout(flushPlanPings, now - planQueuedAt > 15000 ? 0 : 1200);
+  }
+  function flushPlanPings() {
+    planTimer = 0;
+    planQueuedAt = 0;
+    const items = Array.from(planQueue.entries());
+    planQueue.clear();
+    const ctl = heroGlobeCtl;
+    if (!ctl || !ctl.ping || !currentUser) return;
+    items.forEach(([id, [kind, label]]) => { try { ctl.ping(kind, label, id); } catch (e) {} });
+  }
+  function notePlanEvents() {
+    const ctl = heroGlobeCtl;
+    if (!ctl || !ctl.ping || !currentUser || !Array.isArray(jobs) || !jobs.length) return;
+    const now = Date.now();
+    const boothLabel = (j) => String(j.booth || '').trim().slice(0, 8);
+    if (!planPrimed) {
+      planPrimed = true;
+      jobs.forEach(j => { if (j && j.id != null) planSeen.set(j.id, j.status); });
+      jobs.filter(j => j && j.id != null && (j.status === 'รอรับใบงาน' || j.status === 'กำลังทำ'))
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+        .slice(0, 3).reverse()
+        .forEach(j => queuePlanPing(j.status === 'กำลังทำ' ? 'accept' : 'new', boothLabel(j), String(j.id)));
+      return;
+    }
+    for (const j of jobs) {
+      if (!j || j.id == null) continue;
+      const prev = planSeen.get(j.id);
+      if (prev === j.status) continue;
+      planSeen.set(j.id, j.status);
+      let kind = null;
+      if (prev === undefined) { if (j.status === 'รอรับใบงาน' && now - (Number(j.createdAt) || 0) < 90000) kind = 'new'; }
+      else if (j.status === 'กำลังทำ') kind = 'accept';
+      else if (j.status === 'งานเสร็จแล้ว') kind = 'done';
+      if (kind) queuePlanPing(kind, boothLabel(j), String(j.id));
+    }
+    if (planSeen.size > jobs.length + 200) {
+      const ids = new Set(jobs.map(j => j && j.id));
+      for (const k of planSeen.keys()) if (!ids.has(k)) planSeen.delete(k);
+    }
   }
   function stopHeroGlobe() { if (heroGlobeCtl) heroGlobeCtl.stop(); }
 
@@ -3927,6 +4030,7 @@
     g.style.opacity = '';
     ls.inert = true;
     ls.classList.add('is-leaving');
+    try { if (loginGlobeCtl && loginGlobeCtl.celebrate) loginGlobeCtl.celebrate(); } catch (e) {} // ไฟบูธติดเป็นคลื่น
     prepareAppEntrance();
     void ls.offsetWidth; // ให้เบราว์เซอร์เห็นสถานะเริ่มต้นก่อน การเลื่อนจึงเริ่มจากจุดเดิม
     ls.classList.add('is-go');
@@ -5978,6 +6082,7 @@
 
   function renderJobs() {
     if (!currentUser) return;
+    try { notePlanEvents(); } catch (e) {}
     if (boothHistoryIsOpen()) scheduleBoothHistoryRender();
     const container = document.getElementById('jobsList');
     if (!container) return;
