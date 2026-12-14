@@ -1,0 +1,154 @@
+// Used items at close (ของที่ใช้จริง): the close popup lists what the technician used, pre-filled from the job text,
+// saved on the job, shown on the card on every device, and totalled in booth history next to what was ordered.
+// In-memory Supabase only.
+const { chromium } = require('playwright');
+const path = require('path');
+const { createMock } = require('./mock');
+
+const indexPath = path.resolve(process.argv[2] || path.join(__dirname, '../../../../index.html'));
+const results = [];
+function record(name, ok, info = '') {
+  results.push({ name, ok, info });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  — ' + info : ''}`);
+}
+const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout, polling: 50 }).then(() => true, () => false);
+
+(async () => {
+  const mock = createMock({ indexPath });
+  const now = Date.now();
+  const min = 60000;
+  const seed = [
+    { id: 'u1', booth: 'HB21', details: 'HB21 เพิ่ม Ⓑ 15A/s (L) 1 ชุด ขึ้นหลุมเดิม' },
+    { id: 'u2', booth: 'HC12', details: 'HC12 เพิ่ม ปลั๊ก 15A 2 จุด' },
+    { id: 'u3', booth: 'HA9', details: 'HA9 ไฟดับทั้งบูธ' },
+    { id: 'u4', booth: 'HC3', details: '', mode: 'photo' },
+    { id: 'u5', booth: 'HC12', details: 'HC12 เพิ่ม ปลั๊ก 15A 2 จุด', closed: true, used: [{ name: 'ปลั๊ก 15A', qty: 3, unit: 'จุด', src: 'job' }] },
+    { id: 'u6', booth: 'HA3', details: 'HA3 ไฟดับ', closed: true, used: [{ name: 'Ⓑ 15/s', qty: 1, unit: 'ชุด', src: 'tech' }] },
+    { id: 'u7', booth: 'HD1', details: 'HD1 เพิ่ม ปลั๊ก 5A 1 จุด' }
+  ];
+  seed.forEach((s, i) => {
+    const createdAt = now - (60 - i) * min;
+    const mode = s.mode || 'text';
+    const data = { seqNumber: i + 1, jobLabel: mode === 'photo' ? `ใบงานที่ ${i + 1}` : `ใบงานพิมพ์ครั้งที่ ${i + 1}`, jobMode: mode, booth: s.booth,
+      category: 'งานเพิ่มเติม', details: s.details, scheduledDate: '', scheduledTime: '', status: s.closed ? 'งานเสร็จแล้ว' : 'กำลังทำ',
+      createdBy: 'แอน', createdByRole: 'กลุ่ม Counter', createdAt, updatedAt: createdAt + min, images: [], closeImages: [], notes: [], followUpCount: 0,
+      acceptedBy: 'ก๊อฟ', acceptedAt: createdAt + min };
+    if (s.closed) Object.assign(data, { completedBy: 'ก๊อฟ', completedAt: createdAt + 20 * min, closeNote: 'ok', usedItems: s.used });
+    mock.db.jobs.set(s.id, { id: s.id, data, created_at: new Date(createdAt).toISOString() });
+  });
+
+  const browser = await chromium.launch();
+  const errors = [];
+  async function open(name, role, viewport = { width: 1280, height: 900 }) {
+    const ctx = await browser.newContext({ viewport, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    await mock.attach(ctx, name);
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
+    page.on('dialog', d => d.accept());
+    await page.goto(mock.APP_ORIGIN + '/');
+    await page.fill('#loginName', role === 'Electrical' ? 'ก๊อฟ' : 'แอน');
+    await page.selectOption('#loginRole', role);
+    await page.locator('button.jt-go').first().evaluate(el => el.click());
+    await page.waitForSelector('#appScreen:not(.hidden)');
+    await until(page, () => document.querySelectorAll('#jobsList [data-job-card]').length === 7);
+    return page;
+  }
+  const A = await open('A', 'กลุ่ม Counter');
+  const B = await open('B', 'Electrical');
+
+  const rows = () => B.evaluate(() => [...document.querySelectorAll('#closeUsedBox [data-used-row]')].map(r => ({
+    text: r.innerText.replace(/\s+/g, ' ').trim(), qty: r.querySelector('.used-qty')?.textContent.trim() })));
+  const openClose = (id) => B.evaluate(id => openCloseJobModal(id), id);
+  const tapChip = (name) => B.evaluate(n => [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n)?.click(), name);
+  const tapRow = (i, cls) => B.evaluate(([i, cls]) => document.querySelectorAll('#closeUsedBox [data-used-row]')[i]?.querySelector(cls)?.click(), [i, cls]);
+  const closeJob = async (id) => { await B.waitForTimeout(350); await B.evaluate(id => { document.getElementById('closeJobNote').value = 'ติดตั้งแล้ว'; confirmCloseJob(); }, id); };
+  const jobOn = (page, id) => page.evaluate(id => { const j = jobs.find(x => x.id === id); return j ? { usedItems: j.usedItems, usedNone: j.usedNone } : null; }, id);
+
+  // 1) pre-filled from the job text
+  await openClose('u1');
+  let r = await rows();
+  record('prefill from job text: Ⓑ 15A/s (L) 1 ชุด, marked จากใบงาน', r.length === 1 && r[0].text.includes('Ⓑ 15A/s (L)') && r[0].qty === '1' && r[0].text.includes('ชุด') && r[0].text.includes('จากใบงาน'), JSON.stringify(r));
+  const chipNames = await B.evaluate(() => [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].map(b => b.textContent.trim()));
+  record('chips follow the CAD legend, in order', chipNames.join('|') === 'Ⓑ 15/s|Ⓑ 30/s|Ⓑ 15/T|Ⓑ 30/T|Socket 5A|Socket 15A|Socket 24 ชม.|Spotlight|Floodlight|Fluorescent|CE|อื่น ๆ พิมพ์เอง…', chipNames.join('|'));
+  record('no cable chip (owner: ตัดสายไฟออก)', !chipNames.some(n => n.includes('สาย')), chipNames.join('|'));
+
+  // 2) plus / minus
+  await tapRow(0, '.used-plus');
+  r = await rows();
+  record('plus adds 1', r[0] && r[0].qty === '2', JSON.stringify(r));
+  await tapRow(0, '.used-minus'); await tapRow(0, '.used-minus');
+  r = await rows();
+  record('minus at 1 removes the row', r.length === 0, JSON.stringify(r));
+
+  // 3) chips
+  await tapChip('Socket 15A'); await tapChip('Socket 15A');
+  r = await rows();
+  record('chip adds a row, same chip again adds 1', r.length === 1 && r[0].qty === '2' && r[0].text.includes('จุด') && r[0].text.includes('ช่างเพิ่มเอง'), JSON.stringify(r));
+
+  // 4) typed "other"
+  await tapChip('อื่น ๆ พิมพ์เอง…');
+  const otherShown = await until(B, () => { const i = document.getElementById('closeUsedOther'); return i && i.offsetParent !== null; });
+  await B.fill('#closeUsedOther', '<b>X</b>');
+  await B.press('#closeUsedOther', 'Enter');
+  r = await rows();
+  record('other: typed name added as text, unit ชิ้น', otherShown && r.length === 2 && r[1].text.includes('<b>X</b>') && r[1].text.includes('ชิ้น'), JSON.stringify(r));
+
+  // 5) reset on reopen, then save on the job
+  await B.evaluate(() => closeModal('closeJobModal'));
+  await openClose('u1');
+  r = await rows();
+  record('reopening starts again from the job text', r.length === 1 && r[0].qty === '1', JSON.stringify(r));
+  await tapChip('Socket 15A');
+  await closeJob('u1');
+  const want = JSON.stringify([{ name: 'Ⓑ 15A/s (L)', qty: 1, unit: 'ชุด', src: 'job' }, { name: 'Socket 15A', qty: 1, unit: 'จุด', src: 'tech' }]);
+  let got = await jobOn(B, 'u1');
+  record('saved on the job: usedItems', JSON.stringify(got.usedItems) === want && !got.usedNone, JSON.stringify(got));
+  const cardOnA = await until(A, () => { const el = document.querySelector('[data-job-card="u1"] .job-used'); return el && el.textContent.includes('Ⓑ 15A/s (L) × 1 ชุด') && el.textContent.includes('Socket 15A × 1 จุด'); });
+  record('card on the other device shows what was used', cardOnA, await A.evaluate(() => document.querySelector('[data-job-card="u1"] .job-used')?.textContent || 'none'));
+  got = await jobOn(A, 'u1');
+  record('other device has the same usedItems', JSON.stringify(got && got.usedItems) === want, JSON.stringify(got));
+
+  // 6) nothing readable in the text / photo job start empty
+  await openClose('u3');
+  r = await rows();
+  record('job text without items: empty list', r.length === 0, JSON.stringify(r));
+  await B.evaluate(() => { const c = document.getElementById('closeUsedNone'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  const hidden = await B.evaluate(() => { const l = document.getElementById('closeUsedList'); return !l || l.offsetParent === null; });
+  record('"ไม่ได้ใช้ของ" hides the list', hidden);
+  await closeJob('u3');
+  got = await jobOn(B, 'u3');
+  record('ticked none: usedNone true, no usedItems', got.usedNone === true && got.usedItems === undefined, JSON.stringify(got));
+  record('card says ไม่ได้ใช้ของ', await until(A, () => (document.querySelector('[data-job-card="u3"] .job-used')?.textContent || '').includes('ไม่ได้ใช้ของ')));
+
+  await openClose('u4');
+  r = await rows();
+  record('photo job: empty list', r.length === 0, JSON.stringify(r));
+  await closeJob('u4');
+  await until(B, () => jobs.find(j => j.id === 'u4')?.status === 'งานเสร็จแล้ว');
+  got = await jobOn(B, 'u4');
+  record('closed untouched with an empty list: nothing saved', got.usedItems === undefined && got.usedNone === undefined, JSON.stringify(got));
+  await until(A, () => jobs.find(j => j.id === 'u4')?.status === 'งานเสร็จแล้ว');
+  record('card has no used line', await A.evaluate(() => !document.querySelector('[data-job-card="u4"] .job-used')));
+
+  // 7) typed text stays text on the other device
+  await openClose('u7');
+  await tapChip('อื่น ๆ พิมพ์เอง…');
+  await B.fill('#closeUsedOther', '<b>X</b>');
+  await B.press('#closeUsedOther', 'Enter');
+  await closeJob('u7');
+  const escOk = await until(A, () => (document.querySelector('[data-job-card="u7"] .job-used')?.textContent || '').includes('<b>X</b>'));
+  record('typed name shown as text on the other card (no HTML)', escOk && await A.evaluate(() => !document.querySelector('[data-job-card="u7"] .job-used b:not(.used-k)')));
+
+  // 8) narrow phone
+  const P = await open('P', 'Electrical', { width: 320, height: 640 });
+  await P.evaluate(() => openCloseJobModal('u2'));
+  await P.evaluate(() => { for (const n of ['Ⓑ 30/T', 'Socket 24 ชม.', 'Fluorescent']) [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n).click(); });
+  const fit = await P.evaluate(() => { const b = document.getElementById('closeUsedBox'); return [b.scrollWidth, b.clientWidth, b.getBoundingClientRect().right, innerWidth]; });
+  record('fits a 320 px phone', fit[0] <= fit[1] && fit[2] <= fit[3], JSON.stringify(fit));
+
+  record('no page errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+  const passed = results.filter(x => x.ok).length;
+  console.log(`\n${passed}/${results.length} passed`);
+  process.exit(passed === results.length ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

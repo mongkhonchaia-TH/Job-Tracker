@@ -368,6 +368,31 @@
       #printReport table { min-width: 0; }
     }
 
+    /* ของที่ใช้จริงตอนปิดงาน */
+    .used-box { margin: 0 0 12px; padding: 12px; border-radius: 16px; background: rgba(16,185,129,.06); border: 1px solid rgba(16,185,129,.28); }
+    .used-hd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; margin-bottom: 8px; }
+    .used-hd b { font-size: 14px; color: #065F46; }
+    .used-hd small { font-size: 11.5px; color: #64748B; }
+    .used-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px 7px 10px; border-radius: 12px; background: #fff; border: 1px solid rgba(15,23,42,.08); margin-bottom: 6px; }
+    .used-nm { min-width: 0; font-weight: 600; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+    .used-nm em { display: block; font-style: normal; font-weight: 500; font-size: 11px; color: #64748B; margin-top: 1px; }
+    .used-nm em.tech { color: #B45309; }
+    .used-step { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .used-step button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(15,23,42,.12); background: #F1F5F9; font-size: 18px; font-weight: 700; color: #0F172A; line-height: 1; }
+    .used-qty { min-width: 24px; text-align: center; font-size: 16px; }
+    .used-unit { font-size: 12px; color: #475569; min-width: 26px; }
+    .used-lbl { font-size: 12px; font-weight: 600; color: #475569; margin: 8px 0 6px; }
+    .used-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .used-chips button { padding: 6px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #fff; border: 1px solid rgba(15,23,42,.14); color: #0F172A; }
+    .used-chips button.r { border-color: rgba(220,38,38,.35); color: #B91C1C; }
+    .used-chips button.b { border-color: rgba(37,99,235,.35); color: #1D4ED8; }
+    .used-chips button.g { border-color: rgba(5,150,105,.35); color: #047857; }
+    .used-other { display: flex; gap: 6px; margin-top: 8px; }
+    .used-other input { flex: 1; min-width: 0; }
+    .used-none { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: #475569; }
+    .used-none input { width: 18px; height: 18px; flex-shrink: 0; }
+    .job-used { margin-top: 8px; padding: 7px 10px; border-radius: 12px; background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.25); color: #065F46; line-height: 1.5; overflow-wrap: anywhere; }
+
     @media (prefers-reduced-motion: reduce) {
       .celebrate-card, .celebrate-card .cf, .ios-banner, .fixed.ios-sheet > *, .ios-alert > .glass-panel { animation: none !important; }
       .celebrate-card .cf { display: none; }
@@ -1169,6 +1194,19 @@
     <div class="flex flex-wrap gap-1.5 mb-2">
       <button type="button" onclick="document.getElementById('closeJobNote').value='ดำเนินการแก้ไขเรียบร้อยแล้ว'" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 border border-emerald-500/25 text-xs font-medium">แก้ไขเรียบร้อยแล้ว</button>
       <button type="button" onclick="document.getElementById('closeJobNote').value='ติดตั้งและทดสอบไฟปกติ'" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 border border-emerald-500/25 text-xs font-medium">ติดตั้งและทดสอบไฟปกติ</button>
+    </div>
+    <div id="closeUsedBox" class="used-box">
+      <div class="used-hd"><b>🧰 ของที่ใช้จริง</b><small>ดึงจากใบงานให้แล้ว · แก้จำนวนได้</small></div>
+      <div id="closeUsedPick">
+        <div id="closeUsedList"></div>
+        <div class="used-lbl">+ เพิ่มของอื่น (แตะเพื่อเพิ่ม)</div>
+        <div id="closeUsedChips" class="used-chips"></div>
+        <div id="closeUsedOtherRow" class="used-other hidden">
+          <input id="closeUsedOther" type="text" maxlength="60" placeholder="ชื่อของที่ใช้" onkeydown="if (event.key === 'Enter') { event.preventDefault(); commitCloseUsedOther(); }" class="p-2 rounded-xl glass-input text-base sm:text-sm" />
+          <button type="button" onclick="commitCloseUsedOther()" class="shrink-0 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">เพิ่ม</button>
+        </div>
+      </div>
+      <label class="used-none"><input id="closeUsedNone" type="checkbox" onchange="setCloseUsedNone(this.checked)" />ไม่ได้ใช้ของ (งานตรวจ / แก้ไฟ / ย้ายจุด)</label>
     </div>
     <label class="block text-xs font-semibold theme-muted mb-1">หมายเหตุการปิดงาน</label>
     <textarea id="closeJobNote" rows="2" onpaste="handlePasteImage(event, 'close')" placeholder="ระบุรายละเอียดการแก้ไข หรือวางรูปภาพ (Ctrl+V)..." class="w-full p-2.5 rounded-xl glass-input text-base sm:text-sm mb-3"></textarea>
@@ -5441,11 +5479,87 @@
     showToast('ส่งสัญญาณตามงานแล้ว', `แจ้งเตือนไปยังทีม Electrical ทันที`);
   }
 
+  // ==================== ของที่ใช้จริงตอนปิดงาน ====================
+  // เก็บในใบงาน: usedItems [{ name, qty, unit, src: 'job' | 'tech' }] หรือ usedNone: true (ไม่ได้ใช้ของ)
+  const USED_ITEM_CHIPS = [
+    { name: 'Ⓑ 15/s', unit: 'ชุด', tone: 'r' }, { name: 'Ⓑ 30/s', unit: 'ชุด', tone: 'r' },
+    { name: 'Ⓑ 15/T', unit: 'ชุด', tone: 'r' }, { name: 'Ⓑ 30/T', unit: 'ชุด', tone: 'r' },
+    { name: 'Socket 5A', unit: 'จุด', tone: 'b' }, { name: 'Socket 15A', unit: 'จุด', tone: 'b' },
+    { name: 'Socket 24 ชม.', unit: 'จุด', tone: 'b' },
+    { name: 'Spotlight', unit: 'ดวง', tone: 'g' }, { name: 'Floodlight', unit: 'ดวง', tone: 'g' },
+    { name: 'Fluorescent', unit: 'ดวง', tone: 'g' }, { name: 'CE', unit: 'หน่วย', tone: 'g' }
+  ];
+  let closeUsedItems = [];
+  let closeUsedNone = false;
+
+  function usedKey(name) { return String(name || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function defaultUsedItems(job) {
+    if (!job || job.jobMode === 'photo' || !window.LineParse || !LineParse.parseBoothItems) return [];
+    return LineParse.parseBoothItems(job.details || '').filter(it => it.kind === 'add')
+      .map(it => ({ name: it.name, qty: it.qty, unit: it.unit || 'ชิ้น', src: 'job' }));
+  }
+  function usedItemsList(job) {
+    return job && Array.isArray(job.usedItems) ? job.usedItems.filter(x => x && x.name && Number(x.qty) > 0) : [];
+  }
+  // ข้อความสั้นสำหรับการ์ด / LINE: '' ถ้าไม่มีอะไรให้แสดง
+  function usedItemsText(job) {
+    if (!job) return '';
+    if (job.usedNone) return 'ไม่ได้ใช้ของ';
+    return usedItemsList(job).map(x => `${x.name} × ${x.qty}${x.unit ? ' ' + x.unit : ''}`).join(' · ');
+  }
+  function renderCloseUsed() {
+    const list = document.getElementById('closeUsedList');
+    if (!list) return;
+    document.getElementById('closeUsedPick').classList.toggle('hidden', closeUsedNone);
+    document.getElementById('closeUsedNone').checked = closeUsedNone;
+    list.innerHTML = closeUsedItems.map((it, i) => `<div data-used-row class="used-row">
+        <div class="used-nm"><span>${escapeHtml(it.name)}</span><em class="${it.src === 'tech' ? 'tech' : ''}">${it.src === 'tech' ? 'ช่างเพิ่มเอง' : 'จากใบงาน'}</em></div>
+        <div class="used-step"><button type="button" class="used-minus" onclick="stepCloseUsed(${i}, -1)" aria-label="ลดจำนวน">−</button><b class="used-qty">${it.qty}</b><span class="used-unit">${escapeHtml(it.unit || '')}</span><button type="button" class="used-plus" onclick="stepCloseUsed(${i}, 1)" aria-label="เพิ่มจำนวน">+</button></div>
+      </div>`).join('');
+    const chips = document.getElementById('closeUsedChips');
+    if (!chips.firstElementChild) {
+      chips.innerHTML = USED_ITEM_CHIPS.map((c, i) => `<button type="button" data-used-chip class="${c.tone}" onclick="addUsedChip(${i})">${escapeHtml(c.name)}</button>`).join('')
+        + '<button type="button" data-used-chip onclick="showCloseUsedOther()">อื่น ๆ พิมพ์เอง…</button>';
+    }
+  }
+  function addCloseUsed(name, unit) {
+    const k = usedKey(name);
+    const hit = closeUsedItems.find(x => usedKey(x.name) === k);
+    if (hit) hit.qty = Math.min(999, hit.qty + 1);
+    else closeUsedItems.push({ name, qty: 1, unit, src: 'tech' });
+    renderCloseUsed();
+  }
+  function addUsedChip(i) { const c = USED_ITEM_CHIPS[i]; if (c) addCloseUsed(c.name, c.unit); }
+  function stepCloseUsed(i, d) {
+    const it = closeUsedItems[i];
+    if (!it) return;
+    it.qty = Math.min(999, it.qty + d);
+    if (it.qty <= 0) closeUsedItems.splice(i, 1);
+    renderCloseUsed();
+  }
+  function showCloseUsedOther() {
+    document.getElementById('closeUsedOtherRow').classList.remove('hidden');
+    document.getElementById('closeUsedOther').focus();
+  }
+  function commitCloseUsedOther() {
+    const input = document.getElementById('closeUsedOther');
+    const v = input.value.replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (v) addCloseUsed(v, 'ชิ้น');
+    input.value = '';
+    document.getElementById('closeUsedOtherRow').classList.add('hidden');
+  }
+  function setCloseUsedNone(on) { closeUsedNone = Boolean(on); renderCloseUsed(); }
+
   function openCloseJobModal(jobId) {
     const job = jobs.find(j => j.id === jobId);
     if (!job) return;
     closingJobId = jobId;
     closeJobImages = [];
+    closeUsedItems = defaultUsedItems(job);
+    closeUsedNone = false;
+    document.getElementById('closeUsedOther').value = '';
+    document.getElementById('closeUsedOtherRow').classList.add('hidden');
+    renderCloseUsed();
     renderImagePreviews('close');
     document.getElementById('closeJobNote').value = '';
     document.getElementById('closeJobLabel').textContent = `${job.jobLabel} ${job.booth ? '| บูธ ' + job.booth : ''} : ${job.details}`;
@@ -5460,6 +5574,8 @@
     const targetId = closingJobId;
     const noteText = document.getElementById('closeJobNote').value.trim();
     const imgs = [...closeJobImages];
+    const usedNone = closeUsedNone;
+    const used = usedNone ? [] : closeUsedItems.filter(x => x.qty > 0).map(x => ({ name: x.name, qty: x.qty, unit: x.unit, src: x.src }));
     closeModal('closeJobModal');
 
     optimisticUpdateJob(targetId, (data) => {
@@ -5468,6 +5584,10 @@
       data.completedAt = Date.now();
       data.closeNote = noteText;
       data.closeImages = imgs;
+      delete data.usedItems;
+      delete data.usedNone;
+      if (usedNone) data.usedNone = true;
+      else if (used.length) data.usedItems = used;
       return data;
     }, 'close');
     showToast('ปิดงานเรียบร้อย', `${job.jobLabel} บันทึกสถานะเสร็จสิ้นแล้ว`);
@@ -6047,7 +6167,7 @@
       j.id, j.jobLabel, j.jobMode, j.booth, j.category, j.details, j.status, j.scheduledDate, j.scheduledTime,
       j.createdBy, j.createdAt, j.acceptedBy, j.completedBy, j.closeNote, j.cancelledBy, j.cancelledTimeStr,
       j.cancelReason, j.editedBy, j.editedTimeStr, j.followUpCount, j.updatedAt,
-      imgSig(j.images), imgSig(j.closeImages), notesSig
+      imgSig(j.images), imgSig(j.closeImages), notesSig, usedItemsText(j)
     ].map(v => (v === undefined || v === null) ? '' : String(v)).join('\u0001');
   }
 
@@ -6629,6 +6749,7 @@
           <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-xs mb-2.5">
             <div class="font-bold text-emerald-700">ปิดงานโดย: ${escapeHtml(j.completedBy)}</div>
             <div class="mt-0.5 theme-muted">หมายเหตุ: ${escapeHtml(j.closeNote || '-')}</div>
+            ${usedItemsText(j) ? `<div class="job-used">🧰 ${j.usedNone ? 'ไม่ได้ใช้ของ' : `<b class="used-k">ของที่ใช้:</b> ${escapeHtml(usedItemsText(j))}`}</div>` : ''}
             ${closeImgsHtml ? `<div class="flex flex-wrap gap-2 mt-2">${closeImgsHtml}</div>` : ''}
           </div>
         ` : ''}
