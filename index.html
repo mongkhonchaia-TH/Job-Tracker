@@ -3957,6 +3957,25 @@
     });
   }
   function stopLoginGlobe() { if (loginGlobeCtl) loginGlobeCtl.stop(); }
+  // ผังบูธบนหัวเว็บเริ่มขยับหลังการ์ดใบงานชุดแรกขึ้นครบแล้ว (ถ้าขยับพร้อมกัน มือถือช้าจะแสดงใบงานช้าลงราว 2 วินาที)
+  // รอนานเกิน 12 วินาทีก็เริ่มเลย · ออกจากระบบก่อนถึงเวลา: ไม่เริ่ม
+  var heroGlobeWaiting = false;
+  var heroGlobeWaitTimer = 0;
+  function queueHeroGlobeStart() {
+    heroGlobeWaiting = true;
+    clearTimeout(heroGlobeWaitTimer);
+    heroGlobeWaitTimer = setTimeout(startQueuedHeroGlobe, 12000);
+  }
+  function maybeStartQueuedHeroGlobe() {
+    if (heroGlobeWaiting && jobsFirstLoadDone && !renderRafId) startQueuedHeroGlobe();
+  }
+  function startQueuedHeroGlobe() {
+    clearTimeout(heroGlobeWaitTimer);
+    heroGlobeWaitTimer = 0;
+    const go = heroGlobeWaiting && !!currentUser;
+    heroGlobeWaiting = false;
+    if (go) startHeroGlobe();
+  }
   // ผังบูธบนหัวเว็บขยับ 8 วินาทีแรก (20 ภาพ/วินาที) แล้วค้างภาพไว้ ใช้งานทั้งวันไม่กินแบตเตอรี่และไม่แย่งเครื่องตอนโหลดใบงาน
   function startHeroGlobe() {
     if (!window.JTBooth3D) return;
@@ -4029,7 +4048,12 @@
       for (const k of planSeen.keys()) if (!ids.has(k)) planSeen.delete(k);
     }
   }
-  function stopHeroGlobe() { if (heroGlobeCtl) heroGlobeCtl.stop(); }
+  function stopHeroGlobe() {
+    heroGlobeWaiting = false;
+    clearTimeout(heroGlobeWaitTimer);
+    heroGlobeWaitTimer = 0;
+    if (heroGlobeCtl) heroGlobeCtl.stop();
+  }
 
   // หน้าล็อกอินค่อยๆ ปรากฏ: ผังบูธ หัวข้อทีละคำ ช่องกรอกทีละช่อง แล้วแสงวิ่งผ่านปุ่มเข้าสู่ระบบ
   function playLoginIntro() {
@@ -4170,7 +4194,7 @@
     handleOpenParamFromNotification();
     consumePendingLineShare();
     setTimeout(moveMyAvatarToStorage, 3000);
-    startHeroGlobe();
+    queueHeroGlobeStart();
   }
 
   function updateLightweightTimers() {
@@ -6157,6 +6181,7 @@
       renderRafId = null;
       pendingForceRender = false;
       renderJobs();
+      if (heroGlobeWaiting) maybeStartQueuedHeroGlobe();
     });
   }
 
