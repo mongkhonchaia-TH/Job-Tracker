@@ -394,10 +394,37 @@
     .bh-label { display: block; width: 100%; font-size: 11px; font-weight: 700; color: #64748B; }
     .bh-used-chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; overflow-wrap: anywhere; }
     .bh-diff-chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+    /* แปลนงานบนใบงาน: ภาพตัดเฉพาะบูธ + หลุมเมน/หลุมใกล้ + ป๊อปอัปแปลนเต็ม */
+    .plan-blk { margin: 2px 0 10px; max-width: 560px; }
+    .plan-map { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid rgba(15,23,42,.12); background: #fff; cursor: zoom-in; }
+    .plan-map img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: #F1F5F9; }
+    .plan-tag { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/1.2 var(--mono, ui-monospace, monospace); background: rgba(5,7,12,.78); color: #fff; padding: 4px 8px; border-radius: 8px; }
+    .plan-open { position: absolute; right: 8px; bottom: 8px; min-height: 36px; font-size: 13px; font-weight: 600; background: #1D5FE0; color: #fff; padding: 6px 12px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+    .plan-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 13px; }
+    .plan-fact { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 10px; background: rgba(29,95,224,.08); border: 1px solid rgba(29,95,224,.2); color: #1D3F8F; }
+    .plan-fact b { font-family: var(--mono, ui-monospace, monospace); font-size: 14px; }
+    .plan-hint { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.5; padding: 7px 10px; border-radius: 10px; overflow-wrap: anywhere; }
+    .plan-hint-ok { background: rgba(16,185,129,.1); color: #047857; border: 1px solid rgba(16,185,129,.3); }
+    .plan-hint-warn { background: rgba(245,158,11,.1); color: #92400E; border: 1px solid rgba(245,158,11,.35); }
+    #planViewModal { background: rgba(5,7,12,.92); color: #fff; display: flex; flex-direction: column; }
+    #planViewModal.hidden { display: none; }
+    .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 8px; }
+    .pv-head span { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pv-btn { flex-shrink: 0; min-height: 40px; min-width: 40px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); color: #fff; border-radius: 10px; padding: 6px 12px; font-weight: 600; }
+    .pv-stage { flex: 1; min-height: 0; overflow: hidden; position: relative; margin: 0 10px; border-radius: 14px; background: #fff; touch-action: none; cursor: grab; }
+    .pv-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+    .pv-layer img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+    .pv-layer svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+    .pv-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .pv-zoom button { width: 44px; height: 44px; border-radius: 12px; background: rgba(5,7,12,.78); color: #fff; font-size: 22px; font-weight: 700; line-height: 1; }
+    .pv-foot { padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); font-size: 14px; }
+    .pv-foot small { display: block; opacity: .75; margin-top: 4px; font-size: 12px; }
+    @keyframes pvPulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(2.6); } }
+    .pv-pulse { transform-box: fill-box; transform-origin: center; animation: pvPulse 1.4s ease-out infinite; }
     .job-used { margin-top: 8px; padding: 7px 10px; border-radius: 12px; background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.25); color: #065F46; line-height: 1.5; overflow-wrap: anywhere; }
 
     @media (prefers-reduced-motion: reduce) {
-      .celebrate-card, .celebrate-card .cf, .ios-banner, .fixed.ios-sheet > *, .ios-alert > .glass-panel { animation: none !important; }
+      .pv-pulse, .celebrate-card, .celebrate-card .cf, .ios-banner, .fixed.ios-sheet > *, .ios-alert > .glass-panel { animation: none !important; }
       .celebrate-card .cf { display: none; }
     }
   </style>
@@ -721,6 +748,15 @@
 </div>
 
 <!-- FULLSCREEN IMAGE LIGHTBOX MODAL -->
+<div id="planViewModal" class="hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-labelledby="planViewTitle">
+  <div class="pv-head"><span id="planViewTitle">แปลนงาน</span><button id="planViewClose" type="button" class="pv-btn" onclick="closePlanView()">✕ ปิด</button></div>
+  <div id="planViewStage" class="pv-stage">
+    <div id="planViewLayer" class="pv-layer"><img id="planViewImg" alt="แปลนงาน" draggable="false"><svg id="planViewSvg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="pv-zoom"><button id="planZoomIn" type="button" aria-label="ซูมเข้า" onclick="zoomPlanView(1.4)">+</button><button id="planZoomOut" type="button" aria-label="ซูมออก" onclick="zoomPlanView(1 / 1.4)">−</button></div>
+  </div>
+  <div class="pv-foot"><div id="planViewCaption"></div><small id="planViewHint">ใช้สองนิ้วซูมและเลื่อนดูได้ · จุดสีฟ้ากระพริบ = หลุมเมนของบูธนี้</small></div>
+</div>
+
 <div id="lightboxModal" onclick="if(event.target===this) closeModal('lightboxModal')" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex flex-col items-center justify-center p-4">
   <div class="max-w-4xl w-full flex flex-col items-center">
     <img id="lightboxImg" src="" class="max-h-[78vh] max-w-full rounded-2xl shadow-2xl object-contain border border-tint-100" />
@@ -962,7 +998,8 @@
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-3.5">
             <div class="sm:col-span-3">
               <label class="block text-xs font-semibold theme-muted mb-1">เลขที่บูธ</label>
-              <input id="jobBooth" type="text" oninput="saveDraftForm()" placeholder="เช่น A12, B05" class="w-full p-2.5 rounded-2xl glass-input text-base sm:text-sm font-semibold outline-none focus:ring-2 focus:ring-tint-500/40 transition" />
+              <input id="jobBooth" type="text" oninput="saveDraftForm(); updateBoothPlanHint()" placeholder="เช่น A12, B05" class="w-full p-2.5 rounded-2xl glass-input text-base sm:text-sm font-semibold outline-none focus:ring-2 focus:ring-tint-500/40 transition" />
+              <div id="jobBoothPlanHint" class="hidden" aria-live="polite"></div>
             </div>
 
             <div id="scheduleTimeBox" class="hidden sm:col-span-5">
@@ -2690,6 +2727,11 @@
         await clearLocalWorkspaceState();
         showToast('รีเซ็ตระบบแล้ว', 'ล้างข้อมูลใบงานและแชททั้งหมดบน Supabase และเครื่องนี้เรียบร้อย');
       })
+      .on('broadcast', { event: 'plan_updated' }, ({ payload }) => {
+        if (myEpoch !== channelEpoch) return;
+        markRealtimeAlive();
+        if (!activePlan || activePlan.id !== payload?.id || !planBlob) refreshActivePlan(true);
+      })
       .on('broadcast', { event: 'chat_sent' }, ({ payload }) => {
         if (myEpoch !== channelEpoch) return;
         markRealtimeAlive();
@@ -3887,6 +3929,7 @@
         if (pendingWriteOps.size === 0) {
           pollJobsIfChanged();
         }
+        if (Date.now() - lastPlanIdCheckAt >= PLAN_ID_CHECK_MS) checkPlanIdQuiet();
       }
     }, 12000);
   }
@@ -4166,6 +4209,7 @@
     if (!sb) markJobsFirstLoadDone();
     else setTimeout(markJobsFirstLoadDone, 8000);
     startBackgroundLoops();
+    loadPlanFromCache().then(() => checkPlanIdQuiet());
     syncPushOnEnter();
     handleOpenParamFromNotification();
     consumePendingLineShare();
@@ -5002,6 +5046,7 @@
     broadcastEvent('job_created', { job: makeLightweightJobForBroadcast(fullJob) });
 
     document.getElementById('jobBooth').value = '';
+    updateBoothPlanHint();
     document.getElementById('jobDetails').value = '';
     document.getElementById('jobScheduleDate').value = category === 'งานนัดหมาย' ? getTodayLocalISO() : '';
     document.getElementById('jobScheduleTime').value = '';
@@ -6284,7 +6329,7 @@
     for (const j of filtered) {
       const pendingNoteImgs = getNotePendingImages(j.id);
       const key = [
-        jobContentSig(j), currentUser.role, currentUser.name,
+        jobContentSig(j), planSigFor(j), currentUser.role, currentUser.name,
         isJobOverdue(j) ? 1 : 0, pendingNoteImgs.length, pendingNoteImgs.reduce((n, x) => n + x.length, 0)
       ].join('\u0002');
       const existing = prevNodes.get(String(j.id));
@@ -6361,6 +6406,7 @@
 
     refreshTimerBadges(now);
     if (deferredBuild) scheduleRenderJobs(true);
+    if (activePlan) schedulePlanCrops();
 
     if (activeInputId && document.activeElement !== activeEl) {
       const restoredInput = document.getElementById(activeInputId);
@@ -6739,6 +6785,7 @@
 
         <p class="text-sm sm:text-[15px] mb-2.5 whitespace-pre-line font-normal leading-relaxed ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.details)}</p>
         ${imgsHtml ? `<div class="flex flex-wrap gap-2 mb-2.5">${imgsHtml}</div>` : ''}
+        ${planBlockHtml(j)}
 
         ${isCancelled ? `
           <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs mb-2.5">
@@ -7445,6 +7492,491 @@
           </div>
         `;
       }
+  }
+
+  // ==================== แปลนงาน (บนใบงาน) ====================
+  // หัวหน้า/เจ้าของอัปโหลดแปลนงานครั้งเดียว (ตาราง event_plans 1 แถว + ภาพใน Storage plans/)
+  // ทุกเครื่องเก็บแปลนไว้ในเครื่อง (IndexedDB) ตัดภาพเฉพาะบูธเองในเครื่อง ไม่ดาวน์โหลดซ้ำ
+  // รู้ว่ามีแปลนใหม่จาก broadcast 'plan_updated' (ส่งแค่ id) หรือถามแค่ id ทุก 3 นาที
+  // ฐานข้อมูลรุ่นเก่า (ไม่มีตาราง event_plans): ไม่แสดงอะไรเกี่ยวกับแปลนเลย
+  let activePlan = null;            // data ของแปลนที่ใช้อยู่ (มี id, name, image, booths) หรือ null
+  let planBoothMap = new Map();     // ชื่อบูธ (รวมชื่อย่อยของบูธคู่ เช่น HA12 ของ HA12-13) -> บูธในแปลน
+  const planCrops = new Map();      // key -> object URL ของภาพตัดเฉพาะบูธ
+  let planBlob = null;
+  let planImageUrl = '';
+  let plansOff = false;
+  let planEpoch = 0;
+  let planRefreshing = null;
+  let planDecoded = null;
+  let planDecodeFreeTimer = null;
+  let planCropBusy = false;
+  let planCropAgain = false;
+  let planCropTimer = null;
+  let lastPlanIdCheckAt = 0;
+  const PLAN_ID_CHECK_MS = 180000;
+  const PLAN_CACHE_KEY = 'plan_active';
+  const PLAN_CROP_W = 640;
+  const PLAN_CROP_H = 400;
+
+  function planBoothKey(s) {
+    return String(s || '').toUpperCase().replace(/บูธ|BOOTH/g, '').replace(/[‐-―−]/g, '-')
+      .replace(/[\s_.]/g, '').replace(/([A-Z])-(?=\d)/g, '$1');
+  }
+  function planBoothAliases(n) {
+    const k = planBoothKey(n);
+    const m = k.match(/^([A-Z]{1,3})(\d{1,3})-(\d{1,3})$/);
+    return m ? [k, m[1] + m[2], m[1] + m[3]] : [k];
+  }
+  function rebuildPlanBoothMap() {
+    planBoothMap = new Map();
+    const booths = activePlan && Array.isArray(activePlan.booths) ? activePlan.booths : [];
+    // ชื่อเต็มก่อน แล้วค่อยชื่อย่อยของบูธคู่ (บูธ HA12 จริงชนะชื่อย่อย HA12 ของ HA12-13)
+    booths.forEach(b => { const k = b && planBoothKey(b.n); if (k && !planBoothMap.has(k)) planBoothMap.set(k, b); });
+    booths.forEach(b => { if (b) planBoothAliases(b.n).slice(1).forEach(a => { if (!planBoothMap.has(a)) planBoothMap.set(a, b); }); });
+  }
+  function planBoothFor(text) {
+    if (!activePlan) return null;
+    const k = planBoothKey(text);
+    return k ? (planBoothMap.get(k) || null) : null;
+  }
+  function planCropKey(b) { return activePlan.id + ':' + planBoothKey(b.n); }
+  function planSigFor(j) {
+    if (!activePlan || j.status === 'ยกเลิกใบงาน') return '';
+    const b = planBoothFor(j.booth);
+    return b ? planCropKey(b) : '';
+  }
+  function planFactsHtml(b) {
+    const parts = [];
+    if (b.m) parts.push(`<span class="plan-fact">⚡ เมนอยู่หลุม <b>${escapeHtml(b.m)}</b></span>`);
+    if (b.near) parts.push(`<span class="plan-fact">📍 บูธอยู่ใกล้หลุม <b>${escapeHtml(b.near)}</b></span>`);
+    return parts.length ? `<div class="plan-facts">${parts.join('')}</div>` : '';
+  }
+  function planBlockHtml(j) {
+    if (!activePlan || j.status === 'ยกเลิกใบงาน') return '';
+    const b = planBoothFor(j.booth);
+    if (!b) return '';
+    const key = planCropKey(b);
+    const src = planCrops.get(key);
+    return `<div data-plan-block class="plan-blk">
+          <div class="plan-map" role="button" tabindex="0" title="ดูแปลนเต็ม" onclick="openPlanView(${jsArg(j.id)})">
+            <img data-plan-crop="${escapeHtml(key)}"${src ? ` src="${escapeHtml(src)}"` : ''} width="${PLAN_CROP_W}" height="${PLAN_CROP_H}" alt="แปลนบูธ ${escapeHtml(b.n)}" decoding="async" />
+            <span class="plan-tag">แปลน ${escapeHtml(activePlan.name || '')}</span>
+            <button type="button" data-plan-open class="plan-open" onclick="event.stopPropagation(); openPlanView(${jsArg(j.id)})">ดูแปลนเต็ม ↗</button>
+          </div>
+          ${planFactsHtml(b)}
+        </div>`;
+  }
+
+  async function planCacheGet() {
+    const db = await openOfflineDB();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const req = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(PLAN_CACHE_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  async function planCachePut(value) {
+    const db = await openOfflineDB();
+    if (!db) return;
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        if (value) store.put(value, PLAN_CACHE_KEY); else store.delete(PLAN_CACHE_KEY);
+        tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+      } catch (e) { resolve(); }
+    });
+  }
+
+  function isMissingPlanTable(error) {
+    return !!error && ['42P01', 'PGRST205', 'PGRST202'].includes(error.code);
+  }
+
+  async function loadPlanFromCache() {
+    if (activePlan) return;
+    const epoch = planEpoch;
+    const v = await planCacheGet();
+    if (epoch !== planEpoch || activePlan || !v || !v.data || !v.blob) return;
+    setActivePlan(v.data, v.blob, true);
+  }
+
+  // ดาวน์โหลดแปลนเต็ม (ข้อมูลบูธ + ภาพ) เฉพาะเมื่อ id ต่างจากที่มีในเครื่อง
+  function refreshActivePlan(force = false) {
+    if (!sb || plansOff) return Promise.resolve();
+    if (planRefreshing) return planRefreshing;
+    const epoch = planEpoch;
+    planRefreshing = (async () => {
+      lastPlanIdCheckAt = Date.now();
+      const { data, error } = await sb.from('event_plans').select('id, data').limit(1);
+      if (epoch !== planEpoch) return;
+      if (error) { if (isMissingPlanTable(error)) { plansOff = true; clearActivePlan(); } return; }
+      const row = Array.isArray(data) ? data[0] : null;
+      if (!row || !row.data || typeof row.data !== 'object') { if (activePlan) clearActivePlan(); return; }
+      if (!force && activePlan && activePlan.id === row.id && planBlob) return;
+      const path = row.data.image && row.data.image.path;
+      const url = path ? sb.storage.from(MEDIA_BUCKET).getPublicUrl(path)?.data?.publicUrl : '';
+      if (!url) return;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      if (epoch !== planEpoch) return;
+      setActivePlan({ ...row.data, id: row.id }, blob);
+    })().catch(() => {}).finally(() => { planRefreshing = null; });
+    return planRefreshing;
+  }
+
+  // รอบตรวจทุก 3 นาที (และตอนเปิดแอป): ถามแค่ id ของแปลน ไม่กี่สิบไบต์
+  async function checkPlanIdQuiet() {
+    if (!sb || plansOff || planRefreshing) return;
+    lastPlanIdCheckAt = Date.now();
+    const epoch = planEpoch;
+    try {
+      const { data, error } = await sb.from('event_plans').select('id').limit(1);
+      if (epoch !== planEpoch) return;
+      if (error) { if (isMissingPlanTable(error)) { plansOff = true; clearActivePlan(); } return; }
+      const id = Array.isArray(data) && data[0] ? data[0].id : null;
+      if (!id) { if (activePlan) clearActivePlan(); return; }
+      if (!activePlan || activePlan.id !== id || !planBlob) await refreshActivePlan(true);
+    } catch (e) {}
+  }
+
+  function revokePlanUrls() {
+    planCrops.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+    planCrops.clear();
+    if (planImageUrl) { try { URL.revokeObjectURL(planImageUrl); } catch (e) {} planImageUrl = ''; }
+    freePlanDecoded();
+  }
+  function setActivePlan(data, blob, fromCache = false) {
+    if (!data || !blob || !data.id) return;
+    revokePlanUrls();
+    activePlan = data;
+    planBlob = blob;
+    rebuildPlanBoothMap();
+    if (!fromCache) planCachePut({ data, blob });
+    updateBoothPlanHint();
+    scheduleRenderJobs(true);
+    schedulePlanCrops();
+  }
+  function clearActivePlan() {
+    planEpoch++;
+    const had = !!activePlan;
+    closePlanView();
+    revokePlanUrls();
+    activePlan = null;
+    planBlob = null;
+    planBoothMap = new Map();
+    planCachePut(null);
+    updateBoothPlanHint();
+    if (had) scheduleRenderJobs(true);
+  }
+  function planImageObjectUrl() {
+    if (!planImageUrl && planBlob) planImageUrl = URL.createObjectURL(planBlob);
+    return planImageUrl;
+  }
+
+  // ภาพตัดเฉพาะบูธ: ถอดรหัสภาพแปลนครั้งเดียว ตัด 640 × 400 ต่อบูธ (บูธเดียวกันใช้ภาพเดียวกัน)
+  // ไม่อ่านตำแหน่ง/ขนาดของการ์ดเลย (การ์ดนอกจอใช้ content-visibility)
+  function schedulePlanCrops() {
+    if (planCropTimer) return;
+    planCropTimer = setTimeout(() => { planCropTimer = null; ensurePlanCrops(); }, 60);
+  }
+  async function getPlanDecoded() {
+    if (planDecoded) return planDecoded;
+    if (!planBlob) return null;
+    try { if (window.createImageBitmap) planDecoded = await createImageBitmap(planBlob); } catch (e) { planDecoded = null; }
+    if (!planDecoded) {
+      planDecoded = await new Promise((resolve) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => resolve(null);
+        im.src = planImageObjectUrl();
+      });
+    }
+    return planDecoded;
+  }
+  function freePlanDecoded() {
+    if (planDecodeFreeTimer) { clearTimeout(planDecodeFreeTimer); planDecodeFreeTimer = null; }
+    if (planDecoded && typeof planDecoded.close === 'function') { try { planDecoded.close(); } catch (e) {} }
+    planDecoded = null;
+  }
+  function schedulePlanDecodedFree() {
+    if (planDecodeFreeTimer) clearTimeout(planDecodeFreeTimer);
+    planDecodeFreeTimer = setTimeout(() => {
+      planDecodeFreeTimer = null;
+      if (planCropBusy) schedulePlanDecodedFree(); else freePlanDecoded();
+    }, 30000);
+  }
+  // กรอบที่ตัด: บูธ + หลุมเมน เผื่อขอบ ให้เห็นบูธข้างเคียงพอรู้ตำแหน่ง
+  function planFocusRect(b, plan) {
+    const [x0, y0, x1, y1] = b.b.map(Number);
+    let ux0 = x0, uy0 = y0, ux1 = x1, uy1 = y1;
+    const r = Math.max(2, Number(plan.dotR) || 4);
+    if (Array.isArray(b.mx)) {
+      const [mx, my] = b.mx.map(Number);
+      ux0 = Math.min(ux0, mx - r * 4); uy0 = Math.min(uy0, my - r * 8);
+      ux1 = Math.max(ux1, mx + r * 4); uy1 = Math.max(uy1, my + r * 4);
+    }
+    const long = Math.max(Number(plan.image?.w) || 0, Number(plan.image?.h) || 0, 1);
+    const aspect = PLAN_CROP_W / PLAN_CROP_H;
+    let w = Math.max((ux1 - ux0) * 1.5, (uy1 - uy0) * 1.5 * aspect, (x1 - x0) * 2.4, long * 0.04);
+    return { cx: (ux0 + ux1) / 2, cy: (uy0 + uy1) / 2, w, h: w / aspect };
+  }
+  function drawPlanMarks(g, b, plan, k, ox, oy, lw) {
+    const [x0, y0, x1, y1] = b.b.map(Number);
+    g.fillStyle = 'rgba(255,122,47,0.16)';
+    g.fillRect((x0 - ox) * k, (y0 - oy) * k, (x1 - x0) * k, (y1 - y0) * k);
+    g.strokeStyle = '#FF7A2F';
+    g.lineWidth = lw;
+    g.strokeRect((x0 - ox) * k, (y0 - oy) * k, (x1 - x0) * k, (y1 - y0) * k);
+    if (!Array.isArray(b.mx)) return;
+    const px = (Number(b.mx[0]) - ox) * k, py = (Number(b.mx[1]) - oy) * k;
+    const rr = Math.max(12, (Number(plan.dotR) || 4) * 2.2 * k);
+    g.strokeStyle = '#1D5FE0';
+    g.lineWidth = lw;
+    g.beginPath(); g.arc(px, py, rr, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = 0.35;
+    g.beginPath(); g.arc(px, py, rr * 1.7, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = 1;
+    if (!b.m) return;
+    g.font = '700 20px "IBM Plex Mono", ui-monospace, monospace';
+    const tw = g.measureText(String(b.m)).width + 18, th = 30;
+    let lx = px - tw - rr * 0.6, ly = py - rr - th - 4;
+    if (lx < 4) lx = px + rr * 0.6;
+    if (ly < 4) ly = py + rr + 4;
+    g.fillStyle = '#1D5FE0';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(lx, ly, tw, th, 7); else g.rect(lx, ly, tw, th);
+    g.fill();
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(b.m), lx + tw / 2, ly + th / 2 + 1);
+  }
+  async function drawPlanCrop(bmp, b, plan) {
+    const f = planFocusRect(b, plan);
+    const sx = (bmp.width || bmp.naturalWidth) / (Number(plan.image?.w) || bmp.width || 1);
+    const ox = f.cx - f.w / 2, oy = f.cy - f.h / 2;
+    const k = PLAN_CROP_W / f.w;
+    const c = document.createElement('canvas');
+    c.width = PLAN_CROP_W; c.height = PLAN_CROP_H;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, PLAN_CROP_W, PLAN_CROP_H);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, ox * sx, oy * sx, f.w * sx, f.h * sx, 0, 0, PLAN_CROP_W, PLAN_CROP_H);
+    drawPlanMarks(g, b, plan, k, ox, oy, 5);
+    const blob = await new Promise(resolve => { try { c.toBlob(resolve, 'image/png'); } catch (e) { resolve(null); } });
+    c.width = c.height = 0;
+    return blob;
+  }
+  async function ensurePlanCrops() {
+    if (planCropBusy) { planCropAgain = true; return; }
+    planCropBusy = true;
+    try {
+      do {
+        planCropAgain = false;
+        const plan = activePlan;
+        if (!plan || !planBlob) return;
+        const want = new Map();
+        document.querySelectorAll('img[data-plan-crop]').forEach(img => {
+          const key = img.getAttribute('data-plan-crop');
+          const url = planCrops.get(key);
+          if (url) { if (img.getAttribute('src') !== url) img.src = url; return; }
+          if (want.has(key) || !key.startsWith(plan.id + ':')) return;
+          const b = planBoothMap.get(key.slice(plan.id.length + 1));
+          if (b && Array.isArray(b.b)) want.set(key, b);
+        });
+        if (!want.size) continue;
+        const bmp = await getPlanDecoded();
+        if (!bmp || plan !== activePlan) continue;
+        for (const [key, b] of want) {
+          const blob = await drawPlanCrop(bmp, b, plan);
+          if (plan !== activePlan) break;
+          if (!blob) continue;
+          const url = URL.createObjectURL(blob);
+          planCrops.set(key, url);
+          document.querySelectorAll(`img[data-plan-crop="${CSS.escape(key)}"]`).forEach(img => { img.src = url; });
+          await new Promise(r => setTimeout(r, 0));
+        }
+        schedulePlanDecodedFree();
+      } while (planCropAgain);
+    } catch (e) {
+    } finally {
+      planCropBusy = false;
+    }
+  }
+
+  // ป๊อปอัปแปลนเต็ม: เลื่อน/ซูมได้ (นิ้วเดียวเลื่อน สองนิ้วซูม ล้อเมาส์ ปุ่ม + −)
+  let planViewState = { s: 1, x: 0, y: 0 };
+  let planViewSize = { w: 1, h: 1 };
+  const planViewPointers = new Map();
+  let planViewPinch = null;
+  function applyPlanView() {
+    const layer = document.getElementById('planViewLayer');
+    if (layer) layer.style.transform = `translate(${planViewState.x}px, ${planViewState.y}px) scale(${planViewState.s})`;
+  }
+  function planViewLimits() {
+    const st = document.getElementById('planViewStage');
+    const sw = st.clientWidth || 1, sh = st.clientHeight || 1;
+    const fit = Math.min(sw / planViewSize.w, sh / planViewSize.h);
+    return { sw, sh, min: Math.min(fit * 0.6, 1), max: Math.max(4, fit * 2) };
+  }
+  function clampPlanView() {
+    const { sw, sh } = planViewLimits();
+    const v = planViewState;
+    // ให้แปลนยังทับจุดกลางจอเสมอ (เลื่อนจนหลุดจอไม่ได้)
+    v.x = Math.min(sw / 2, Math.max(sw / 2 - planViewSize.w * v.s, v.x));
+    v.y = Math.min(sh / 2, Math.max(sh / 2 - planViewSize.h * v.s, v.y));
+  }
+  function zoomPlanViewAt(f, px, py) {
+    const lim = planViewLimits();
+    const v = planViewState;
+    const ns = Math.min(lim.max, Math.max(lim.min, v.s * f));
+    if (px === undefined) { px = lim.sw / 2; py = lim.sh / 2; }
+    v.x = px - (px - v.x) * ns / v.s;
+    v.y = py - (py - v.y) * ns / v.s;
+    v.s = ns;
+    clampPlanView();
+    applyPlanView();
+  }
+  function zoomPlanView(f) { zoomPlanViewAt(f); }
+  function openPlanView(jobId) {
+    const j = jobs.find(x => String(x.id) === String(jobId));
+    const b = j && j.status !== 'ยกเลิกใบงาน' ? planBoothFor(j.booth) : null;
+    if (!b || !planBlob || !activePlan) return;
+    const plan = activePlan;
+    const W = Number(plan.image?.w) || 1, H = Number(plan.image?.h) || 1;
+    planViewSize = { w: W, h: H };
+    document.getElementById('planViewTitle').textContent = 'แปลนงาน · ' + (plan.name || '');
+    document.getElementById('planViewCaption').innerHTML = `<b>${escapeHtml(b.n)}</b>` +
+      (b.m ? ` · เมนอยู่หลุม <b>${escapeHtml(b.m)}</b>` : '') + (b.near ? ` · บูธอยู่ใกล้หลุม <b>${escapeHtml(b.near)}</b>` : '');
+    const img = document.getElementById('planViewImg');
+    img.style.width = W + 'px';
+    img.style.height = H + 'px';
+    img.src = planImageObjectUrl();
+    const svg = document.getElementById('planViewSvg');
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', H);
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const [x0, y0, x1, y1] = b.b.map(Number);
+    const lw = Math.max(3, Math.max(W, H) / 900);
+    let marks = `<rect data-plan-outline x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="${lw}" fill="rgba(255,122,47,.16)" stroke="#FF7A2F" stroke-width="${lw * 1.3}"/>`;
+    if (Array.isArray(b.mx)) {
+      const px = Number(b.mx[0]), py = Number(b.mx[1]);
+      const rr = Math.max(8, (Number(plan.dotR) || 4) * 2.6);
+      marks += `<circle class="pv-pulse" cx="${px}" cy="${py}" r="${rr}" fill="none" stroke="#1D5FE0" stroke-width="${lw}"/>` +
+        `<circle data-plan-ring cx="${px}" cy="${py}" r="${rr}" fill="none" stroke="#1D5FE0" stroke-width="${lw}"/>`;
+      if (b.m) {
+        const fs = Math.max(18, rr * 2.2), tw = fs * 0.62 * String(b.m).length + fs * 0.8, th = fs * 1.45;
+        marks += `<g transform="translate(${px - tw - rr * 0.6},${py - rr - th - lw})"><rect width="${tw}" height="${th}" rx="${fs * 0.35}" fill="#1D5FE0"/>` +
+          `<text x="${tw / 2}" y="${th * 0.7}" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-weight="700" font-size="${fs}" fill="#fff">${escapeHtml(b.m)}</text></g>`;
+      }
+    }
+    svg.innerHTML = marks;
+    const modal = document.getElementById('planViewModal');
+    modal.classList.remove('hidden');
+    // เริ่มที่บูธนี้: ซูมให้บูธกับหลุมเมนเต็มกลางจอ
+    const lim = planViewLimits();
+    const f = planFocusRect(b, plan);
+    // เปิดไม่เกินซูมสูงสุด / 1.4 ปุ่ม + ยังซูมเพิ่มได้เสมอ
+    const s = Math.min(lim.max / 1.4, Math.max(lim.min, Math.min(lim.sw / (f.w * 0.8), lim.sh / (f.h * 0.8))));
+    planViewState = { s, x: lim.sw / 2 - f.cx * s, y: lim.sh / 2 - f.cy * s };
+    clampPlanView();
+    applyPlanView();
+  }
+  function closePlanView() {
+    const modal = document.getElementById('planViewModal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    const img = document.getElementById('planViewImg');
+    if (img) img.removeAttribute('src');
+    const svg = document.getElementById('planViewSvg');
+    if (svg) svg.innerHTML = '';
+    planViewPointers.clear();
+    planViewPinch = null;
+  }
+  function setupPlanViewGestures() {
+    const st = document.getElementById('planViewStage');
+    if (!st || st.__planGestures) return;
+    st.__planGestures = true;
+    const local = (e) => { const r = st.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const pinchInfo = () => {
+      const [a, b] = [...planViewPointers.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
+    st.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      try { st.setPointerCapture(e.pointerId); } catch (err) {}
+      planViewPointers.set(e.pointerId, local(e));
+      planViewPinch = planViewPointers.size === 2 ? pinchInfo() : null;
+    });
+    st.addEventListener('pointermove', (e) => {
+      const prev = planViewPointers.get(e.pointerId);
+      if (!prev) return;
+      const p = local(e);
+      if (planViewPointers.size === 1) {
+        planViewState.x += p.x - prev.x;
+        planViewState.y += p.y - prev.y;
+        planViewPointers.set(e.pointerId, p);
+        clampPlanView();
+        applyPlanView();
+      } else if (planViewPointers.size === 2 && planViewPinch) {
+        planViewPointers.set(e.pointerId, p);
+        const now = pinchInfo();
+        planViewState.x += now.x - planViewPinch.x;
+        planViewState.y += now.y - planViewPinch.y;
+        zoomPlanViewAt(now.d / planViewPinch.d, now.x, now.y);
+        planViewPinch = now;
+      }
+    });
+    const up = (e) => {
+      planViewPointers.delete(e.pointerId);
+      planViewPinch = planViewPointers.size === 2 ? pinchInfo() : null;
+    };
+    st.addEventListener('pointerup', up);
+    st.addEventListener('pointercancel', up);
+    st.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const p = local(e);
+      zoomPlanViewAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+    }, { passive: false });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePlanView(); });
+  }
+
+  // ช่องเลขบูธในฟอร์มส่งใบงาน: บอกทันทีว่าบูธนี้อยู่ในแปลนไหม
+  function updateBoothPlanHint() {
+    const el = document.getElementById('jobBoothPlanHint');
+    const inp = document.getElementById('jobBooth');
+    if (!el || !inp) return;
+    const v = inp.value.trim();
+    if (!activePlan || !v) { el.className = 'hidden'; el.innerHTML = ''; return; }
+    const b = planBoothFor(v);
+    if (b) {
+      el.className = 'plan-hint plan-hint-ok';
+      el.innerHTML = `✓ พบบูธ <b>${escapeHtml(b.n)}</b> ในแปลน` + (b.m ? ` · เมนหลุม <b>${escapeHtml(b.m)}</b>` : '') + (b.near ? ` · ใกล้หลุม <b>${escapeHtml(b.near)}</b>` : '');
+    } else {
+      el.className = 'plan-hint plan-hint-warn';
+      el.innerHTML = `⚠ ไม่พบบูธ <b>${escapeHtml(v)}</b> ในแปลนงานนี้ · ส่งได้ตามปกติ แต่ใบงานจะไม่มีแปลน`;
+    }
+  }
+
+  // หลังรีเซ็ต: ลบไฟล์ภาพแปลนทั้งหมด (ตาราง event_plans ถูกล้างในฐานข้อมูลแล้ว)
+  async function removePlanFiles() {
+    if (!sb || mediaStorageOff || plansOff) return;
+    try {
+      const bucket = sb.storage.from(MEDIA_BUCKET);
+      for (let round = 0; round < 20; round++) {
+        const { data: files, error } = await bucket.list('plans', { limit: 100 });
+        if (error || !Array.isArray(files) || files.length === 0) break;
+        const names = files.filter(f => f && f.name && f.id !== null).map(f => 'plans/' + f.name);
+        if (!names.length) break;
+        const { data: removed, error: rmErr } = await bucket.remove(names);
+        if (rmErr || !Array.isArray(removed) || removed.length === 0) break;
+      }
+    } catch (e) {}
   }
 
   // ==================== DETAILED SUMMARY, PDF/CSV EXPORT & FULL SUPABASE DISK RESET ====================
@@ -8423,6 +8955,7 @@
     recentChatArrivals.clear();
     await Promise.all([jobsBackup.clear(), chatBackup.clear()]);
     localStorage.removeItem('jt_draft_form');
+    clearActivePlan();
     clearChatPendingImage();
     renderImagePreviews('new');
     updateChatBadge();
@@ -8494,6 +9027,7 @@
       broadcastEvent('jobs_reset', { resetAt: resetEpoch });
       if (reportReady) reportReady.then(() => cleanupOldMediaFiles());
       else cleanupOldMediaFiles();
+      removePlanFiles();
 
       const staleThreshold = Date.now() - 75000;
       const { data: allOnline } = await sb.from('online_users').select('id, data');
@@ -9106,6 +9640,7 @@
     renderImagePreviews('new');
 
     document.getElementById('jobBooth').value = r.booth;
+    updateBoothPlanHint();
     document.getElementById('jobDetails').value = r.text;
     document.getElementById('jobScheduleTime').value = r.scheduledTime || '';
     document.getElementById('jobScheduleDate').value = r.isAppointment ? r.scheduledDate : '';
@@ -9256,6 +9791,7 @@
     loadPreferences();
     loadSavedDeviceProfile();
     setupLineLoginUi();
+    setupPlanViewGestures();
 
     // เปิดใน LINE เพื่อส่งชื่อ/รูปให้แอปบน iPhone: ทำแค่นั้น ไม่เข้าแอป
     const lineHandoffToken = lineHandoffTokenFromUrl();
