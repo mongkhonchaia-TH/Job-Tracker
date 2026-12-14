@@ -2,7 +2,7 @@
 // - หน้าเว็บและไฟล์ของเว็บ: ขอจากเน็ตก่อนเสมอ (ได้รุ่นล่าสุดทุกครั้ง) ถ้าเน็ตช้า/หลุดจึงใช้สำเนาในเครื่อง
 // - ไลบรารีและฟอนต์จาก CDN: ใช้สำเนาในเครื่อง (ไฟล์ไม่เปลี่ยน)
 // - ข้อมูลจาก Supabase (ใบงาน แชท เรียลไทม์ รูป): ไม่ยุ่งเลย ส่งตรงถึงเซิร์ฟเวอร์เหมือนเดิม
-const VERSION = 'jt-v4';
+const VERSION = 'jt-v5';
 const SHELL_CACHE = `${VERSION}-shell`;
 const CDN_CACHE = `${VERSION}-cdn`;
 const SHELL_FILES = ['./', 'tailwind.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
@@ -115,6 +115,8 @@ self.addEventListener('fetch', (event) => {
       return;
     }
     if (url.pathname.endsWith('/sw.js')) return;
+    // ตัวช่วยอ่านแปลน (pdf.js, tesseract ~13 MB) ใช้เฉพาะหน้าตั้งค่าแปลน: ไม่เก็บสำเนาในแอป ให้เบราว์เซอร์จัดการเอง
+    if (url.pathname.includes('/vendor/plan/')) return;
     event.respondWith(networkFirst(request, url.origin + url.pathname));
     return;
   }

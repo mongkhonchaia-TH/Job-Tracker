@@ -1,4 +1,5 @@
-// Event plan on job cards (part B): every device shows the plan zoomed on the job's booth with its main pit and nearest
+// Event plan. Part A: the head sets up the plan (PIN, PDF or picture, reading, review, save) and other devices get it.
+// Part B: every device shows the plan zoomed on the job's booth with its main pit and nearest
 // pit, a full-plan popup, a booth hint in the new-job form; a new plan reaches other devices; reset removes it.
 // In-memory Supabase only (no real data touched).
 const { chromium } = require('playwright');
@@ -14,9 +15,186 @@ function record(name, ok, info = '') {
 const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout, polling: 50 }).then(() => true, () => false);
 const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
-(async () => {
+// ---------- Part A: plan setup ----------
+// A drawn plan, 800 x 600 CSS px: pits on lines A–C (x 150, 400, 650) and rows 1–4 from the bottom (y 520, 380, 240, 100),
+// each pit 4 orange dots (sub-pit 1 left-bottom, 2 left-top, 3 right-bottom, 4 right-top), walls, booth names,
+// used pits ringed in blue with a cable into their booth. Expected mains: HB1 3A3, HB2 3B3, HA1 2A3, HA2 2B3, HC1 none.
+const PLAN_SVG = (() => {
+  const dots = [];
+  for (const x of [150, 400, 650]) for (const y of [520, 380, 240, 100]) {
+    for (const [dx, dy] of [[-6, 5], [-6, -5], [6, 5], [6, -5]]) dots.push(`<circle cx="${x + dx}" cy="${y + dy}" r="1.6" fill="#FF6A00"/>`);
+  }
+  const box = (x0, y0, x1, y1, name) => `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="none" stroke="#000" stroke-width="1"/>` +
+    `<text x="${x0 + 10}" y="${y0 + 18}" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="8" fill="#000">${name}</text>`;
+  const ring = (x, y, path) => `<circle cx="${x}" cy="${y}" r="2.7" fill="none" stroke="#0000FF" stroke-width="0.8"/>` +
+    `<polyline points="${path}" fill="none" stroke="#0000FF" stroke-width="0.8"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><rect width="800" height="600" fill="#fff"/>` +
+    box(170, 270, 270, 350, 'HB1') + box(420, 270, 520, 350, 'HB2') + box(170, 410, 270, 490, 'HA1') + box(420, 410, 520, 490, 'HA2') +
+    box(670, 130, 770, 210, 'HC1') + `<rect x="420" y="130" width="100" height="80" fill="none" stroke="#000" stroke-width="1"/>` +
+    dots.join('') +
+    ring(156, 245, '158.7,245 240,245 240,320') + ring(406, 245, '408.7,245 490,245 490,320') +
+    ring(156, 385, '158.7,385 240,385 240,460') + ring(406, 385, '408.7,385 490,385 490,460') + '</svg>';
+})();
+
+async function partA(browser, errors) {
+  const fs = require('fs');
+  const os = require('os');
   const mock = createMock({ indexPath });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jt-plan-'));
+  const maker = await browser.newPage({ viewport: { width: 800, height: 600 }, deviceScaleFactor: 4 });
+  await maker.setContent(`<!doctype html><html><head><style>@page{size:800px 600px;margin:0}html,body{margin:0}</style></head><body>${PLAN_SVG}</body></html>`);
+  const pdfPath = path.join(tmp, 'plan.pdf');
+  const pngPath = path.join(tmp, 'plan.png');
+  await maker.pdf({ path: pdfPath, width: '800px', height: '600px', printBackground: true, pageRanges: '1' });
+  await maker.screenshot({ path: pngPath });
+  await maker.close();
+
+  const now = Date.now();
+  [['a1', 'HB1'], ['a2', 'HA22'], ['a3', 'HD5'], ['a4', 'HC1'], ['a5', 'HB2']].forEach(([id, booth], i) => {
+    const createdAt = now - (30 - i) * 60000;
+    mock.db.jobs.set(id, { id, data: { seqNumber: i + 1, jobLabel: `ใบงานพิมพ์ครั้งที่ ${i + 1}`, jobMode: 'text', booth, category: 'งานทั่วไป',
+      details: `${booth} ไฟดับ`, scheduledDate: '', scheduledTime: '', status: 'รอรับใบงาน', createdBy: 'แอน', createdByRole: 'กลุ่ม Counter',
+      createdAt, updatedAt: createdAt, images: [], closeImages: [], notes: [], followUpCount: 0 }, created_at: new Date(createdAt).toISOString() });
+  });
+  async function open(name, role) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await mock.attach(ctx, name);
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
+    page.on('dialog', d => d.accept());
+    await page.goto(mock.APP_ORIGIN + '/');
+    await page.fill('#loginName', role === 'Electrical' ? 'ก๊อฟ' : 'แอน');
+    await page.selectOption('#loginRole', role);
+    await page.locator('button.jt-go').first().evaluate(el => el.click());
+    await page.waitForSelector('#appScreen:not(.hidden)');
+    await until(page, () => document.querySelectorAll('#jobsList [data-job-card]').length >= 5);
+    return { page, ctx };
+  }
+  const { page: A, ctx: ctxA } = await open('PA', 'กลุ่ม Counter');
+  const { page: B } = await open('PB', 'Electrical');
+  const visible = (page, id) => page.evaluate(id => { const m = document.getElementById(id); return !!m && !m.classList.contains('hidden'); }, id);
+
+  // 1) settings item and PIN
+  await A.evaluate(() => openSettingsModal());
+  const item = await A.evaluate(() => (document.getElementById('planSetupBtn')?.closest('div')?.textContent || '').replace(/\s+/g, ' '));
+  record('A: settings has "7. แปลนงาน (หัวหน้า / เจ้าของ)"', item.includes('7. แปลนงาน (หัวหน้า / เจ้าของ)'), item);
+  await A.click('#planSetupBtn');
+  record('A: แปลนงาน asks for the PIN first', await until(A, () => !document.getElementById('planPinModal').classList.contains('hidden')) && !(await visible(A, 'planSetupModal')));
+  await ctxA.route(/rest\/v1\/rpc\/check_admin_pin/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '"locked"' }), { times: 1 });
+  await A.fill('#planPinInput', '9999');
+  await A.click('#planPinGo');
+  record('A: locked PIN shows the 10-minute lock message', await until(A, () => /ล็อก/.test(document.getElementById('planPinMsg').textContent)), await A.evaluate(() => document.getElementById('planPinMsg').textContent));
+  await A.fill('#planPinInput', '1111');
+  await A.click('#planPinGo');
+  record('A: wrong PIN is refused', await until(A, () => /รหัสไม่ถูกต้อง/.test(document.getElementById('planPinMsg').textContent)) && !(await visible(A, 'planSetupModal')), await A.evaluate(() => document.getElementById('planPinMsg').textContent));
+  record('A: the PIN is not kept in the page', await A.evaluate(() => !document.documentElement.outerHTML.includes('9999')));
+  await A.fill('#planPinInput', '9999');
+  await A.click('#planPinGo');
+  record('A: right PIN opens the setup', await until(A, () => !document.getElementById('planSetupModal').classList.contains('hidden') && document.getElementById('planPinModal').classList.contains('hidden')));
+
+  // 2) PDF → reading → review
+  await A.setInputFiles('#planFileInput', pdfPath);
+  await A.fill('#planNameInput', 'Test Hall');
+  await A.click('#planAnalyzeBtn');
+  const read = await until(A, () => document.querySelectorAll('#planBoothList [data-plan-row]').length >= 4, undefined, 180000);
+  const rows = () => A.evaluate(() => [...document.querySelectorAll('#planBoothList [data-plan-row]')].map(r => ({
+    n: r.querySelector('[data-pr-name]').value, m: (r.querySelector('[data-pr-main]').getAttribute('data-main') || '') })));
+  let rs = await rows();
+  const byName = (list) => Object.fromEntries(list.map(r => [r.n, r.m]));
+  // OCR is not perfect (HA1 may read as "HA1l"; the person adds a missed booth in the review): the other four must be right
+  const got = byName(rs);
+  const fourOk = got.HB1 === '3A3' && got.HB2 === '3B3' && got.HA2 === '2B3' && got.HC1 === '';
+  const extraOk = Object.keys(got).every(k => ['HB1', 'HB2', 'HA2', 'HC1'].includes(k) || (k === 'HA1' && got.HA1 === '2A3'));
+  record('A: PDF read: booths with their main pits (HB1 3A3, HB2 3B3, HA2 2B3, HC1 none)', read && fourOk && extraOk, JSON.stringify(rs));
+  const counts = await A.evaluate(() => document.getElementById('planCounts').textContent.replace(/\s+/g, ' '));
+  record('A: counts line: 48 pits, 4 used, booths, lines A–C, rows 1–4', /หลุม 48 จุด/.test(counts) && /หลุมที่ใช้ 4/.test(counts) && new RegExp('บูธ ' + rs.length).test(counts) && /แนว A–C/.test(counts) && /แถว 1–4/.test(counts), counts);
+
+  // first letter / row rename the pits
+  await A.fill('#planFirstLetter', 'D');
+  await A.dispatchEvent('#planFirstLetter', 'input');
+  rs = await rows();
+  record('A: first letter D renames pits (HB1 → 3D3)', byName(rs).HB1 === '3D3', JSON.stringify(rs));
+  await A.fill('#planFirstLetter', 'A');
+  await A.dispatchEvent('#planFirstLetter', 'input');
+
+  // edits: rename, delete, add by dragging, change main pits by tapping a dot
+  const rowIndex = async (n) => (await rows()).findIndex(r => r.n === n);
+  const rowEl = (i) => A.locator('#planBoothList [data-plan-row]').nth(i);
+  const toScreen = (x, y) => A.evaluate(([x, y]) => {
+    const k = planReview.w / 800; const r = document.getElementById('planReviewStage').getBoundingClientRect();
+    return [r.left + planReviewView.x + x * k * planReviewView.s, r.top + planReviewView.y + y * k * planReviewView.s];
+  }, [x, y]);
+  await rowEl(await rowIndex('HA2')).locator('[data-pr-name]').fill('HA22');
+  await rowEl(await rowIndex('HC1')).locator('[data-pr-del]').click();
+  await A.click('#planAddBoothBtn');
+  let [sx, sy] = await toScreen(424, 134); let [ex, ey] = await toScreen(516, 206);
+  await A.mouse.move(sx, sy); await A.mouse.down(); await A.mouse.move(ex, ey, { steps: 6 }); await A.mouse.up();
+  rs = await rows();
+  const before = Object.keys(got).length;
+  record('A: dragging a box adds a booth row', rs.length === before && rs[rs.length - 1].n === '', JSON.stringify(rs));
+  await rowEl(rs.length - 1).locator('[data-pr-name]').fill('HD5');
+  await rowEl(rs.length - 1).locator('[data-pr-main]').click();
+  [sx, sy] = await toScreen(644, 105);
+  await A.mouse.click(sx, sy);
+  await rowEl(await rowIndex('HB2')).locator('[data-pr-main]').click();
+  [sx, sy] = await toScreen(406, 235);
+  await A.mouse.click(sx, sy);
+  rs = await rows();
+  const ed = byName(rs);
+  record('A: edits shown in the list', ed.HB1 === '3A3' && ed.HB2 === '3B4' && ed.HA22 === '2B3' && ed.HD5 === '4C1' && !('HC1' in ed) && !('HA2' in ed), JSON.stringify(rs));
+
+  // 3) save
+  await A.click('#planSaveBtn');
+  const saved = await until(A, () => document.getElementById('planSetupModal').classList.contains('hidden'), undefined, 30000);
+  const rowsDb = [...mock.db.event_plans.values()];
+  const plan = rowsDb[0] && rowsDb[0].data;
+  record('A: saved: one event_plans row named Test Hall', saved && rowsDb.length === 1 && plan.name === 'Test Hall', JSON.stringify(rowsDb.map(r => [r.id, r.data && r.data.name])));
+  const pb = plan ? Object.fromEntries(plan.booths.map(b => [b.n, b.m || ''])) : {};
+  record('A: saved booths carry the edits', JSON.stringify(Object.keys(pb).filter(k => k !== 'HA1').sort()) === JSON.stringify(['HA22', 'HB1', 'HB2', 'HD5']) && pb.HB2 === '3B4' && pb.HD5 === '4C1' && pb.HB1 === '3A3', JSON.stringify(pb));
+  const imgKey = plan && plan.image && plan.image.path;
+  record('A: plan picture stored as plans/<id>.png', /^plans\/plan_[a-z0-9_]+\.png$/.test(imgKey || '') && mock.storage.has(imgKey) && plan.image.w * plan.image.h <= 12e6 && plan.image.w > 3000, JSON.stringify(plan && plan.image));
+  record('A: saved booth has box, main ring point and nearest pit', plan && plan.booths.every(b => Array.isArray(b.b) && b.b.length === 4 && typeof b.near === 'string') && Array.isArray(plan.booths.find(b => b.n === 'HD5').mx));
+
+  // 4) the other device
+  const chip = (id) => B.evaluate(id => (document.querySelector(`[data-job-card="${id}"] [data-plan-block]`)?.textContent || '').replace(/\s+/g, ' '), id);
+  record('B: card HB1 shows the plan (main 3A3)', await until(B, () => (document.querySelector('[data-job-card="a1"] [data-plan-block]')?.textContent || '').includes('เมนอยู่หลุม 3A3'), undefined, 10000), await chip('a1'));
+  record('B: renamed booth HA22 has the plan', (await chip('a2')).includes('เมนอยู่หลุม 2B3'), await chip('a2'));
+  record('B: added booth HD5 has main 4C1', (await chip('a3')).includes('เมนอยู่หลุม 4C1'), await chip('a3'));
+  record('B: deleted booth HC1 has no plan', (await chip('a4')) === '', await chip('a4'));
+  record('B: changed main pit HB2 → 3B4', (await chip('a5')).includes('เมนอยู่หลุม 3B4'), await chip('a5'));
+  record('B: crop made', await until(B, () => /^blob:/.test(document.querySelector('[data-job-card="a1"] img[data-plan-crop]')?.getAttribute('src') || '')));
+
+  // 5) a picture instead of a PDF replaces the plan; the old picture is deleted
+  await A.evaluate(() => openSettingsModal());
+  const hint = await A.evaluate(() => document.getElementById('planSettingsHint').textContent);
+  record('A: settings shows the plan in use', hint.includes('Test Hall'), hint);
+  await A.click('#planSetupBtn');
+  await A.fill('#planPinInput', '9999');
+  await A.click('#planPinGo');
+  await until(A, () => !document.getElementById('planSetupModal').classList.contains('hidden'));
+  await A.setInputFiles('#planFileInput', pngPath);
+  await A.fill('#planNameInput', 'Test Hall 2');
+  await A.click('#planAnalyzeBtn');
+  const read2 = await until(A, () => document.querySelectorAll('#planBoothList [data-plan-row]').length >= 4, undefined, 180000);
+  rs = await rows();
+  record('A: picture read: same booths and mains', read2 && byName(rs).HB1 === '3A3' && byName(rs).HA2 === '2B3', JSON.stringify(rs));
+  await A.click('#planSaveBtn');
+  await until(A, () => document.getElementById('planSetupModal').classList.contains('hidden'), undefined, 30000);
+  const rows2 = [...mock.db.event_plans.values()];
+  record('A: new plan replaces the old row', rows2.length === 1 && rows2[0].data.name === 'Test Hall 2', JSON.stringify(rows2.map(r => r.data.name)));
+  const planFiles = () => [...mock.storage.keys()].filter(k => k.startsWith('plans/'));
+  record('A: old plan picture deleted, new one kept', await (async () => { for (let i = 0; i < 50; i++) { const f = planFiles(); if (f.length === 1 && f[0] === rows2[0].data.image.path) return true; await A.waitForTimeout(100); } return false; })(), planFiles().join(','));
+  record('B: tag shows the new plan', await until(B, () => (document.querySelector('[data-job-card="a1"] [data-plan-block]')?.textContent || '').includes('แปลน Test Hall 2'), undefined, 10000), await chip('a1'));
+  await ctxA.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+(async () => {
   const browser = await chromium.launch();
+  const errors = [];
+  await partA(browser, errors);
+
+  const mock = createMock({ indexPath });
 
   // a small drawn plan: white page, walls, orange pit dots, three booths
   const drawPlan = async (label) => {
@@ -71,7 +249,6 @@ const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
     mock.db.jobs.set(s.id, { id: s.id, data, created_at: new Date(createdAt).toISOString() });
   });
 
-  const errors = [];
   async function open(name, role, viewport = { width: 1280, height: 900 }) {
     const ctx = await browser.newContext({ viewport });
     await mock.attach(ctx, name);
