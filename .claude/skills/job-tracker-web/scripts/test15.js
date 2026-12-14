@@ -139,7 +139,43 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   const escOk = await until(A, () => (document.querySelector('[data-job-card="u7"] .job-used')?.textContent || '').includes('<b>X</b>'));
   record('typed name shown as text on the other card (no HTML)', escOk && await A.evaluate(() => !document.querySelector('[data-job-card="u7"] .job-used b:not(.used-k)')));
 
-  // 8) narrow phone
+  // 8) booth history: ordered vs used
+  await A.evaluate(() => openBoothHistory(''));
+  await until(A, () => document.querySelector('#boothHistoryList [data-booth-key="HB21"]'));
+  const used = (k) => A.evaluate(k => [...document.querySelectorAll(`#boothHistoryList [data-booth-key="${k}"] .bh-used-chip`)].map(e => e.textContent.trim()).join(' | '), k);
+  const diffs = (k) => A.evaluate(k => [...document.querySelectorAll(`#boothHistoryList [data-booth-key="${k}"] .bh-diff-chip`)].map(e => e.textContent.trim()).join(' | '), k);
+  const labels = (k) => A.evaluate(k => [...document.querySelectorAll(`#boothHistoryList [data-booth-key="${k}"] .bh-label`)].map(e => e.textContent.trim()).join(' | '), k);
+  let u = await used('HB21');
+  record('booth history: used row for HB21', u === '✓ Ⓑ 15A/s (L) ×1 | ✓ Socket 15A ×1', u);
+  record('booth history: labels ordered / used', (await labels('HB21')) === 'สั่งในใบงาน | ช่างใช้จริง (ตอนปิดงาน)', await labels('HB21'));
+  u = await diffs('HC12');
+  record('booth history: HC12 used 3 against 2 ordered → +1', u === 'ใช้มากกว่าที่สั่ง +1', u);
+  record('booth history: no diff chip where used equals ordered', (await diffs('HB21')) === '', await diffs('HB21'));
+  const bk = await A.evaluate(() => [...document.querySelectorAll('#boothHistoryList [data-booth-key]')].map(e => e.getAttribute('data-booth-key')).join(','));
+  record('booth history: a job with only used items is listed (HA3)', bk.split(',').includes('HA3') && (await used('HA3')) === '✓ Ⓑ 15/s ×1', bk + ' / ' + await used('HA3'));
+  record('booth history: "ไม่ได้ใช้ของ" with nothing ordered is not listed (HA9)', !bk.split(',').includes('HA9'), bk);
+  const hd = await A.evaluate(() => { const c = document.querySelector('#boothHistoryList [data-booth-key="HD1"]'); return [c?.querySelector('.bh-used-chip:last-child')?.textContent || '', c ? c.querySelectorAll('.bh-used-chip b').length : -1]; });
+  record('booth history: typed name shown as text', hd[0].includes('<b>X</b>') && hd[1] === 0, JSON.stringify(hd));
+
+  const [dl] = await Promise.all([A.waitForEvent('download'), A.click('#boothHistoryCsvBtn')]);
+  const csv = require('fs').readFileSync(await dl.path(), 'utf8').replace(/^﻿/, '').trim().split('\n');
+  const cells = (line) => line.split('","').map(c => c.replace(/^"|"$/g, ''));
+  const head = cells(csv[0]);
+  const ui = head.indexOf('ใช้จริง'), di = head.indexOf('ต่างจากที่สั่ง');
+  const hc12 = csv.map(cells).find(c => c[0] === 'HC12' && c[1] === 'เพิ่ม' && c[7] === 'ใบงานพิมพ์ครั้งที่ 5');
+  const extra = csv.map(cells).find(c => c[0] === 'HB21' && c[1] === 'ใช้เพิ่ม' && c[2] === 'Socket 15A');
+  record('CSV: columns ใช้จริง and ต่างจากที่สั่ง', ui > 0 && di === ui + 1, head.join(','));
+  record('CSV: HC12 row has used 3, diff 1', hc12 && hc12[ui] === '3' && hc12[di] === '1', JSON.stringify(hc12));
+  record('CSV: used but not ordered gets its own row (ใช้เพิ่ม)', extra && extra[3] === '1' && extra[ui] === '1', JSON.stringify(extra));
+
+  await A.evaluate(() => { window.__copied = ''; navigator.clipboard.writeText = (x) => { window.__copied = x; return Promise.resolve(); }; });
+  await A.click('#boothHistoryLineBtn');
+  await until(A, () => window.__copied);
+  const t = await A.evaluate(() => window.__copied);
+  const hbPart = t.split('▪ ').find(x => x.startsWith('HB21')) || '';
+  record('LINE copy: used line under the booth', hbPart.includes('  ใช้จริง: Ⓑ 15A/s (L) ×1, Socket 15A ×1'), hbPart.replace(/\n/g, ' / '));
+
+  // 9) narrow phone
   const P = await open('P', 'Electrical', { width: 320, height: 640 });
   await P.evaluate(() => openCloseJobModal('u2'));
   await P.evaluate(() => { for (const n of ['Ⓑ 30/T', 'Socket 24 ชม.', 'Fluorescent']) [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n).click(); });

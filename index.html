@@ -391,6 +391,9 @@
     .used-other input { flex: 1; min-width: 0; }
     .used-none { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: #475569; }
     .used-none input { width: 18px; height: 18px; flex-shrink: 0; }
+    .bh-label { display: block; width: 100%; font-size: 11px; font-weight: 700; color: #64748B; }
+    .bh-used-chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; overflow-wrap: anywhere; }
+    .bh-diff-chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
     .job-used { margin-top: 8px; padding: 7px 10px; border-radius: 12px; background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.25); color: #065F46; line-height: 1.5; overflow-wrap: anywhere; }
 
     @media (prefers-reduced-motion: reduce) {
@@ -7489,12 +7492,37 @@
       if (qKey && !key.includes(qKey)) return;
       const items = j.jobMode === 'photo' ? [] : boothItemsOf(j);
       const showPhoto = j.jobMode === 'photo' && j.category === 'งานเพิ่มเติม';
-      if (mode === 'items' && !items.length && !showPhoto) return;
+      // ของที่ช่างใช้จริง (เฉพาะงานที่ปิดแล้วและช่างบันทึกไว้)
+      const done = j.status === 'งานเสร็จแล้ว';
+      const usedList = done ? usedItemsList(j) : [];
+      const hasUsed = done && (usedList.length > 0 || Boolean(j.usedNone));
+      if (mode === 'items' && !items.length && !showPhoto && !usedList.length) return;
       const time = boothRowTime(j);
       let g = groups.get(key);
-      if (!g) { g = { key, rows: [], jobIds: new Set(), latest: 0 }; groups.set(key, g); }
+      if (!g) { g = { key, rows: [], jobIds: new Set(), latest: 0, usedMap: new Map(), diffMap: new Map(), jobUsed: new Map(), extra: [], hasUsed: false }; groups.set(key, g); }
       g.jobIds.add(j.id);
       g.latest = Math.max(g.latest, time);
+      if (hasUsed) {
+        g.hasUsed = true;
+        const ordered = new Map();
+        items.forEach(it => { if (it.kind === 'add') { const k = usedKey(it.name); ordered.set(k, (ordered.get(k) || 0) + it.qty); } });
+        const usedQ = new Map();
+        usedList.forEach(x => {
+          const k = usedKey(x.name);
+          usedQ.set(k, (usedQ.get(k) || 0) + Number(x.qty));
+          const cur = g.usedMap.get(k) || { name: x.name, qty: 0, unit: x.unit || '' };
+          cur.qty += Number(x.qty);
+          g.usedMap.set(k, cur);
+          if (!ordered.has(k)) g.extra.push({ job: j, name: x.name, qty: Number(x.qty), unit: x.unit || '', time });
+        });
+        ordered.forEach((q, k) => {
+          const name = (items.find(it => it.kind === 'add' && usedKey(it.name) === k) || {}).name || k;
+          const cur = g.diffMap.get(k) || { name, diff: 0 };
+          cur.diff += (usedQ.get(k) || 0) - q;
+          g.diffMap.set(k, cur);
+        });
+        g.jobUsed.set(j.id, { ordered, used: usedQ });
+      }
       if (items.length) items.forEach(it => g.rows.push({ job: j, item: it, time }));
       else g.rows.push({ job: j, item: null, time });
     });
@@ -7511,7 +7539,10 @@
       });
       const sums = [...sumMap.values()];
       return { key: g.key, rows: g.rows, jobCount: g.jobIds.size, latest: g.latest,
-        totals: { add: sums.filter(x => x.kind === 'add'), remove: sums.filter(x => x.kind === 'remove') } };
+        totals: { add: sums.filter(x => x.kind === 'add'), remove: sums.filter(x => x.kind === 'remove') },
+        hasUsed: g.hasUsed, used: [...g.usedMap.entries()].map(([k, v]) => ({ k, ...v })),
+        diffs: [...g.diffMap.entries()].map(([k, v]) => ({ k, ...v })).filter(x => x.diff !== 0),
+        jobUsed: g.jobUsed, extra: g.extra };
     }).sort((a, b) => b.latest - a.latest || a.key.localeCompare(b.key));
   }
 
@@ -7558,6 +7589,14 @@
         ...g.totals.add.map(x => `<span class="bh-chip px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-200">+ ${escapeHtml(x.name)} ×${x.qty}</span>`),
         ...g.totals.remove.map(x => `<span class="bh-chip px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200">− ${escapeHtml(x.name)} ×${x.qty}</span>`)
       ].join('');
+      const diffText = (d) => d.diff > 0 ? `ใช้มากกว่าที่สั่ง +${d.diff}` : `ใช้น้อยกว่าที่สั่ง −${-d.diff}`;
+      const usedChips = g.hasUsed ? [
+        ...g.used.flatMap(x => {
+          const d = g.diffs.find(y => y.k === x.k);
+          return [`<span class="bh-used-chip">✓ ${escapeHtml(x.name)} ×${x.qty}</span>`, ...(d ? [`<span class="bh-diff-chip">${diffText(d)}</span>`] : [])];
+        }),
+        ...g.diffs.filter(d => !g.used.some(x => x.k === d.k)).map(d => `<span class="bh-diff-chip">${escapeHtml(d.name)}: ${diffText(d)}</span>`)
+      ].join('') : '';
       const rows = g.rows.map(r => {
         const j = r.job;
         const it = r.item;
@@ -7589,7 +7628,8 @@
           <div class="flex items-baseline gap-2 min-w-0"><span class="text-lg font-extrabold tracking-wide break-all">${escapeHtml(g.key)}</span><span class="text-xs theme-muted shrink-0">${g.jobCount} ใบงาน</span></div>
           <button type="button" onclick="showBoothJobs(${jsArg(g.key)})" class="bh-show-jobs shrink-0 min-h-[32px] px-2 text-xs font-semibold text-blue-600 hover:underline">ดูใบงาน ›</button>
         </div>
-        ${chips ? `<div class="flex flex-wrap gap-1.5 mt-2">${chips}</div>` : ''}
+        ${chips ? `<div class="flex flex-wrap gap-1.5 mt-2">${usedChips ? '<span class="bh-label">สั่งในใบงาน</span>' : ''}${chips}</div>` : ''}
+        ${usedChips ? `<div class="flex flex-wrap gap-1.5 mt-2"><span class="bh-label">ช่างใช้จริง (ตอนปิดงาน)</span>${usedChips}</div>` : ''}
         <div class="mt-2.5 flex flex-col gap-2.5">${rows}</div>
       </div>`;
     }).join('');
@@ -7604,14 +7644,6 @@
     document.getElementById('jobsList')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  function boothHistoryRowsFlat() {
-    const out = [];
-    boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value).forEach(g => {
-      g.rows.forEach(r => out.push({ g, r }));
-    });
-    return out;
-  }
-
   function copyBoothHistoryForLine() {
     const groups = boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value);
     const lines = [`📋 ประวัติบูธ (${new Date().toLocaleDateString('th-TH')})`];
@@ -7619,6 +7651,8 @@
       lines.push('', `▪ ${g.key}`);
       const totals = [...g.totals.add.map(x => `+ ${x.name} ×${x.qty}`), ...g.totals.remove.map(x => `− ${x.name} ×${x.qty}`)];
       if (totals.length) lines.push(`  รวม: ${totals.join(', ')}`);
+      if (g.used.length) lines.push(`  ใช้จริง: ${g.used.map(x => `${x.name} ×${x.qty}`).join(', ')}`);
+      if (g.diffs.length) lines.push(`  ต่างจากที่สั่ง: ${g.diffs.map(d => `${d.name} ${d.diff > 0 ? '+' : '−'}${Math.abs(d.diff)}`).join(', ')}`);
       g.rows.forEach(r => {
         const it = r.item;
         const what = it ? `${it.kind === 'add' ? '+' : '−'} ${it.name} ${it.qty}${it.unit ? ' ' + it.unit : ''}` : (r.job.jobMode === 'photo' ? 'ใบงานแบบรูป' : (r.job.details || '').replace(/\s+/g, ' ').trim());
@@ -7633,12 +7667,24 @@
   }
 
   function exportBoothHistoryCSV() {
-    const header = ['บูธ', 'เพิ่ม/เก็บ', 'รายการ', 'จำนวน', 'หน่วย', 'สถานะ', 'เวลา', 'ใบงาน', 'ช่าง', 'ข้อความในใบงาน'];
-    const rows = boothHistoryRowsFlat().map(({ g, r }) => {
-      const j = r.job, it = r.item;
-      return [g.key, it ? (it.kind === 'add' ? 'เพิ่ม' : 'เก็บ') : '', it ? it.name : (j.jobMode === 'photo' ? 'ใบงานแบบรูป' : ''),
-        it ? it.qty : '', it ? it.unit : '', boothStatusText(j, it ? it.kind : ''), boothTimeText(r.time), j.jobLabel || '',
-        j.completedBy || j.acceptedBy || '', (j.details || '').replace(/\r?\n/g, ' ')];
+    const header = ['บูธ', 'เพิ่ม/เก็บ', 'รายการ', 'จำนวน', 'หน่วย', 'สถานะ', 'เวลา', 'ใบงาน', 'ช่าง', 'ข้อความในใบงาน', 'ใช้จริง', 'ต่างจากที่สั่ง'];
+    const rows = [];
+    boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value).forEach(g => {
+      g.rows.forEach(r => {
+        const j = r.job, it = r.item;
+        const ju = it && it.kind === 'add' ? g.jobUsed.get(j.id) : null;
+        const k = it ? usedKey(it.name) : '';
+        const usedQty = ju ? (ju.used.get(k) || 0) : '';
+        rows.push([g.key, it ? (it.kind === 'add' ? 'เพิ่ม' : 'เก็บ') : '', it ? it.name : (j.jobMode === 'photo' ? 'ใบงานแบบรูป' : ''),
+          it ? it.qty : '', it ? it.unit : '', boothStatusText(j, it ? it.kind : ''), boothTimeText(r.time), j.jobLabel || '',
+          j.completedBy || j.acceptedBy || '', (j.details || '').replace(/\r?\n/g, ' '),
+          usedQty, ju ? usedQty - (ju.ordered.get(k) || 0) : '']);
+      });
+      g.extra.forEach(x => {
+        const j = x.job;
+        rows.push([g.key, 'ใช้เพิ่ม', x.name, x.qty, x.unit, boothStatusText(j, ''), boothTimeText(x.time), j.jobLabel || '',
+          j.completedBy || j.acceptedBy || '', (j.details || '').replace(/\r?\n/g, ' '), x.qty, x.qty]);
+      });
     });
     const csv = [header, ...rows].map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob(["﻿" + csv], { type: 'text/csv;charset=utf-8;' });
