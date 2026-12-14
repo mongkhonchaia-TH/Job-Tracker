@@ -7,8 +7,6 @@ often on several devices at once. The owner is Thai and not a programmer.
 - **Live site**: GitHub Pages from `main`. Anything pushed to `main` reaches every user's phone.
 - **Backend**: Supabase project `cptxntlllvexgywlteqi` (Free plan), tables `jobs`, `chat_messages`, `online_users`
   and `system_alerts`, and photos in Storage bucket `job-media`.
-  - The event plan (แปลนงาน) is one row in table `event_plans`, written only by the PIN-checked RPC `save_event_plan`.
-    Its picture is in `job-media/plans/`. Reset removes both. See the plan section of `architecture.md`.
 - **Code**: the whole app is `index.html` (HTML + inline JS), styled by a prebuilt `tailwind.css`.
 
 ## Before changing anything

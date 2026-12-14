@@ -17,14 +17,12 @@
 #   test13.js login with LINE (LIFF, faked): name + profile picture from LINE, group still chosen, cancel/offline, shared devices
 #   test14.js drag and drop from other apps: pictures + text go where dropped (form, chat, job card, edit/close popups), never sent by itself
 #   test15.js used items at close: pre-filled from the job text, legend chips, saved on the job, card on every device, booth history ordered vs used
-#   test16.js event plan on job cards: crop of the booth, main/nearest pit, full-plan popup, form hint, new plan on other devices, reset removes it, old database
-#   test-plan-analyze.js  event plan reading on drawn plans: pit dots, used pits (rings + cables), grid and pit names, booth boxes, booth names (no browser)
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). test2.js takes ~2 minutes (waits for an appointment alert).
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 "$here/setup.sh" >/dev/null || exit 1
 cd "$here"
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test-plan-analyze.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js)
 failed=0
 for t in "${tests[@]}"; do
   out=$(timeout 600 node "$t" 2>&1); code=$?

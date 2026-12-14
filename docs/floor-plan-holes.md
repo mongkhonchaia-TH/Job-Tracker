@@ -159,15 +159,15 @@ Owner's answers (2026-12-10):
 - Symbols go inside the booth and must not cover the booth's name; when the booth is full, ask before placing: Counter when sending, the technician when closing.
 - Reset removes the plan too.
 
-## Status: parts A and B built (2026-12-14, branch, not live yet)
+## Status: paused again by the owner (2026-12-14, "ยกเลิกทั้งหมดก่อน")
 
-- Part A, setup: Settings → "7. แปลนงาน (หัวหน้า / เจ้าของ)", reset PIN, PDF or picture, the page finds pits, used
-  pits, booth names and main pits, the head checks and fixes them, then saves. A new plan replaces the old one.
-- Part B, devices: a job whose booth is on the plan shows the plan zoomed on the booth with
-  `⚡ เมนอยู่หลุม …` and `📍 บูธอยู่ใกล้หลุม …`, a full-plan popup, and a hint under the booth field of the new-job form.
-- Reset removes the plan. On the Hall 5–6 plan the reader found 87 booths (one junk name, OC1) before any fixing.
-- Part C (drawing equipment symbols) is not built.
-- Goes live only after the owner runs the new `supabase-setup.sql` and agrees to merge.
+Parts A and B (plan setup, plan on job cards, full-plan popup, form hint, reset removes the plan) were built and tested
+on the branch (commits 88ac19e..8670e63), then reverted so the plan does not go live. To bring it back, revert the
+revert commit. Known before pausing, on the Hall 5–6 plan (picture-only PDF):
+- All 73 booths the reader found that are in the table above got the right main pit.
+- Two mistakes: box AT3 named AT5, and OC1 given OA's main 10J3.
+- Not found: HB10, OA, OB, OC2, OD, AT5, AT6.
+The owner asked for 100 % reading, then paused the whole idea.
 
 ## Status: resumed by the owner (2026-12-14)
 

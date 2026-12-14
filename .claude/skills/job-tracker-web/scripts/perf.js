@@ -8,8 +8,6 @@ const indexPath = path.resolve(process.argv[2] || path.join(__dirname, '../../..
 const SEED = Number(process.env.SEED || 150);
 const BURST = Number(process.env.BURST || 20);
 const CPU = Number(process.env.CPU || 4);
-// PLAN=1: also seed an event plan (4000 x 3000 picture) that has every booth, so every card shows a plan crop
-const PLAN = !!process.env.PLAN;
 
 function fakeJpeg(kb) {
   return 'data:image/jpeg;base64,' + crypto.randomBytes(Math.floor(kb * 1024 * 0.75)).toString('base64');
@@ -62,28 +60,6 @@ async function login(dev, name, role) {
   console.log(`seeded ${SEED} jobs (${totalMB} MB), CPU throttle x${CPU}`);
 
   const browser = await chromium.launch();
-  if (PLAN) {
-    const W = 4000, H = 3000, names = [...Array(40)].map((_, i) => 'A' + i).concat([...Array(BURST)].map((_, i) => 'B' + i));
-    const maker = await browser.newPage();
-    const b64 = await maker.evaluate(async ({ W, H }) => {
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#FF6A00'; for (let x = 100; x < W; x += 200) for (let y = 100; y < H; y += 200) g.fillRect(x, y, 6, 6);
-      g.strokeStyle = '#000'; g.lineWidth = 3; for (let i = 0; i < 60; i++) g.strokeRect(150 + (i % 10) * 380, 150 + Math.floor(i / 10) * 460, 300, 360);
-      const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-      const u8 = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768));
-      return btoa(s);
-    }, { W, H });
-    await maker.close();
-    const imgPath = 'plans/plan_perf.png';
-    mock.storage.set(imgPath, { body: Buffer.from(b64, 'base64'), contentType: 'image/png', createdAt: Date.now() });
-    const booths = names.map((n, i) => {
-      const x0 = 150 + (i % 10) * 380, y0 = 150 + Math.floor(i / 10) * 460;
-      return { n, b: [x0, y0, x0 + 300, y0 + 360], m: i % 5 ? `${1 + Math.floor(i / 10)}${'ABCDEFGHIJ'[i % 10]}1` : null, mx: i % 5 ? [x0 - 50, y0 - 50] : null, near: `${1 + Math.floor(i / 10)}${'ABCDEFGHIJ'[i % 10]}` };
-    });
-    mock.db.event_plans.set('plan_perf', { id: 'plan_perf', data: { id: 'plan_perf', name: 'Perf Hall', image: { path: imgPath, w: W, h: H }, dotR: 3, booths }, created_at: Date.now() });
-    console.log(`plan seeded: ${W}x${H}, ${booths.length} booths, picture ${(b64.length * 0.75 / 1048576).toFixed(1)} MB`);
-  }
   const A = await device(browser, mock, 'A');
   const B = await device(browser, mock, 'B');
   const t0 = Date.now();
@@ -91,15 +67,6 @@ async function login(dev, name, role) {
   await login(B, 'ก๊อฟ', 'Electrical');
   await B.page.waitForFunction((n) => jobs.length >= n && document.querySelectorAll('#jobsList > [data-job-card]').length >= n, SEED, { timeout: 120000 });
   console.log(`initial load until all ${SEED} cards shown on B: ${Date.now() - t0}ms`);
-  if (PLAN) {
-    const ok = await B.page.waitForFunction(() => {
-      const imgs = [...document.querySelectorAll('img[data-plan-crop]')];
-      return imgs.length && imgs.every(i => i.getAttribute('src'));
-    }, null, { timeout: 120000 }).then(() => true, () => false);
-    const info = await B.page.evaluate(() => ({ cards: document.querySelectorAll('[data-plan-block]').length, crops: planCrops.size }));
-    console.log(`plan on B: ${ok ? 'all crops drawn' : 'CROPS MISSING'} ${Date.now() - t0}ms after login; ${info.cards} cards with plan, ${info.crops} crops made (one per booth)`);
-    if (!ok || info.crops > 60) process.exitCode = 1;
-  }
   await A.page.waitForTimeout(3000);
 
   for (const d of [A, B]) await d.page.evaluate(() => { window.__long = []; });

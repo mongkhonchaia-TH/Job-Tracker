@@ -86,36 +86,14 @@ const DEVICES = ['iPhone SE', 'iPhone 13', 'iPhone 13 landscape', 'Galaxy S9+', 
       cancelJobModal: () => openCancelJobModal(jobs[2].id),
       persistentAlertModal: () => document.getElementById('persistentAlertModal').classList.remove('hidden'),
       keySetupModal: () => document.getElementById('keySetupModal').classList.remove('hidden'),
-      // event plan: PIN check, setup (file step, then the review step with a drawn plan), full-plan popup
-      planPinModal: () => openPlanSetup(),
-      planSetupModal: () => showPlanSetup(),
-      'planSetupModal (review)': () => {
-        showPlanSetup();
-        const c = document.createElement('canvas'); c.width = 1600; c.height = 1200;
-        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1600, 1200);
-        const dots = [], used = [];
-        for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { dots.push({ x: 200 + i * 400, y: 1100 - k * 300, r: 4 }); used.push(k === 1); }
-        planReview = { canvas: c, w: 1600, h: 1200, dots, used, grid: { lines: [200, 600, 1000, 1400], rows: [1100, 800, 500, 200] }, dotR: 4,
-          booths: Array.from({ length: 8 }, (_, i) => ({ n: 'HB' + (i + 1), b: [240 + (i % 4) * 400, 560 + Math.floor(i / 4) * 300, 520 + (i % 4) * 400, 760 + Math.floor(i / 4) * 300],
-            m: i % 3 ? `2${'ABCD'[i % 4]}1` : null, mx: i % 3 ? [200 + (i % 4) * 400, 800] : null, mi: i % 3 ? (i % 4) * 4 + 1 : -1, near: `2${'ABCD'[i % 4]}`, guess: i === 7 })) };
-        showPlanReview();
-      },
-      planViewModal: async () => {
-        const c = document.createElement('canvas'); c.width = 800; c.height = 600;
-        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 600); g.strokeRect(100, 100, 100, 80);
-        const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-        setActivePlan({ id: 'mc_plan', name: 'Hall 5–6', image: { path: 'plans/mc_plan.png', w: 800, h: 600 }, dotR: 3,
-          booths: [{ n: jobs[0].booth, b: [100, 100, 200, 180], m: '3A1', mx: [150, 250], near: '3A' }] }, blob);
-        openPlanView(jobs[0].id);
-      },
     };
     for (const [id, open] of Object.entries(popups)) {
-      await page.evaluate(() => { if (typeof closePlanSetup === 'function') closePlanSetup(); document.querySelectorAll('[id$="Modal"]').forEach(x => x.classList.add('hidden')); toggleLineChat(false); });
+      await page.evaluate(() => { document.querySelectorAll('[id$="Modal"]').forEach(x => x.classList.add('hidden')); toggleLineChat(false); });
       try { await page.evaluate(`(${open.toString()})(${JSON.stringify(img)})`); }
       catch (e) { problems++; console.log(`FAIL  ${dev} · ${id}: could not open (${e.message.split('\n')[0]})`); continue; }
       await page.waitForTimeout(250);
-      report(id, await check('#' + id.split(' ')[0]));
-      if (shotDir) await page.screenshot({ path: path.join(shotDir, `${dev.replace(/\s+/g, '_')}-${id.replace(/[^\w-]+/g, '_')}.png`) });
+      report(id, await check('#' + id));
+      if (shotDir) await page.screenshot({ path: path.join(shotDir, `${dev.replace(/\s+/g, '_')}-${id}.png`) });
     }
     // team chat opened
     await page.evaluate(() => { document.querySelectorAll('[id$="Modal"]').forEach(x => x.classList.add('hidden')); toggleLineChat(true); });

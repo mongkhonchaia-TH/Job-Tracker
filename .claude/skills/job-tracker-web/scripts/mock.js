@@ -12,7 +12,7 @@ function createMock({ indexPath, keepLine = false }) {
     const html = fs.readFileSync(indexPath, 'utf8');
     return keepLine ? html : html.replace(/const LINE_LIFF_ID = '[^']*';/, "const LINE_LIFF_ID = '';");
   };
-  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map(), event_plans: new Map() };
+  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map() };
   let tsCounter = Date.now();
   const sockets = new Set(); // { ws, channels: Map(topic -> {joinRef, config, pgBindings:[{id,event,schema,table}], presenceKey}) , label }
   const presence = new Map(); // topic -> Map(key -> [{socket, meta}])
@@ -21,7 +21,6 @@ function createMock({ indexPath, keepLine = false }) {
   const BILLED_RT = new Set(['broadcast', 'presence_state', 'presence_diff', 'postgres_changes']);
   let phxRef = 1;
   let rpcAvailable = true;
-  let plansAvailable = true; // false = a database set up before the event-plan SQL (no event_plans table, no plan functions)
   let resetPin = '9999';
   const pushSubs = new Map();
   const lineHandoffs = new Map(); // LINE login hand-off for iPhone home-screen apps (real DB: private.line_handoff)
@@ -264,31 +263,11 @@ function createMock({ indexPath, keepLine = false }) {
         const args = JSON.parse(request.postData() || '{}');
         if (args.p_pin === undefined) return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn} without parameters` });
         if (args.p_pin !== resetPin) return respond(200, 'invalid_pin');
-        for (const t of ['jobs', 'chat_messages', 'system_alerts'].concat(plansAvailable ? ['event_plans'] : [])) {
+        for (const t of ['jobs', 'chat_messages', 'system_alerts']) {
           for (const [id] of db[t]) { db[t].delete(id); emitPg(t, 'DELETE', null, { id }); }
         }
         counters.photo = 0; counters.text = 0;
         return respond(200, 'ok');
-      }
-      // event plan (real DB: public.check_admin_pin / public.save_event_plan, same PIN as reset)
-      if (fn === 'check_admin_pin' && rpcAvailable && plansAvailable) {
-        const a = JSON.parse(request.postData() || '{}');
-        return respond(200, a.p_pin === resetPin ? 'ok' : 'invalid_pin');
-      }
-      if (fn === 'save_event_plan' && rpcAvailable && plansAvailable) {
-        const a = JSON.parse(request.postData() || '{}');
-        if (a.p_pin !== resetPin) return respond(200, { status: 'invalid_pin' });
-        const plan = a.p_plan;
-        const imgPath = plan && typeof plan === 'object' && !Array.isArray(plan) && plan.image && typeof plan.image === 'object' ? plan.image.path : null;
-        if (!plan || typeof plan !== 'object' || Array.isArray(plan) || !/^plan_[a-z0-9_]{1,40}$/.test(plan.id || '')
-          || !/^plans\/plan_[a-z0-9_]{1,40}\.(png|jpg)$/.test(imgPath || '') || !Array.isArray(plan.booths) || plan.booths.length > 2000
-          || Buffer.byteLength(JSON.stringify(plan)) > 1048576) return respond(200, { status: 'invalid' });
-        const old = [...db.event_plans.values()].map(r => r.data && r.data.image && r.data.image.path).filter(x => x && x !== imgPath);
-        for (const [id] of db.event_plans) { db.event_plans.delete(id); emitPg('event_plans', 'DELETE', null, { id }); }
-        const row = { id: plan.id, data: plan, created_at: Date.now() };
-        db.event_plans.set(plan.id, row);
-        emitPg('event_plans', 'INSERT', row, null);
-        return respond(200, { status: 'ok', old });
       }
       // push notifications: devices that asked for notifications (real DB keeps them in private.push_subscriptions)
       if (fn === 'save_push_subscription' && rpcAvailable) {
@@ -316,10 +295,8 @@ function createMock({ indexPath, keepLine = false }) {
       }
       return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
     }
-    const table = p === 'event_plans' && !plansAvailable ? null : db[p];
+    const table = db[p];
     if (!table) return respond(404, { code: '42P01', message: `relation "public.${p}" does not exist` });
-    // the page may only read event plans; saving goes through save_event_plan (real DB: select-only grant)
-    if (p === 'event_plans' && method !== 'GET' && method !== 'HEAD') return respond(403, { code: '42501', message: 'permission denied for table event_plans' });
 
     if (method === 'GET' || method === 'HEAD') {
       let rows = applyFilters([...table.values()], params);
@@ -446,10 +423,8 @@ function createMock({ indexPath, keepLine = false }) {
       const removed = [];
       for (const k of body.prefixes || []) {
         const v = storage.get(k);
-        // same rules as the SQL policies: files older than 7 days, or a plan image (plans/) that is not the live plan's
-        const livePlanImage = [...db.event_plans.values()].some(r => r.data && r.data.image && r.data.image.path === k);
-        const oldPlanImage = plansAvailable && k.startsWith('plans/') && !livePlanImage;
-        if (v && (Date.now() - v.createdAt > 7 * 86400000 || oldPlanImage)) { storage.delete(k); removed.push({ name: k }); }
+        // same rule as the SQL policy: only files older than 7 days may be deleted
+        if (v && Date.now() - v.createdAt > 7 * 86400000) { storage.delete(k); removed.push({ name: k }); }
       }
       return json(200, removed);
     }
@@ -478,7 +453,7 @@ function createMock({ indexPath, keepLine = false }) {
           return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: pageHtml() });
         }
         if (path.resolve(file) === path.resolve(indexPath)) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: pageHtml() });
-        const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.gz': 'application/gzip' };
+        const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
         return route.fulfill({ status: 200, contentType: types[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
       }
       if (url.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js')) {
@@ -505,7 +480,7 @@ function createMock({ indexPath, keepLine = false }) {
     });
   }
 
-  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, setPlansAvailable: (v) => { plansAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
 }
 
 module.exports = { createMock };
