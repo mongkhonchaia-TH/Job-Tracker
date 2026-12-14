@@ -7670,10 +7670,13 @@
     const header = ['บูธ', 'เพิ่ม/เก็บ', 'รายการ', 'จำนวน', 'หน่วย', 'สถานะ', 'เวลา', 'ใบงาน', 'ช่าง', 'ข้อความในใบงาน', 'ใช้จริง', 'ต่างจากที่สั่ง'];
     const rows = [];
     boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value).forEach(g => {
+      const usedWritten = new Set(); // ของชื่อเดียวกันหลายบรรทัดในใบงานเดียว: ใส่ยอดใช้จริงแค่แถวแรก ไม่ให้รวมใน Excel ซ้ำ
       g.rows.forEach(r => {
         const j = r.job, it = r.item;
-        const ju = it && it.kind === 'add' ? g.jobUsed.get(j.id) : null;
         const k = it ? usedKey(it.name) : '';
+        const firstOfItem = Boolean(it && it.kind === 'add') && !usedWritten.has(j.id + '\u0001' + k);
+        if (firstOfItem) usedWritten.add(j.id + '\u0001' + k);
+        const ju = firstOfItem ? g.jobUsed.get(j.id) : null;
         const usedQty = ju ? (ju.used.get(k) || 0) : '';
         rows.push([g.key, it ? (it.kind === 'add' ? 'เพิ่ม' : 'เก็บ') : '', it ? it.name : (j.jobMode === 'photo' ? 'ใบงานแบบรูป' : ''),
           it ? it.qty : '', it ? it.unit : '', boothStatusText(j, it ? it.kind : ''), boothTimeText(r.time), j.jobLabel || '',

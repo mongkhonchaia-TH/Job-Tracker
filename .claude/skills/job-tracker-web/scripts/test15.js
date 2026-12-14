@@ -24,7 +24,10 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
     { id: 'u4', booth: 'HC3', details: '', mode: 'photo' },
     { id: 'u5', booth: 'HC12', details: 'HC12 เพิ่ม ปลั๊ก 15A 2 จุด', closed: true, used: [{ name: 'ปลั๊ก 15A', qty: 3, unit: 'จุด', src: 'job' }] },
     { id: 'u6', booth: 'HA3', details: 'HA3 ไฟดับ', closed: true, used: [{ name: 'Ⓑ 15/s', qty: 1, unit: 'ชุด', src: 'tech' }] },
-    { id: 'u7', booth: 'HD1', details: 'HD1 เพิ่ม ปลั๊ก 5A 1 จุด' }
+    { id: 'u7', booth: 'HD1', details: 'HD1 เพิ่ม ปลั๊ก 5A 1 จุด' },
+    // the same item on two lines of one job: the close popup saves two rows with the same name
+    { id: 'u8', booth: 'HE5', details: 'HE5 เพิ่ม Spotlight 2 ดวง\nเพิ่ม Spotlight 1 ดวง', closed: true,
+      used: [{ name: 'Spotlight', qty: 2, unit: 'ดวง', src: 'job' }, { name: 'Spotlight', qty: 1, unit: 'ดวง', src: 'job' }] }
   ];
   seed.forEach((s, i) => {
     const createdAt = now - (60 - i) * min;
@@ -50,7 +53,7 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
     await page.selectOption('#loginRole', role);
     await page.locator('button.jt-go').first().evaluate(el => el.click());
     await page.waitForSelector('#appScreen:not(.hidden)');
-    await until(page, () => document.querySelectorAll('#jobsList [data-job-card]').length === 7);
+    await until(page, () => document.querySelectorAll('#jobsList [data-job-card]').length === 8);
     return page;
   }
   const A = await open('A', 'กลุ่ม Counter');
@@ -167,6 +170,9 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   record('CSV: columns ใช้จริง and ต่างจากที่สั่ง', ui > 0 && di === ui + 1, head.join(','));
   record('CSV: HC12 row has used 3, diff 1', hc12 && hc12[ui] === '3' && hc12[di] === '1', JSON.stringify(hc12));
   record('CSV: used but not ordered gets its own row (ใช้เพิ่ม)', extra && extra[3] === '1' && extra[ui] === '1', JSON.stringify(extra));
+  const he5 = csv.map(cells).filter(c => c[0] === 'HE5' && c[1] === 'เพิ่ม');
+  const sum = (i) => he5.reduce((a, c) => a + Number(c[i] || 0), 0);
+  record('CSV: same item on two lines of one job is counted once (used 3, diff 0)', he5.length === 2 && sum(ui) === 3 && sum(di) === 0 && he5[0][ui] === '3', JSON.stringify(he5.map(c => [c[2], c[3], c[ui], c[di]])));
 
   await A.evaluate(() => { window.__copied = ''; navigator.clipboard.writeText = (x) => { window.__copied = x; return Promise.resolve(); }; });
   await A.click('#boothHistoryLineBtn');
