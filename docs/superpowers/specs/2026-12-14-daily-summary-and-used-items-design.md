@@ -3,6 +3,10 @@
 Approved by the owner on 2026-12-14 from previews (`2-line-summary-phone.png`, `3a…3c` screenshots). Their answers:
 "ข้อสอง แบบ ข. ข้อสาม ตัดสายไฟออก". Item 1 (event plan) is in `2026-12-10-floor-plan-design.md`.
 
+**Status 2026-12-14 (later the same day):** the owner dropped item 2: "ส่วนในเรื่องของการสรุปงานไม่ต้องเดี๋ยวส่งเอง",
+then chose "เอาออกทั้งหมด" (no summary card, no 20:00 reminder). The card was built and then reverted; the
+reminder was never added. Only item 3 ships. The item 2 sections below are kept as a record only.
+
 ## Item 3: technicians record what they actually used when closing a job
 
 **Why:** the booth history already totals what Counter *ordered* (read from the job text). The owner wants what was

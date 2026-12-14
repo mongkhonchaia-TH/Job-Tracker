@@ -12,6 +12,9 @@ every-minute SQL job and one case to the `send-push` Edge Function's `logic.js`.
 **Tech Stack:** Vanilla JS, Tailwind (prebuilt), Supabase (Postgres + pg_cron + Edge Function), Playwright tests
 against the in-memory mock (`.claude/skills/job-tracker-web/scripts/mock.js`).
 
+**Status 2026-12-14:** the owner dropped item 2 ("เอาออกทั้งหมด"). Task 3 was built, then reverted; Task 4 was
+not built. Task 5 runs for items 3 only (no `#dailyCardModal`, no SQL or `send-push` change).
+
 **Spec:** `docs/superpowers/specs/2026-12-14-daily-summary-and-used-items-design.md`
 
 ## Global Constraints
