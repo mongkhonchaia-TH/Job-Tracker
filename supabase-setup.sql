@@ -29,6 +29,7 @@
 --   11. แจ้งเตือนแบบพุช (เด้งบนมือถือแม้ปัดแอปออก) เปิด pg_net และ pg_cron ให้เอง
 --   12. ตรวจผลและแสดงสรุปท้ายไฟล์
 --   13. ที่ฝากชื่อ/รูปจาก LINE ชั่วคราว (ล็อกอินด้วย LINE บน iPhone แอปหน้าจอโฮม)
+--   15. แปลนงาน (หัวหน้า/เจ้าของอัปโหลดแปลนของแต่ละงาน ใบงานโชว์บูธบนแปลน รีเซ็ตแล้วแปลนหายด้วย)
 --
 --  เปลี่ยนรหัสรีเซ็ต / กู้คืนข้อมูลหลังรีเซ็ต: ดูคำสั่งในข้อ 5 และข้อ 7
 -- =====================================================================
@@ -345,13 +346,43 @@ create trigger jobs_assign_number
 --    - ตรวจรหัสที่ฐานข้อมูล (หน้าเว็บไม่รู้รหัส)
 --    - ใส่รหัสผิด 5 ครั้งใน 10 นาที: ล็อก 10 นาที
 --    - เก็บสำเนาใบงานและแชทไว้ใน private.reset_archive ก่อนลบ (เก็บ 7 วัน)
---    - ล้างใบงาน แชททีม การแจ้งเตือน และเริ่มนับเลขใบงานใหม่ที่ 1
+--    - ล้างใบงาน แชททีม การแจ้งเตือน แปลนงาน (ข้อ 15) และเริ่มนับเลขใบงานใหม่ที่ 1
+--      (หน้าเว็บลบไฟล์รูปแปลนใน Storage ต่อเอง; กู้คืนไม่ได้คืนแปลน ต้องอัปโหลดแปลนใหม่)
+--    - รหัสเดียวกันนี้ใช้บันทึกแปลนงาน (ข้อ 15) ใส่ผิดรวมกันเกิน 5 ครั้งก็ล็อกเหมือนกัน
 --    ผลลัพธ์: 'ok' | 'invalid_pin' | 'locked'
 --
 --    ** กู้คืนใบงานและแชทจากการรีเซ็ตครั้งล่าสุด ** (รันใน SQL Editor):
 --      select private.restore_last_reset();
 --    (ได้ข้อมูลกลับมาพร้อมเลขใบงานเดิม แล้วกดรีเฟรชหน้าเว็บ)
 -- ---------------------------------------------------------------------
+-- ตรวจรหัส (ใช้ร่วมกันระหว่างรีเซ็ตกับบันทึกแปลนงาน): ผิด 5 ครั้งใน 10 นาที = ล็อก 10 นาที
+create or replace function private.pin_check(p_pin text)
+returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_pin   text;
+  v_fails integer;
+begin
+  select count(*) into v_fails
+  from private.reset_attempts
+  where not ok and at > now() - interval '10 minutes';
+  if v_fails >= 5 then
+    return 'locked';
+  end if;
+
+  select value into v_pin from private.app_settings where key = 'reset_pin';
+  if v_pin is null or p_pin is distinct from v_pin then
+    insert into private.reset_attempts (ok) values (false);
+    return 'invalid_pin';
+  end if;
+  return 'ok';
+end;
+$$;
+
+revoke all on function private.pin_check(text) from public, anon, authenticated;
+
 drop function if exists public.reset_all_workspace_data();
 drop function if exists public.reset_all_workspace_data(text);
 
@@ -362,21 +393,12 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_pin   text;
-  v_fails integer;
+  v_check text;
   v_now   timestamptz := now();
 begin
-  select count(*) into v_fails
-  from private.reset_attempts
-  where not ok and at > v_now - interval '10 minutes';
-  if v_fails >= 5 then
-    return 'locked';
-  end if;
-
-  select value into v_pin from private.app_settings where key = 'reset_pin';
-  if v_pin is null or p_pin is distinct from v_pin then
-    insert into private.reset_attempts (ok) values (false);
-    return 'invalid_pin';
+  v_check := private.pin_check(p_pin);
+  if v_check <> 'ok' then
+    return v_check;
   end if;
 
   insert into private.reset_archive (reset_at, table_name, row_data)
@@ -388,6 +410,7 @@ begin
   delete from public.chat_messages where true;
   delete from public.jobs where true;
   delete from private.job_counters where true;
+  delete from public.event_plans where true;
 
   insert into private.reset_attempts (ok) values (true);
   delete from private.reset_attempts where at < v_now - interval '1 day';
@@ -449,12 +472,90 @@ $$;
 revoke all on function private.restore_last_reset() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------
+-- 15) แปลนงาน (อยู่ก่อนข้อ 8 เพราะกติกาลบรูปแปลนในข้อ 8 อ้างถึงตารางนี้)
+--    หัวหน้า/เจ้าของอัปโหลดแปลน (PDF) ของงานอีเวนต์ หน้าเว็บอ่านบูธและหลุมจากแปลน ตรวจแล้วบันทึกที่นี่
+--    ใบงานของบูธที่อยู่ในแปลนจะโชว์แปลนตรงบูธนั้น พร้อมหลุมเมนและหลุมที่ใกล้ที่สุด
+--    - event_plans เก็บแปลนที่ใช้อยู่ 1 แถว (รายชื่อบูธ กรอบบูธ หลุม และที่อยู่รูปแปลนในโฟลเดอร์ plans)
+--    - หน้าเว็บอ่านได้อย่างเดียว บันทึกได้ผ่าน save_event_plan ซึ่งตรวจรหัสเดียวกับรีเซ็ตระบบ
+--    - บันทึกแปลนใหม่ = แทนแปลนเดิม (หน้าเว็บลบรูปแปลนเดิมใน Storage ต่อเอง)
+--    - รีเซ็ตระบบลบแปลนด้วย (ข้อ 7)
+-- ---------------------------------------------------------------------
+create table if not exists public.event_plans (
+  id         text primary key,
+  data       jsonb not null,
+  created_at bigint not null
+);
+alter table public.event_plans enable row level security;
+drop policy if exists event_plans_select on public.event_plans;
+create policy event_plans_select on public.event_plans for select to anon, authenticated using (true);
+revoke all on public.event_plans from anon, authenticated;
+grant select on public.event_plans to anon, authenticated;
+grant all on public.event_plans to service_role;
+
+-- ตรวจรหัสก่อนเปิดหน้าตั้งค่าแปลน: 'ok' | 'invalid_pin' | 'locked'
+create or replace function public.check_admin_pin(p_pin text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  return private.pin_check(p_pin);
+end;
+$$;
+
+-- บันทึกแปลน: {"status":"ok","old":[รูปแปลนเดิมที่หน้าเว็บควรลบ]} | {"status":"invalid_pin"|"locked"|"invalid"}
+create or replace function public.save_event_plan(p_pin text, p_plan jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_check text;
+  v_path  text;
+  v_old   jsonb;
+begin
+  v_check := private.pin_check(p_pin);
+  if v_check <> 'ok' then
+    return jsonb_build_object('status', v_check);
+  end if;
+
+  v_path := case when jsonb_typeof(p_plan) = 'object' and jsonb_typeof(p_plan->'image') = 'object'
+                 then p_plan->'image'->>'path' end;
+  if jsonb_typeof(p_plan) is distinct from 'object'
+     or coalesce(p_plan->>'id', '') !~ '^plan_[a-z0-9_]{1,40}$'
+     or coalesce(v_path, '') !~ '^plans/plan_[a-z0-9_]{1,40}\.(png|jpg)$'
+     or jsonb_typeof(p_plan->'booths') is distinct from 'array'
+     or jsonb_array_length(p_plan->'booths') > 2000
+     or octet_length(p_plan::text) > 1048576 then
+    return jsonb_build_object('status', 'invalid');
+  end if;
+
+  select coalesce(jsonb_agg(data->'image'->>'path'), '[]'::jsonb) into v_old
+  from public.event_plans
+  where data->'image'->>'path' is not null and data->'image'->>'path' <> v_path;
+
+  delete from public.event_plans where true;
+  insert into public.event_plans (id, data, created_at)
+  values (p_plan->>'id', p_plan, (extract(epoch from now()) * 1000)::bigint);
+  return jsonb_build_object('status', 'ok', 'old', v_old);
+end;
+$$;
+
+revoke all on function public.check_admin_pin(text) from public;
+revoke all on function public.save_event_plan(text, jsonb) from public;
+grant execute on function public.check_admin_pin(text) to anon, authenticated, service_role;
+grant execute on function public.save_event_plan(text, jsonb) to anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------
 -- 8) ที่เก็บรูปภาพ (Supabase Storage, bucket "job-media")
 --    รูปในใบงาน/แชทถูกอัปโหลดเป็นไฟล์ ใบงานเก็บแค่ลิงก์ (ฐานข้อมูลเล็กและโหลดเร็ว)
 --    - ใครก็เปิดดูรูปได้ถ้ามีลิงก์ (เหมือนเดิมที่ใครมีลิงก์เว็บก็เห็นใบงาน)
 --    - อัปโหลดได้เฉพาะไฟล์รูป ไม่เกิน 5 MB
 --    - ลบได้เฉพาะไฟล์ที่เก่ากว่า 7 วัน (ตอนรีเซ็ต หน้าเว็บล้างโฟลเดอร์รูปที่เก่ากว่า 14 วันให้เอง
 --      รูปโปรไฟล์ในโฟลเดอร์ avatars ไม่ถูกลบ)
+--    - รูปแปลนงาน (โฟลเดอร์ plans) ลบได้ทันทีเมื่อไม่ใช่แปลนที่ใช้อยู่ (หลังอัปโหลดแปลนใหม่ หรือหลังรีเซ็ต)
 -- ---------------------------------------------------------------------
 do $$
 begin
@@ -473,6 +574,7 @@ begin
   drop policy if exists job_media_select on storage.objects;
   drop policy if exists job_media_insert on storage.objects;
   drop policy if exists job_media_delete on storage.objects;
+  drop policy if exists job_media_delete_plans on storage.objects;
 
   create policy job_media_select on storage.objects
     for select to anon, authenticated using (bucket_id = 'job-media');
@@ -481,6 +583,12 @@ begin
   create policy job_media_delete on storage.objects
     for delete to anon, authenticated
     using (bucket_id = 'job-media' and created_at < now() - interval '7 days');
+  create policy job_media_delete_plans on storage.objects
+    for delete to anon, authenticated
+    using (
+      bucket_id = 'job-media' and name like 'plans/%'
+      and not exists (select 1 from public.event_plans p where p.data->'image'->>'path' = name)
+    );
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -1043,6 +1151,10 @@ begin
       problems := problems || format(' [%s: ไม่ได้เปิด realtime]', t);
     end if;
   end loop;
+
+  if not (select relrowsecurity from pg_class where oid = 'public.event_plans'::regclass) then
+    problems := problems || ' [event_plans: RLS ไม่ได้เปิด]';
+  end if;
 
   if problems <> '' then
     raise exception 'ตั้งค่าไม่ครบ:%', problems;
