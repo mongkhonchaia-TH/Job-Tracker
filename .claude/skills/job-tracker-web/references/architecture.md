@@ -7,6 +7,8 @@
 | `tailwind.css` | Prebuilt Tailwind 3.4.19 output. Linked at the **end of `<head>`**, after the page's own `<style>`, so utilities win over custom CSS exactly as the old CDN did. If it fails to load, an `onerror` falls back to the CDN script. |
 | `tailwind/` | Build config + input. `.github/workflows/build-css.yml` rebuilds `tailwind.css` on `main` when `index.html` changes. |
 | `manifest.webmanifest`, `icons/`, `sw.js` | Installable app. `sw.js` is network-first for the site's own files (always fresh when online, cached copy when offline or >4 s), cache-first for the pinned supabase-js and Google Fonts, and never touches Supabase traffic. Bump `VERSION` in `sw.js` if you change what it caches. |
+| `plan-analyze.js` | Plan reader (browser global `PlanAnalyze` + Node export): finds pits (orange dots), used pits (blue rings), booth boxes and main pits in a plan picture. Loaded only by the plan setup screen. Tested in Node by `test-plan-analyze.js`. |
+| `vendor/plan/` | pdf.js and tesseract.js (+ English data), self-hosted, ~13 MB, loaded only by the plan setup screen. `sw.js` skips this folder. Versions and licences in its `README.md`. |
 | `supabase-setup.sql` | Re-runnable setup for the user's Supabase project (tables, RLS, grants, reset function, numbering trigger, Storage bucket, realtime, cleanup). The user runs it themselves in the SQL Editor. |
 | `.github/workflows/keep-alive.yml` | Reads one row every 3 days so the free Supabase project isn't paused. |
 
@@ -67,6 +69,26 @@
   have separate storage and logins.
 - `sw.js` hides a pushed notification when the app is open and focused (`quietIfOpen`): the page shows its own banner.
 
+## Event plan (แปลนงาน)
+- One plan at a time, in table `event_plans` (one row: `id`, `data`). `data` = `{ id, name, image: { path, w, h }, dotR,
+  savedAt, booths: [{ n, b: [x0,y0,x1,y1], m, mx: [x,y] | null, near }] }` in plan-image pixels. `m` = main sub-pit
+  (`4D2`) or null, `near` = nearest pit (`4D`). The picture is `job-media/plans/plan_<id>.png|jpg` (≤ 12 MP, ≤ 5 MB).
+- The page can only read `event_plans`. Saving goes through `rpc('save_event_plan', { p_pin, p_plan })`, which checks the
+  reset PIN and its lockout and returns `{ status: 'ok', old: [paths] }`; `check_admin_pin` checks the PIN before the
+  setup screen opens. The page then removes the old picture (a Storage policy lets anyone delete a `plans/` file that is
+  not the live plan's picture). Reset deletes the row; the page that resets also removes the `plans/` files.
+- Devices: the plan (data + picture blob) is cached in IndexedDB (`kv_store` key `plan_active`). A new plan reaches
+  other devices by broadcast `plan_updated` `{ id }` (never the picture), and by a tiny `select id` every 3 minutes
+  (`checkPlanIdQuiet`), which also drops the plan after a reset. No `postgres_changes` on `event_plans`.
+- Cards: `planBlockHtml(j)` matches the job's booth (`planBoothKey`: case, spaces, "บูธ", `HB-21`, and `HA12` for
+  plan booth `HA12-13`) and shows a 640×400 crop drawn on the device once per booth (`ensurePlanCrops`, no layout
+  reads). The plan signature is in the render key (`planSigFor`), not in `jobContentSig` (that one is also the backup
+  signature). Full-plan popup: `openPlanView(jobId)`; form hint: `updateBoothPlanHint()`.
+- Setup (Settings item 7, `openPlanSetup`): PIN → file → pdf.js renders page 1 to ≤ 12 MP → tesseract reads words twice
+  (plan, then dark text only with `user_defined_dpi 300`) → `PlanAnalyze.analyzePlan` → review (rename, delete, drag
+  a box to add, tap a dot to set a main, first line letter / first row) → save.
+- A database without `event_plans` (old SQL): the page shows no plan UI and no errors (`plansOff`).
+
 ## Layout rules learned the hard way (phones)
 - Header toolbar: `grid grid-cols-3` on phones, single row (`sm:flex`) on computers; header is sticky only on `sm+`.
 - Text inputs in flex rows need `min-w-0` (inputs don't shrink below ~270 px otherwise) and their buttons `shrink-0`.
@@ -79,4 +101,5 @@
 browser contexts, so several simulated devices talk to each other. It serves the repo's files at `https://jt.local/`.
 Tests call page functions directly (e.g. `submitNewJob()`, `acceptJob(id)`, `openCloseJobModal(id)`), so if you rename
 a function, update the tests too. `perf.js` (CPU-throttled burst) and `soak.js` (long day + reconnect churn, checks for
-memory/DOM leaks) are optional heavier checks.
+memory/DOM leaks) are optional heavier checks. `test16.js` covers the event plan (setup with a drawn PDF and
+picture, cards, popup, form hint, sync, reset, old database).

@@ -159,6 +159,16 @@ Owner's answers (2026-12-10):
 - Symbols go inside the booth and must not cover the booth's name; when the booth is full, ask before placing: Counter when sending, the technician when closing.
 - Reset removes the plan too.
 
+## Status: parts A and B built (2026-12-14, branch, not live yet)
+
+- Part A, setup: Settings → "7. แปลนงาน (หัวหน้า / เจ้าของ)", reset PIN, PDF or picture, the page finds pits, used
+  pits, booth names and main pits, the head checks and fixes them, then saves. A new plan replaces the old one.
+- Part B, devices: a job whose booth is on the plan shows the plan zoomed on the booth with
+  `⚡ เมนอยู่หลุม …` and `📍 บูธอยู่ใกล้หลุม …`, a full-plan popup, and a hint under the booth field of the new-job form.
+- Reset removes the plan. On the Hall 5–6 plan the reader found 87 booths (one junk name, OC1) before any fixing.
+- Part C (drawing equipment symbols) is not built.
+- Goes live only after the owner runs the new `supabase-setup.sql` and agrees to merge.
+
 ## Status: resumed by the owner (2026-12-14)
 
 After a new preview (plan on the job card, form hint, full-plan popup), the owner said "เอาหมดทุกข้อ" and
