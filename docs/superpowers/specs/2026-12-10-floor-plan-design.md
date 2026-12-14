@@ -3,6 +3,9 @@
 Draft for the owner's approval, 2026-12-10. Previewed to the owner the same day (5 screens). Pit naming, the CAD symbol legend, the Hall 5–6 table and every answer
 the owner gave are in `docs/floor-plan-holes.md`; this doc does not repeat them.
 
+**2026-12-14:** the owner resumed this ("เอาหมดทุกข้อ"): a new plan is uploaded for every event, and reset removes
+it ("แต่ละงานจะส่งแปลนเข้าไปใหม่และรีเซ็ตต้องหายไปเหมือนกัน"). Build order step 1 (parts A and B) now; part C later.
+
 ## Intent
 Every event comes with a plan PDF (an image, no text inside). Counter types each NCC request form into the web. The
 owner wants:
