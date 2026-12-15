@@ -6,7 +6,8 @@
 | `index.html` | The whole app: markup, a `<style>` block, and inline scripts. Functions are global and called from `onclick`. |
 | `tailwind.css` | Prebuilt Tailwind 3.4.19 output. Linked at the **end of `<head>`**, after the page's own `<style>`, so utilities win over custom CSS exactly as the old CDN did. If it fails to load, an `onerror` falls back to the CDN script. |
 | `tailwind/` | Build config + input. `.github/workflows/build-css.yml` rebuilds `tailwind.css` on `main` when `index.html` changes. |
-| `manifest.webmanifest`, `icons/`, `sw.js` | Installable app. `sw.js` is network-first for the site's own files (always fresh when online, cached copy when offline or >4 s), cache-first for the pinned supabase-js and Google Fonts, and never touches Supabase traffic. Bump `VERSION` in `sw.js` if you change what it caches. |
+| `vendor/` | Libraries served from the site itself: `supabase.js` (supabase-js 2.120.0 UMD, loaded in `<head>`; if it fails, an `onerror` loads the same version from jsDelivr) and `motion.js`. Keep a library's licence next to it. To update supabase-js, copy `dist/umd/supabase.js` of the new npm version, change the version in the fallback URL too, and bump `VERSION` in `sw.js`. |
+| `manifest.webmanifest`, `icons/`, `sw.js` | Installable app. `sw.js` is network-first for the site's own files (always fresh when online, cached copy when offline or >4 s), cache-first for the CDN fallbacks (supabase-js, Google Fonts), and never touches Supabase traffic. Bump `VERSION` in `sw.js` if you change what it caches. |
 | `supabase-setup.sql` | Re-runnable setup for the user's Supabase project (tables, RLS, grants, reset function, numbering trigger, Storage bucket, realtime, cleanup). The user runs it themselves in the SQL Editor. |
 | `.github/workflows/keep-alive.yml` | Reads one row every 3 days so the free Supabase project isn't paused. |
 
@@ -77,6 +78,11 @@
 ## Test tools (`scripts/`)
 `mock.js` is an in-memory Supabase (REST, RPC, Storage, Realtime websocket incl. broadcast/presence) shared by all
 browser contexts, so several simulated devices talk to each other. It serves the repo's files at `https://jt.local/`.
+Every browser a test launches after loading `mock.js` goes through a local trap proxy that refuses all outside
+connections, so nothing can reach the real Supabase project even if the mock misses a request (a request the browser
+sends outside the page, such as a keepalive `fetch` or one made while a context is offline). A missed request for a
+`supabase.co` host prints `LEAK blocked: <host>` and `run-tests.sh` fails. Keepalive fetches are answered in the page
+with an empty reply. Requests refused while a test has switched a context offline are expected and only noted.
 Tests call page functions directly (e.g. `submitNewJob()`, `acceptJob(id)`, `openCloseJobModal(id)`), so if you rename
 a function, update the tests too. `perf.js` (CPU-throttled burst) and `soak.js` (long day + reconnect churn, checks for
 memory/DOM leaks) are optional heavier checks.

@@ -18,9 +18,15 @@ const PROPS = ['display', 'position', 'color', 'background-color', 'background-i
   'height', 'opacity', 'box-shadow', 'gap', 'flex-direction', 'justify-content', 'align-items', 'text-align', 'overflow-y',
   'z-index', 'backdrop-filter', 'transform', 'visibility', 'grid-template-columns', 'max-width', 'top', 'left', 'white-space'];
 
-function stage(label, read) {
+// A full copy of the site, so the page's own files (vendor/supabase.js, fonts, icons…) load as they would live.
+// "before": the files of the git ref; "after": the working copy (linked, not copied).
+function stage(label, ref) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `jt-${label}-`));
-  for (const f of ['index.html', 'tailwind.css']) fs.writeFileSync(path.join(dir, f), read(f));
+  if (ref) {
+    execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['-C', repo, 'archive', ref], { maxBuffer: 1 << 30 }) });
+  } else {
+    for (const f of fs.readdirSync(repo)) if (f !== '.git' && f !== '.claude') fs.symlinkSync(path.join(repo, f), path.join(dir, f));
+  }
   return path.join(dir, 'index.html');
 }
 
@@ -33,7 +39,8 @@ async function snapshot(indexPath) {
   await page.goto(mock.APP_ORIGIN + '/');
   // off-screen job cards get an estimated height (content-visibility); measure real sizes instead
   await page.addStyleTag({ content: '.glass-ticket-card{content-visibility:visible!important}' });
-  await page.waitForTimeout(800);
+  // let the login intro animations (vendor/motion.js, about 2 s) finish, so both sides are measured at rest
+  await page.waitForTimeout(2500);
   const grab = (tag) => page.evaluate(({ PROPS, tag }) => {
     const out = {};
     // script/style text isn't something anyone sees; a code change would show up as a meaningless "text" line
@@ -66,8 +73,8 @@ async function snapshot(indexPath) {
 }
 
 (async () => {
-  const before = stage('before', f => execFileSync('git', ['-C', repo, 'show', `${ref}:${f}`]));
-  const after = stage('after', f => fs.readFileSync(path.join(repo, f)));
+  const before = stage('before', ref);
+  const after = stage('after');
   const [a, b] = [await snapshot(before), await snapshot(after)];
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   const lines = [];

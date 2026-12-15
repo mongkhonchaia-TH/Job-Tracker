@@ -5,6 +5,51 @@ const path = require('path');
 const SB_HOST = 'cptxntlllvexgywlteqi.supabase.co';
 const APP_ORIGIN = 'https://jt.local';
 
+// Guard: the real Supabase project must never be reached from a test. Every browser launched by a script that loads
+// this mock goes through a local "trap" proxy that refuses every connection. Traffic the mock handles never reaches a
+// proxy (Playwright answers it inside the browser); anything that slips past the mock (for example a request made by
+// the app's service worker, which page routes do not see) is refused here instead of reaching the internet, and a
+// request for a supabase.co host is reported as "LEAK blocked: <host>" when the script ends. run-tests.sh fails on it.
+const trapHosts = new Map(); // host -> count
+const trapOffline = new Map(); // host -> count, refused while a test had a context offline
+let offlineContexts = 0;
+let offlineGraceUntil = 0;
+let trapServer = null;
+function startTrapProxy() {
+  if (trapServer) return trapServer;
+  const net = require('net');
+  trapServer = new Promise((resolve) => {
+    const srv = net.createServer((sock) => {
+      sock.once('data', (buf) => {
+        const line = buf.toString('latin1').split('\r\n')[0] || '';
+        const m = line.match(/^CONNECT\s+([^:\s]+)/i) || line.match(/^\w+\s+https?:\/\/([^/:\s]+)/i);
+        if (m) {
+          const seen = offlineContexts > 0 || Date.now() < offlineGraceUntil ? trapOffline : trapHosts;
+          seen.set(m[1], (seen.get(m[1]) || 0) + 1);
+        }
+        sock.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+      });
+      sock.on('error', () => {});
+    });
+    srv.unref();
+    srv.listen(0, '127.0.0.1', () => resolve('http://127.0.0.1:' + srv.address().port));
+  });
+  return trapServer;
+}
+try {
+  const pw = require('playwright');
+  for (const type of [pw.chromium, pw.webkit, pw.firefox]) {
+    if (!type || type.__jtTrapped) continue;
+    const launch = type.launch.bind(type);
+    type.launch = async (opts = {}) => launch({ ...opts, proxy: opts.proxy || { server: await startTrapProxy() } });
+    type.__jtTrapped = true;
+  }
+} catch (e) {}
+process.on('exit', () => {
+  for (const [host, n] of trapHosts) if (/supabase\.co$/i.test(host)) console.log(`LEAK blocked: ${host} x${n} (a request slipped past the mock)`);
+  for (const [host, n] of trapOffline) if (/supabase\.co$/i.test(host)) console.log(`(blocked while offline: ${host} x${n})`);
+});
+
 // keepLine: serve the page as it is. By default the LINE login is turned off (LIFF ID emptied) so the tests can
 // log in by typing a name; the LINE-only login page is tested by test13.js
 function createMock({ indexPath, keepLine = false }) {
@@ -442,6 +487,30 @@ function createMock({ indexPath, keepLine = false }) {
   }
 
   async function attach(context, label) {
+    // The page sends its last "I'm leaving" request (logout, closing the tab) with fetch keepalive. The browser sends
+    // keepalive requests outside the page, and when a test closes a tab the mock is already detached, so Playwright
+    // never sees them and they would head for the real Supabase host. In tests they are answered here with an empty
+    // reply and never leave the browser. (A logout also deletes the row with an ordinary request, which the mock sees.)
+    // While a test switches a context offline, Chromium's offline switch does not cover every request of a page that
+    // the service worker controls: such a request goes to the network and the trap proxy refuses it, as having no
+    // internet would. Those are counted apart ("blocked while offline") and do not fail the run.
+    if (!context.__jtOfflineTracked) {
+      context.__jtOfflineTracked = true;
+      const setOffline = context.setOffline.bind(context);
+      let off = false;
+      context.setOffline = async (value) => {
+        if (value && !off) { off = true; offlineContexts++; }
+        await setOffline(value);
+        if (!value && off) { off = false; offlineContexts--; offlineGraceUntil = Date.now() + 500; }
+      };
+    }
+    await context.addInitScript(() => {
+      const realFetch = window.fetch;
+      window.fetch = function (input, init) {
+        if (init && init.keepalive) return Promise.resolve(new Response(null, { status: 204 }));
+        return realFetch.call(this, input, init);
+      };
+    });
     await context.routeWebSocket(/supabase\.co\/realtime\/v1\/websocket/, ws => handleWs(ws, label));
     await context.route('**/*', async (route, request) => {
       const url = request.url();

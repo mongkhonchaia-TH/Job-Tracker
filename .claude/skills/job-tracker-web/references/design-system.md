@@ -167,8 +167,9 @@ Rules for new UI:
 
 - **Static assets are files in the repo**, served by GitHub Pages with relative paths (`fonts/…`, `stickers/…`,
   `icons/…`). Add new shell assets to `SHELL_FILES` in `sw.js` and bump `VERSION` there when the list changes.
-- **The only CDN** is supabase-js on jsDelivr (cached by the service worker). `tailwind.css` falls back to the
-  Tailwind CDN only if the file fails to load. Don't add more CDNs.
+- **No CDN in normal use.** supabase-js 2.120.0 is `vendor/supabase.js` (MIT, `vendor/supabase-LICENSE.md`); only if
+  that file fails to load does an `onerror` fetch the same version from jsDelivr. `tailwind.css` likewise falls back
+  to the Tailwind CDN. Don't add more CDNs.
 - **Photos taken by staff** are compressed in the browser (`compressImage(file, maxWidth, quality, …)`, JPEG) and
   stored in the Supabase Storage bucket `job-media`. Rows keep links. Never put photo data in realtime broadcasts
   (see `CLAUDE.md`).
