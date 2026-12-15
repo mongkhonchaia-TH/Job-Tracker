@@ -95,7 +95,7 @@ const lastToast = (page) => page.evaluate(() => [...document.querySelectorAll('#
   // 3) the sender corrects a field, then sends
   await page.fill('#jobBooth', 'JK46');
   f = await form(page);
-  const unmarked = !f.boothMarked && await page.evaluate(() => getComputedStyle(document.getElementById('jobBooth')).borderTopLeftRadius === getComputedStyle(document.getElementById('jobDetails')).borderTopLeftRadius);
+  const unmarked = !f.boothMarked && await page.evaluate(() => getComputedStyle(document.getElementById('jobBooth')).borderTopLeftRadius === '16px');
   await page.click('#submitJobBtn');
   const saved = await (async () => {
     for (let i = 0; i < 60; i++) {

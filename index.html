@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ระบบรับ-ปิดใบงาน</title>
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
-  <meta name="theme-color" content="#2A2829" />
+  <meta name="theme-color" content="#05070C" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -37,7 +37,7 @@
     @font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
     :root {
       /* กลางคืน (หน้าล็อกอิน + หัวเว็บ) */
-      --night: #2A2829;
+      --night: #05070C;
       --night-2: #0B1220;
       --night-line: rgba(255, 255, 255, 0.09);
       --on-night: #E8ECF2;
@@ -473,7 +473,7 @@
     .jt-line-st { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--on-night-muted); }
     .jt-line-st.is-ok { color: #3DDC97; }
     .jt-line-st.is-err { color: #FF9A9A; }
-    .jt-hand { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: #2A2829; color: #fff; text-align: center; }
+    .jt-hand { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: #05070D; color: #fff; text-align: center; }
     .jt-hand-box { width: 100%; max-width: 360px; }
     .jt-hand-ic { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; background: rgba(255,255,255,.08); color: #9AA4B2; }
     .jt-hand-ic.is-ok { background: rgba(6,199,85,.18); color: #3DDC97; }
@@ -664,92 +664,6 @@
       background: rgba(2, 132, 199, 0.95); color: #fff; font-size: 14px; font-weight: 700; text-align: center;
       box-shadow: 0 6px 20px rgba(2, 132, 199, 0.35); opacity: 0; transition: opacity .15s; }
     #jtDropHint.is-on { opacity: 1; }
-  </style>
-  <style>
-    /* ===================== สไตล์ "สตูดิโอ" (อ้างอิงเว็บตัวอย่างที่เจ้าของเลือก) =====================
-       พื้นเข้มโทนอุ่น หัวข้อตัวใหญ่ฟอนต์ Prompt น้ำหนักปานกลาง ปุ่มสี่เหลี่ยมมุมฉากมีกรอบ ไม่มีเงา ใช้เส้นบางแบ่งส่วน
-       สีบอกสถานะ (รอรับ ส้ม / กำลังทำ / เสร็จ เขียว / เลยเวลา แดง) คงเดิม เพราะช่างใช้ดูงานจริง */
-    @font-face { font-family: 'Prompt'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/prompt-thai-400-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
-    @font-face { font-family: 'Prompt'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/prompt-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-    @font-face { font-family: 'Prompt'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/prompt-thai-500-normal.woff2') format('woff2'); unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC; }
-    @font-face { font-family: 'Prompt'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/prompt-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-    :root {
-      --display: 'Prompt', 'IBM Plex Sans Thai', sans-serif;
-      --night-2: #34312F; --night-line: rgba(255, 255, 255, 0.22);
-      --on-night: #FFFFFF; --on-night-muted: rgba(255, 255, 255, 0.74);
-      --bg: #F5F3EF; --card: #FFFFFF; --ink: #1E1C1D; --ink-muted: #6B645D; --hair: #E4DED6;
-      --text: #1E1C1D; --muted: #6B645D; --border: #E4DED6; --separator: rgba(30, 28, 29, 0.14);
-      --input-bg: #FFFFFF; --sub: rgba(30, 28, 29, 0.05);
-      --shadow-glass: none;
-      --tint: #2A2829; --primary-soft: #EFEBE5; --primary-ink: #2A2829;
-      --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --r-xl: 0px;
-    }
-    body { letter-spacing: 0; }
-    /* มุมฉากทั้งเว็บ (รูปโปรไฟล์และจุดกลมยังกลม) */
-    [class*="rounded"]:not(.rounded-full), .glass-panel, .glass-ticket-card, .job-slot, .swipe-reveal, .jt-chips, .jt-pill,
-    .glass-category-tile, .ios-banner, .celebrate-card, .jt-skel-card, .jt-skel, .jt-bot-card, #newJobPill,
-    [id$="Modal"].fixed > .glass-panel, .jt-bar, .jt-legend i, .ios-alert > .glass-panel, .used-box, .used-row, .used-step button,
-    .used-chips button, .bh-used-chip, .bh-diff-chip, .job-used, .jt-hbtn, .jt-hero .jt-logo, #jtDropHint, #printReport .jt-rp-btn,
-    /* ป้ายข้อความ (สถานะ ประเภทงาน ตัวเลข) และช่องพิมพ์ก็เหลี่ยม ส่วนรูปโปรไฟล์ จุดสี และปุ่มไอคอนกลมยังกลม */
-    span.rounded-full:not(:empty), input.rounded-full, textarea.rounded-full { border-radius: 0 !important; }
-    @media (max-width: 639px) { .fixed.ios-sheet > *::before { border-radius: 0; height: 3px; width: 40px; } }
-    @media (max-width: 639px) { .fixed.ios-sheet > * { border-radius: 0 !important; } }
-    .job-slot.jt-newglow::after { border-radius: 0; }
-
-    /* หัวข้อและปุ่มใช้ฟอนต์ Prompt */
-    h1, h2, h3, .jt-hl, .jt-brand b, .jt-eyebrow, .jt-go, .jt-btn2, .jt-hbtn, .jt-today-big, #listTitle,
-    #submitJobBtn, #mobileTabBar button, #newJobPill { font-family: var(--display); }
-    h1, h2, h3, #listTitle { font-weight: 500 !important; letter-spacing: 0 !important; }
-
-    /* การ์ดและกล่อง: ไม่มีเงา ใช้เส้นบาง */
-    .glass-panel, .glass-ticket-card { box-shadow: none; border: 1px solid var(--hair); }
-    .glass-ticket-card.is-late { box-shadow: none; border-color: var(--late); }
-    .glass-input { background: #fff; border: 1px solid var(--hair); }
-    .glass-input:focus { background: #fff; border-color: var(--ink); }
-    .jt-chips { background: transparent; border: 1px solid var(--hair); padding: 3px; }
-    .jt-pill { background: var(--ink); box-shadow: none; top: 3px; height: calc(100% - 6px); }
-    .glass-category-tile.is-active { color: #fff; }
-    [id$="Modal"].fixed > .glass-panel { box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.35); border: 0; }
-    .ios-banner { background: rgba(30, 28, 29, 0.96); }
-    .celebrate-card { background: #2A2829; border: 1px solid rgba(255, 255, 255, .25); }
-    #newJobPill { background: #2A2829; box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .5); }
-    #mobileTabBar { background: rgba(255, 255, 255, 0.97); }
-    #mobileTabBar button.is-active { color: var(--ink); }
-    .jt-skel { background: linear-gradient(90deg, #ebe6df 0%, #ebe6df 40%, #f7f4f0 50%, #ebe6df 60%, #ebe6df 100%); background-size: 300% 100%; }
-
-    /* ===== หน้าล็อกอิน: ภาพเต็มจอ ทับด้วยสีเข้ม หัวข้อตัวใหญ่ชิดซ้าย ===== */
-    #loginGlobe canvas, .jt-hero #heroGlobe { filter: grayscale(.85) sepia(.25) brightness(.9); }
-    .jt-vignette { background: linear-gradient(90deg, rgba(30, 28, 29, .82) 0%, rgba(30, 28, 29, .55) 45%, rgba(30, 28, 29, .3) 100%); }
-    .jt-logo { background: transparent; border: 1px solid rgba(255, 255, 255, .6); }
-    .jt-brand b { font-size: 18px; font-weight: 400; letter-spacing: .01em; }
-    .jt-eyebrow { font-size: 12px; font-weight: 500; letter-spacing: .28em; color: var(--on-night-muted); }
-    .jt-hl { font-size: clamp(40px, 6vw, 72px); line-height: 1.18; font-weight: 500; letter-spacing: -0.005em; }
-    .jt-lead { font-size: 17px; color: var(--on-night-muted); }
-    .jt-login-card { background: rgba(30, 28, 29, .5); border: 1px solid rgba(255, 255, 255, .28); padding: 24px; gap: 18px; }
-    .jt-f { font-weight: 500; letter-spacing: .02em; color: var(--on-night-muted); }
-    .jt-inp { background: transparent; border: 0; border-bottom: 1px solid rgba(255, 255, 255, .45); padding: 0 2px; }
-    .jt-inp:focus { border-color: #fff; box-shadow: none; }
-    select.jt-inp { padding-right: 32px; background-position: right 4px center; }
-    select.jt-inp option { background: #2A2829; }
-    .jt-btn2 { border-color: rgba(255, 255, 255, .45); font-weight: 400; }
-    .jt-go { background: transparent; border: 1.5px solid #fff; font-size: 16px; font-weight: 500; letter-spacing: .03em; }
-    .jt-go:hover { background: #fff; color: #1E1C1D; }
-    .jt-go .jt-shine { display: none; }
-    .jt-saved { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .25); }
-    .jt-saved .jt-saved-k { color: #fff; }
-    .jt-saved button { border-radius: 0; }
-    #horizon { background: linear-gradient(180deg, rgba(42,40,41,0) 0%, rgba(42,40,41,.6) 6%, #2A2829 14%, #4A4542 24%, #9C948A 34%, #E4DED6 44%, var(--bg) 50%, var(--bg) 100%); }
-
-    /* ===== หัวเว็บ ===== */
-    .jt-hero { background: #2A2829; }
-    .jt-hero .jt-hero-shade { background: linear-gradient(90deg, rgba(30, 28, 29, .88) 0%, rgba(30, 28, 29, .55) 50%, rgba(30, 28, 29, .3) 100%); }
-    .jt-hbtn { border-color: rgba(255, 255, 255, .4); background: transparent; font-weight: 400; }
-    .jt-hbtn:hover { background: rgba(255, 255, 255, .1); }
-    .jt-hbtn.is-primary { background: #fff; color: #1E1C1D; }
-    .jt-hbtn.is-primary:hover { background: #EFEBE5; }
-    .jt-hbtn.is-danger { background: transparent; }
-    .jt-today-big { font-weight: 500; }
-    .jt-sheet { margin-top: 0; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-tint-500 selection:text-white">
