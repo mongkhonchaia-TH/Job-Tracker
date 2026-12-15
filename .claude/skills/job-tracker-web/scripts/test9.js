@@ -122,7 +122,8 @@ const statuses = (page, key) => page.evaluate(k => [...document.querySelectorAll
   await A.evaluate(() => { document.getElementById('searchInput').value = ''; scheduleRenderJobs(true); });
   await until(A, () => document.querySelectorAll('#jobsList [data-job-card]').length === 6);
 
-  // booth badge on a job card opens the popup for that booth
+  // booth badge on a job card opens the popup for that booth (a computer shows the picked job only: pick j3 first)
+  await A.evaluate(() => { if (isDeskLayout()) openDeskJob('j3'); });
   await A.click('#jobsList [data-job-card="j3"] [data-booth-history]');
   const badge = await until(A, () => !document.getElementById('boothHistoryModal').classList.contains('hidden') &&
     [...document.querySelectorAll('#boothHistoryList [data-booth-key]')].map(e => e.getAttribute('data-booth-key')).join(',') === 'HA5');

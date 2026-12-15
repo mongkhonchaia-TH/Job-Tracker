@@ -68,6 +68,9 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   record('new job: file is in the bucket', mock.storage.size >= 1 && [...mock.storage.keys()].some(k => /^media\/\d{4}-\d{2}-\d{2}\/.+\.jpg$/.test(k)), [...mock.storage.keys()].join(','));
   const rowKB = JSON.stringify(saved?.data || {}).length;
   record('new job: row is small', rowKB < 2000, `${rowKB} bytes`);
+  // a computer shows the picked job only (photos of other jobs load when picked): B picks the new job
+  await B.page.waitForFunction((id) => jobs.some(j => j.id === id), jobId);
+  await B.page.evaluate((id) => { if (isDeskLayout()) openDeskJob(id); }, jobId);
   const bShows = await until(B.page, (id) => { const im = document.querySelector(`[data-job-card="${id}"] img[src^="https://"]`); return im && im.complete && im.naturalWidth > 0; }, jobId);
   record('new job: other screen shows the photo from the link', bShows);
   await A.page.waitForTimeout(600);
@@ -98,6 +101,7 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
 
   // 4) team chat photo
   const img4 = await makeJpeg(A.page);
+  await B.page.evaluate(() => toggleLineChat(true)); // B looks at the team chat (closed by default on a computer)
   await A.page.evaluate((img) => { pendingChatImages = [img]; document.getElementById('chatInput').value = 'ดูรูปนี้'; lastChatSentAt = 0; sendChatMessage(); }, img4);
   await A.page.waitForTimeout(1500);
   const chatRow = [...mock.db.chat_messages.values()].find(r => r.data.text === 'ดูรูปนี้');
@@ -106,6 +110,7 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   // a reloaded screen gets the message from the database: photo comes from the link
   const B2 = await device(browser, mock, 'B2');
   await login(B2, 'บี', 'Electrical');
+  await B2.page.evaluate(() => toggleLineChat(true));
   const b2Chat = await until(B2.page, () => [...document.querySelectorAll('#chatMessagesBox img')].some(im => im.src.includes('/media/') && im.naturalWidth > 0), undefined, 8000);
   record('chat photo: a fresh screen loads it from the link', b2Chat);
   await B2.ctx.close();
@@ -221,6 +226,8 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   await C.page.waitForTimeout(1500);
   const r5 = mock.db.jobs.get(id5);
   record('no bucket yet: job still saved with the photo inside', r5 && (r5.data.images || [])[0] === img5);
+  await B.page.waitForFunction((id) => jobs.some(j => j.id === id), id5);
+  await B.page.evaluate((id) => { if (isDeskLayout()) openDeskJob(id); }, id5);
   const b5 = await until(B.page, (id) => { const im = document.querySelector(`[data-job-card="${id}"] img[src^="data:image/jpeg"]`); return im && im.naturalWidth > 0; }, id5);
   record('no bucket yet: other screen shows the photo', b5);
   mock.setStorageAvailable(true);

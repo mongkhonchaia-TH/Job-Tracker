@@ -1,6 +1,8 @@
 // Header booth plan waits for the job list: the moving picture on the header must not start until the first
 // load of job cards is on screen (on a slow phone it used to slow the first load by about 2 seconds).
 // It still starts afterwards, and a logout before it starts leaves it stopped. In-memory Supabase only.
+// The current light header hides the picture, so the timing checks show it on purpose; a last check makes sure a
+// hidden picture is never started at all (no drawing nobody sees).
 const { chromium } = require('playwright');
 const path = require('path');
 const { createMock } = require('./mock');
@@ -50,6 +52,8 @@ const SEED = 120;
     requestAnimationFrame(tick);
   }, SEED);
   await page.goto(mock.APP_ORIGIN + '/');
+  const SHOW_HERO = '.jt-hero #heroGlobe { display: block !important; }';
+  await page.addStyleTag({ content: SHOW_HERO });
   const heroDrawn = () => {
     const c = document.getElementById('heroGlobe');
     if (!c || !c.width || !c.height) return false;
@@ -80,6 +84,21 @@ const SEED = 120;
   record('header picture starts soon after the cards', t.hero > 0 && t.hero - t.cards < 6000, `${Math.round(t.hero - t.cards)} ms after`);
   const drawn = await page.waitForFunction(heroDrawn, null, { timeout: 10000 }).then(() => true, () => false);
   record('header picture is drawn', drawn);
+
+  // 3) the normal light header (picture hidden): the picture is never started
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await mock.attach(ctx2, 'B');
+  const p2 = await ctx2.newPage();
+  p2.on('pageerror', e => errors.push(e.message));
+  await p2.goto(mock.APP_ORIGIN + '/');
+  await p2.fill('#loginName', 'ก๊อฟ');
+  await p2.selectOption('#loginRole', 'Electrical');
+  await p2.locator('button.jt-go').first().evaluate(el => el.click());
+  await p2.waitForFunction((n) => document.querySelectorAll('#jobsList > [data-job-card]').length >= n, SEED, { timeout: 60000 });
+  await p2.waitForTimeout(6000);
+  const hidden = await p2.evaluate(() => { let h = null; try { h = heroGlobeCtl; } catch (e) {} return { started: !!h, shown: !!document.getElementById('heroGlobe').getClientRects().length }; });
+  record('hidden header picture is never started', !hidden.started && !hidden.shown, JSON.stringify(hidden));
+  await ctx2.close();
 
   record('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();

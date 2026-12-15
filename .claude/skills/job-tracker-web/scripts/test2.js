@@ -46,6 +46,7 @@ async function login(dev, name, role) {
   await login(B, 'ก๊อฟ', 'Electrical');
   await A.page.waitForTimeout(700);
 
+  await A.page.evaluate(() => focusNewJobComposer()); // a popup on a computer
   await A.page.fill('#jobDetails', 'ทดสอบพร้อมกัน');
   await tap(A.page, '#submitJobBtn');
   await B.page.waitForFunction(() => jobs.length === 1);

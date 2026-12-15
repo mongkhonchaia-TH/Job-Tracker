@@ -77,6 +77,7 @@ const lastToast = (page) => page.evaluate(() => [...document.querySelectorAll('#
   await login(page, 'แอน', 'กลุ่ม Counter');
   const today = await page.evaluate(() => getTodayLocalISO());
   const jobsBefore = mock.db.jobs.size;
+  const boothRadius = await page.evaluate(() => getComputedStyle(document.getElementById('jobBooth')).borderTopLeftRadius); // the field's normal look
 
   // 1) paste a LINE appointment into the empty details box
   await pasteText(page, SAMPLE3);
@@ -95,7 +96,7 @@ const lastToast = (page) => page.evaluate(() => [...document.querySelectorAll('#
   // 3) the sender corrects a field, then sends
   await page.fill('#jobBooth', 'JK46');
   f = await form(page);
-  const unmarked = !f.boothMarked && await page.evaluate(() => getComputedStyle(document.getElementById('jobBooth')).borderTopLeftRadius === '16px');
+  const unmarked = !f.boothMarked && await page.evaluate((r) => getComputedStyle(document.getElementById('jobBooth')).borderTopLeftRadius === r, boothRadius);
   await page.click('#submitJobBtn');
   const saved = await (async () => {
     for (let i = 0; i < 60; i++) {

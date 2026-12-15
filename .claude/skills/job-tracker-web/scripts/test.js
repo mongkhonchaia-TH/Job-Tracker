@@ -73,7 +73,8 @@ function makePngBuffer() {
   record('B sees A online', presenceMs2 >= 0, `${presenceMs2}ms`);
   await A.page.waitForTimeout(800);
 
-  // ---- create text job
+  // ---- create text job (on a computer the new-job form is a popup: open it like the "ส่งใบงานใหม่" button does)
+  await A.page.evaluate(() => focusNewJobComposer());
   await A.page.fill('#jobBooth', 'A12');
   await A.page.fill('#jobDetails', 'ปลั๊กไฟไม่ติด');
   const t0 = Date.now();
@@ -98,7 +99,8 @@ function makePngBuffer() {
   await A.page.waitForTimeout(1600);
   record('note persisted once in DB', (mock.db.jobs.get(jobId)?.data?.notes || []).filter(n => n.text === 'รีบหน่อยนะ').length === 1);
 
-  // ---- team chat
+  // ---- team chat (opened from the side bar on a computer)
+  await A.page.evaluate(() => toggleLineChat(true));
   await A.page.fill('#chatInput', 'สวัสดีทีม');
   await A.page.press('#chatInput', 'Enter');
   const chatMs = await timeUntil(B.page, () => chatMessages.some(m => m.text === 'สวัสดีทีม'));
@@ -114,6 +116,7 @@ function makePngBuffer() {
   await tap(A.page, '#modePhotoBtn');
   await A.page.setInputFiles('#newPhotoAttachmentBox input[multiple]', [{ name: 'p.png', mimeType: 'image/png', buffer: makePngBuffer() }]);
   await A.page.waitForFunction(() => newJobImages.length === 1);
+  await A.page.evaluate(() => focusNewJobComposer());
   await A.page.fill('#jobBooth', 'B05');
   await tap(A.page, '#submitJobBtn');
   const photoMs = await timeUntil(B.page, () => (jobs.find(j => j.booth === 'B05')?.images || []).length === 1);
@@ -152,6 +155,7 @@ function makePngBuffer() {
   await B.page.evaluate(() => { handleAppResume(); });
   await B.page.waitForTimeout(1500);
   const before = mock.stats.wsBroadcastFanout.length;
+  await A.page.evaluate(() => toggleLineChat(true));
   await A.page.fill('#chatInput', 'ทดสอบหลังสลับแอป');
   await A.page.press('#chatInput', 'Enter');
   await B.page.waitForTimeout(800);
@@ -239,6 +243,7 @@ function makePngBuffer() {
 
   // ---- new job numbering restarts at 1 after reset
   await tap(A.page, '#modeTextBtn');
+  await A.page.evaluate(() => focusNewJobComposer());
   await A.page.fill('#jobDetails', 'งานแรกหลังรีเซ็ต');
   await A.page.waitForTimeout(2600);
   await tap(A.page, '#submitJobBtn');
@@ -308,6 +313,7 @@ function makePngBuffer() {
     for (let i = 0; i < 4000; i++) { g.fillStyle = `hsl(${(i * 37) % 360},70%,50%)`; g.fillRect((i * 53) % 1100, (i * 29) % 900, 17, 13); }
     return c.toDataURL('image/jpeg', 0.95);
   });
+  await B.page.evaluate(() => toggleLineChat(true)); // B looks at the team chat (closed by default on a computer)
   await A.page.evaluate((img) => { pendingChatImages = [img]; document.getElementById('chatInput').value = 'รูปใหญ่'; sendChatMessage(); }, heavy);
   const heavyMs = await timeUntil(B.page, () => chatMessages.some(m => m.text === 'รูปใหญ่' && ((m.image || '').startsWith('https://') || (m.image || '').length > 150000)) && [...document.querySelectorAll('#chatMessagesBox img')].some(im => im.naturalWidth >= 1100), undefined, 6000);
   record('B gets heavy chat image', heavyMs >= 0, `${heavyMs}ms (img ${Math.round(heavy.length / 1024)}KB)`);
@@ -354,6 +360,8 @@ function makePngBuffer() {
     // re-aim each frame until the card stops moving, like a person scrolling to it
     const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const el = document.querySelector('[data-ticket-chat-id="job_scroll_29"]');
+    // a computer shows one job at a time: picking it in the left list is how it comes on screen
+    if (isDeskLayout()) { openDeskJob('job_scroll_29'); await frame(); await frame(); return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight }; }
     for (let i = 0; i < 10; i++) {
       const before = el.getBoundingClientRect().top;
       el.scrollIntoView({ behavior: 'instant', block: 'center' });

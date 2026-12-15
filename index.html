@@ -665,6 +665,246 @@
       box-shadow: 0 6px 20px rgba(2, 132, 199, 0.35); opacity: 0; transition: opacity .15s; }
     #jtDropHint.is-on { opacity: 1; }
   </style>
+  <style>
+    /* ===================== หน้าตาแบบวิดีโอตัวอย่างที่เจ้าของส่งมา =====================
+       พื้นเทาอ่อน กล่องขาวมุมมน เส้นบางมาก ปุ่มหลักสีดำทรงแคปซูล จุดเด่นสีส้ม
+       จอคอม (1280px ขึ้นไป) จัดเป็น 3 คอลัมน์: รายการใบงาน | ใบงานที่เลือก (หรือแชททีม) | รายละเอียด
+       มือถือ/แท็บเล็ตใช้หน้าตาเดียวกัน แต่ยังเลื่อนดูทีละหน้าเหมือนเดิม */
+    :root {
+      --bg: #F5F5F3; --card: #FFFFFF; --ink: #111111; --ink-muted: #73736F; --hair: #ECECEA;
+      --sub: rgba(17, 17, 17, 0.05); --header: #FFFFFF; --border: #ECECEA; --separator: rgba(17, 17, 17, 0.08);
+      --shadow-glass: 0 1px 2px rgba(17, 17, 17, 0.04);
+      --text: #111111; --muted: #73736F; --input-bg: #F4F4F3; --input-text: #111111;
+      --tint: #111111; --primary-soft: #F1F1EF; --primary-ink: #111111;
+      --accent: #F0531C;
+      --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 24px;
+    }
+    .jt-desk-only { display: none; }
+    /* หน้าเข้าสู่ระบบ (พื้นมืด) ใช้สีฟ้าเดิม ปุ่มเข้าสู่ระบบจะได้ไม่กลืนกับพื้นดำ */
+    #loginScreen { --tint: #1D5FE0; }
+
+    /* กล่อง การ์ด ช่องพิมพ์ */
+    .glass-panel { border: 1px solid var(--hair); box-shadow: var(--shadow-glass); }
+    .glass-ticket-card { border: 1px solid var(--hair); box-shadow: var(--shadow-glass); }
+    .glass-ticket-card.is-late { box-shadow: 0 0 0 1.5px rgba(240, 83, 28, .55); }
+    .glass-input { background: #F4F4F3; border: 1px solid transparent; border-radius: 14px; }
+    .glass-input:focus { background: #fff; border-color: #DADAD6; }
+    #searchInput { border-color: var(--hair); background: #F4F4F3; border-radius: 999px; }
+    #searchInput:focus { background: #fff; }
+    [id$="Modal"].fixed > .glass-panel { border: 0; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .35); }
+
+    /* ปุ่ม: แคปซูล ปุ่มหลักสีดำ */
+    .jt-act, #submitJobBtn, #pasteLineBtn, #categoryPillsContainer > button, #modeTextBtn, #modePhotoBtn,
+    #cancelJobModal button, #closeJobModal button, #editJobModal button { border-radius: 999px !important; }
+    #submitJobBtn { box-shadow: none; }
+    #modeTextBtn { box-shadow: 0 1px 2px rgba(17, 17, 17, .1); }
+    #modeTextBtn.bg-white, #modePhotoBtn.bg-white { color: #111; }
+    #createJobSection .glass-sub.rounded-2xl { border-radius: 999px; background: #EFEFED; }
+    #pasteLineBtn { background: #fff; color: #111; border: 1px solid #E3E3E0; box-shadow: none; }
+    #pasteLineBtn:hover { background: #F4F4F3; }
+
+    /* ตัวกรองแบบแถบแคปซูลสีเทา ช่องที่เลือกสีขาว */
+    .jt-chips { background: #EFEFED; border-radius: 999px; }
+    .jt-pill { border-radius: 999px; box-shadow: 0 1px 2px rgba(17, 17, 17, .12); }
+    .glass-category-tile { border-radius: 999px; }
+    .glass-category-tile .jt-count { font-family: inherit; }
+    .jt-count.bg-rose-500 { background: var(--accent) !important; }
+
+    /* ป้ายสถานะ */
+    .jt-st-wait { background: #FFF1EA; color: #B8410F; }
+    .jt-st-doing { background: #F1F1EF; color: #111; }
+    .jt-st-late { background: var(--accent); color: #fff; }
+
+    /* แชท: ฟองข้อความคนอื่นสีเทาอ่อน ของเราสีดำ */
+    .glass-ticket-card .bg-\[\#EEF1F6\], #chatMessagesBox .bg-\[\#EEF1F6\] { background: #F2F2F0; color: #111; }
+    .glass-ticket-card .glass-chat-surface { border-color: var(--hair); border-radius: 18px; }
+    .jt-note-head { background: #FAFAF9 !important; border-color: var(--hair) !important; color: var(--ink-muted) !important; }
+    .jt-note-bar { background: #fff !important; border-color: var(--hair) !important; }
+    #lineChatWidget { border-color: var(--hair); }
+    #lineChatWidget > .glass-header { background: #fff; border-bottom: 1px solid var(--hair); }
+    #lineChatWidget > .glass-header .bg-gradient-to-b { background: #111; }
+    .jt-icon-btn { display: inline-flex; align-items: center; justify-content: center; color: #6B6B67; }
+    .jt-icon-btn:hover { color: #111; }
+
+    /* ===== หัวเว็บสีอ่อน (เดิมเป็นแถบกลางคืนมีผังบูธ 3 มิติ) ===== */
+    .jt-hero { --on-night: #111111; --on-night-muted: #73736F; --night-line: #E6E6E3;
+      background: var(--bg); color: var(--ink); }
+    .jt-hero #heroGlobe, .jt-hero .jt-hero-shade { display: none; }
+    .jt-hero > .relative { padding-bottom: 14px; }
+    .jt-hero .text-emerald-700 { color: #0E7A47; }
+    .jt-hero .text-sky-700 { color: #2462C7; }
+    .jt-hero .text-rose-600 { color: #D9363E; }
+    .jt-hero .jt-logo { background: #111; color: #fff; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+    .jt-hero #liveBadge, .jt-hero #hzBadge { border-color: transparent; }
+    .jt-hbtn { background: #fff; border: 1px solid #E6E6E3; color: #111; border-radius: 999px; font-weight: 500; padding: 6px 14px; }
+    .jt-hbtn:hover { background: #F4F4F3; }
+    .jt-hbtn.is-primary { background: #111; border-color: #111; color: #fff; }
+    .jt-hbtn.is-primary:hover { background: #2A2A2A; }
+    .jt-hbtn.is-danger { color: #D9363E; border-color: #F2D3D3; background: #fff; }
+    .jt-hero #onlineUsersList > button { background: #fff; border: 1px solid #EAEAE7; color: #111; }
+    .jt-hero #onlineUsersList > button:hover { background: #F4F4F3; }
+    .jt-hero #headerUserAvatar { box-shadow: 0 0 0 1px #E6E6E3; }
+    #heroToday { background: #fff; border: 1px solid var(--hair); border-radius: 20px; padding: 16px 18px; }
+    .jt-today-big { color: #111; font-family: inherit; font-weight: 600; }
+    .jt-bar { background: #EFEFED; max-width: none; height: 6px; border-radius: 999px; }
+    .jt-legend b { font-family: inherit; }
+    .jt-sheet { margin-top: 0; border-radius: 0; }
+
+    /* ===================== จอคอม 3 คอลัมน์ ===================== */
+    @media (min-width: 1280px) {
+      :root { --dn-w: 76px; --d-pad: 20px; --d-top: 124px; --c1: 360px; --c3: 332px; --d-gap: 16px; }
+      #appScreen { padding-left: var(--dn-w); }
+
+      /* เมนูไอคอนซ้าย */
+      #deskNav { position: fixed; z-index: 36; left: 0; top: 0; bottom: 0; width: var(--dn-w); display: flex; flex-direction: column;
+        align-items: center; gap: 6px; padding: 18px 0 16px; background: var(--bg); }
+      .dn-logo { width: 40px; height: 40px; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center; margin-bottom: 16px; }
+      .dn-btn { position: relative; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: #8C8C88; }
+      .dn-btn:hover { background: #EBEBE9; color: #111; }
+      .dn-btn.is-active { background: #fff; color: #111; box-shadow: 0 0 0 1px var(--hair), 0 1px 3px rgba(17, 17, 17, .06); }
+      .dn-badge { position: absolute; top: 3px; right: 3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+        background: var(--accent); color: #fff; font-size: 10px; font-weight: 600; line-height: 17px; text-align: center; }
+      .dn-space { flex: 1; }
+      .dn-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; margin-bottom: 4px; box-shadow: 0 0 0 1px var(--hair); }
+
+      /* หัวเว็บ: แถวเส้นทาง (เล็ก) + หัวข้อใหญ่ + ปุ่มด้านขวา */
+      #appHero { height: var(--d-top); overflow: visible; }
+      #appHero > .relative { max-width: none; margin: 0; height: 100%; padding: 14px var(--d-pad) 0 !important; display: grid;
+        grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; column-gap: 16px; }
+      #appHero > .relative > .ha:first-child { grid-column: 1 / -1; }
+      #appHero .jt-logo, #currentUserDisplay, #headerUserAvatar, #headerUserAvatar + button { display: none; }
+      #appHero h1 { font-size: 13px !important; font-weight: 400; color: var(--ink-muted); }
+      #appHero h1::after { content: ' / ใบงาน'; color: #111; }
+      #heroToday { display: none; }
+      #deskTitleRow { display: block; align-self: center; margin: 0; min-width: 0; }
+      .jt-desk-title { font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; color: #111; }
+      .jt-desk-sub { margin-top: 4px; font-size: 14px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #heroBtnRow { margin: 0; align-self: center; justify-content: flex-end; flex-wrap: nowrap; }
+      #heroBtnRow > button:not(#deskNewJobBtn):not(#btnResetJobs) { display: none !important; }
+      #heroBtnRow .jt-hbtn { min-height: 40px; padding: 8px 16px; }
+      #deskNewJobBtn { display: inline-flex; }
+
+      /* เนื้อหา: 3 คอลัมน์ สูงเต็มจอ แต่ละคอลัมน์เลื่อนในตัวเอง */
+      #appScreen main.jt-sheet { margin: 0; background: transparent; z-index: auto; }
+      #appScreen main, body.chat-open #appScreen main { padding-bottom: 0; }
+      #appScreen main > div, body.chat-open #appScreen main > div { max-width: none; margin: 0; padding: 0 var(--d-pad) var(--d-pad); }
+      #pushBanner { position: fixed; z-index: 37; left: calc(var(--dn-w) + var(--d-pad)); bottom: var(--d-pad); width: var(--c1); margin: 0; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .25); }
+      #appScreen main > div > .grid, body.chat-open #appScreen main > div > .grid {
+        grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3); grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-areas: "head thread info" "filt thread info" "list thread info";
+        gap: 0 var(--d-gap); align-items: stretch; height: calc(100vh - var(--d-top) - var(--d-pad)); }
+      #appScreen main > div > .grid::before { content: ''; grid-column: 1; grid-row: 1 / 4; background: #fff; border: 1px solid var(--hair); border-radius: 24px; }
+      #appScreen main > div > .grid > div.flex-col, #jobsSection { display: contents; }
+
+      /* คอลัมน์ซ้าย */
+      #jobsHead { grid-area: head; z-index: 1; margin: 0; padding: 18px 18px 12px; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
+      #listTitle { font-size: 16px !important; font-weight: 600 !important; }
+      #jobsHead > .relative { width: 100%; }
+      #kpiSection { grid-area: filt; z-index: 1; min-width: 0; padding: 0 14px 6px; }
+      #deskIndex { grid-area: list; z-index: 1; display: block; min-height: 0; overflow-y: auto; padding: 0 10px 12px; overscroll-behavior: contain; }
+      .di-label { padding: 12px 8px 6px; font-size: 12px; color: var(--ink-muted); }
+      .di-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; text-align: left; }
+      .di-row:hover { background: #F7F7F5; }
+      .di-row.is-sel { background: #F1F1EF; }
+      .di-av { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; padding: 0 3px;
+        font: 600 12px/1.05 var(--mono); color: #111; text-align: center; word-break: break-all; }
+      .di-av.is-ink { background: #111; color: #fff; }
+      .di-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .di-top, .di-bot { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .di-top b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .di-top time { flex: none; font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+      .di-prev { flex: 1; min-width: 0; font-size: 13px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .di-tag { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+      .di-tag.is-wait { background: #FFF1EA; color: #B8410F; }
+      .di-tag.is-doing { background: #F1F1EF; color: #111; }
+      .di-tag.is-late { background: var(--accent); color: #fff; }
+      .di-tag.is-done { background: #E7F5EC; color: #0E7A47; }
+      .di-tag.is-cancel { background: #F1F1EF; color: #8C8C88; }
+      .di-unread { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff;
+        font-size: 11px; font-weight: 600; line-height: 20px; text-align: center; }
+      .di-empty { padding: 28px 10px; text-align: center; font-size: 13px; color: var(--ink-muted); }
+
+      /* คอลัมน์กลาง: ใบงานที่เลือกเต็มคอลัมน์ (ใบอื่นซ่อน) */
+      /* contain: size = ความสูงของเนื้อหาไม่ดันแถวของคอลัมน์ซ้าย คอลัมน์นี้สูงเท่าพื้นที่เสมอ */
+      #jobsList { grid-area: thread; display: block; min-height: 0; overflow: hidden; contain: size; }
+      #jobsList > [data-job-card]:not(.is-open), #jobsList > [data-leaving] { display: none !important; }
+      #jobsList > :not([data-job-card]) { margin-bottom: 12px; }
+      #jobsList > .job-slot.is-open { height: 100%; border-radius: 24px; }
+      #jobsList > .is-open .swipe-reveal, #jobsList > .is-open .jt-swipe-hint { display: none; }
+      #jobsList > .is-open > .glass-ticket-card { height: 100%; display: flex; flex-direction: column; padding: 0 !important; overflow-x: hidden; overflow-y: auto;
+        content-visibility: visible; border-radius: 24px; box-shadow: none; transform: none; }
+      #jobsList > .is-open > .glass-ticket-card > [data-rail] { display: none; }
+      #jobsList > .is-open > .glass-ticket-card > .items-start.gap-3 { position: sticky; top: 0; z-index: 2; margin: 0 !important; padding: 18px 22px 16px; background: #fff; border-bottom: 1px solid var(--hair); }
+      #jobsList > .is-open > .glass-ticket-card > p.whitespace-pre-line { align-self: flex-start; max-width: 82%; margin: 20px 22px 10px !important; padding: 12px 16px;
+        background: #F2F2F0; border-radius: 18px 18px 18px 6px; font-size: 15px; }
+      #jobsList > .is-open > .glass-ticket-card > .flex-wrap.gap-2, #jobsList > .is-open > .glass-ticket-card > p.text-xs,
+      #jobsList > .is-open > .glass-ticket-card > div.p-3 { margin-left: 22px; margin-right: 22px; }
+      #jobsList > .is-open .glass-chat-surface { display: contents; }
+      #jobsList > .is-open .jt-note-head { order: 3; justify-content: center; margin: 12px 22px 0; padding: 0; background: none !important; border: 0; }
+      #jobsList > .is-open [data-ticket-chat-id] { order: 4; flex: 1 1 auto; min-height: 160px; max-height: none; padding: 12px 22px; }
+      #jobsList > .is-open .jt-actions { order: 5; margin: auto 0 0 !important; padding: 12px 22px 0; border-top: 0 !important; justify-content: flex-start; }
+      #jobsList > .is-open .jt-note-pending { order: 6; margin: 10px 22px 0; border: 0; border-radius: 14px; }
+      #jobsList > .is-open .jt-note-bar { order: 7; margin: 10px 22px 18px; padding: 8px; border: 1px solid var(--hair) !important; border-radius: 18px; }
+      #jobsList > .is-open .jt-note-bar input { background: transparent; }
+
+      /* คอลัมน์ขวา */
+      #glassyStatsSection { grid-area: info; display: block; order: 0 !important; min-height: 0; overflow-y: auto; overscroll-behavior: contain; contain: size;
+        background: #fff; border: 1px solid var(--hair); border-radius: 24px; padding: 22px 20px; }
+      body.chat-open #glassyStatsSection { order: 0; }
+      #deskInfo { display: block; }
+      #glassyKpiGrid { margin-top: 4px; padding: 16px 0 0; border: 0; border-top: 1px solid var(--hair); border-radius: 0; box-shadow: none; }
+      .dinf-head { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-bottom: 16px; text-align: center; }
+      .dinf-av { width: 64px; height: 64px; margin-bottom: 8px; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center;
+        padding: 0 5px; font: 600 15px/1.05 var(--mono); word-break: break-all; }
+      .dinf-head b { font-size: 17px; font-weight: 600; }
+      .dinf-head small { font-size: 13px; color: var(--ink-muted); }
+      .dinf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
+      .dinf-tiles button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px;
+        background: #F5F5F3; color: #111; font-size: 12px; font-weight: 500; }
+      .dinf-tiles button:hover { background: #EDEDEB; }
+      .dinf-tiles button:disabled { opacity: .4; }
+      .dinf-sec { padding: 16px 0; border-bottom: 1px solid var(--hair); }
+      .dinf-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+      .dinf-h span { font-size: 14px; font-weight: 600; }
+      .dinf-h small { font-size: 12px; color: var(--ink-muted); }
+      .dinf-prog { padding: 14px 16px; border-radius: 16px; background: #F5F5F3; }
+      .dinf-prog-top { display: flex; align-items: baseline; gap: 6px; }
+      .dinf-prog-top b { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+      .dinf-prog-top small { font-size: 13px; color: var(--ink-muted); }
+      .dinf-prog-top span { margin-left: auto; font-size: 13px; font-weight: 600; }
+      .dinf-prog i { display: block; height: 6px; margin-top: 10px; border-radius: 999px; background: #E4E4E1; overflow: hidden; }
+      .dinf-prog em { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .6s cubic-bezier(.22, 1, .36, 1); }
+      .dinf-dl { margin-top: 10px; }
+      .dinf-dl div { display: flex; justify-content: space-between; padding: 6px 2px; font-size: 13px; }
+      .dinf-dl dt { color: var(--ink-muted); }
+      .dinf-dl dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+      .dinf-dl dd.is-late { color: var(--accent); }
+      .dinf-person, .dinf-file { display: flex; align-items: center; gap: 10px; padding: 6px 0; min-width: 0; }
+      .dinf-pav { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+      .dinf-pav.is-init { display: grid; place-items: center; background: #EDEDEB; font-size: 14px; font-weight: 600; }
+      .dinf-person b, .dinf-file b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dinf-person small, .dinf-file small { display: block; font-size: 12px; color: var(--ink-muted); }
+      .dinf-on { font-style: normal; color: #0E7A47; }
+      .dinf-file img { flex: none; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; cursor: pointer; }
+      .dinf-none { font-size: 13px; color: var(--ink-muted); }
+
+      /* แชททีม: เปิดเต็มคอลัมน์กลาง (ปิดแล้วกลับไปที่ใบงาน) */
+      #lineChatWidget { top: var(--d-top); bottom: var(--d-pad); left: calc(var(--dn-w) + var(--d-pad) + var(--c1) + var(--d-gap));
+        right: calc(var(--d-pad) + var(--c3) + var(--d-gap)); width: auto; z-index: 30; border-radius: 24px; box-shadow: none; }
+      #lineChatWidget.chat-collapsed { display: none; }
+      #lineChatBody { flex: 1 1 auto; height: auto; min-height: 0; }
+      body.chat-open #jobsList { visibility: hidden; }
+
+      /* ส่งใบงานใหม่: หน้าต่างลอยกลางจอ (กดปุ่ม "ส่งใบงานใหม่") */
+      #createJobSection:not(.is-desk-open) { display: none !important; }
+      #createJobSection.is-desk-open { position: fixed; z-index: 41; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: min(760px, calc(100vw - 160px)); max-height: calc(100vh - 80px); overflow-y: auto; padding: 24px !important;
+        border-radius: 24px; border: 0; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .35); }
+      #deskScrim { position: fixed; inset: 0; z-index: 40; background: rgba(17, 17, 17, .28); }
+      body.desk-composer #deskScrim { display: block; }
+      #composerCloseBtn { display: grid; place-items: center; width: 36px; height: 36px; margin-left: 4px; border-radius: 50%; background: #F1F1EF; color: #111; font-size: 20px; line-height: 1; }
+    }
+  </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-tint-500 selection:text-white">
 
@@ -859,6 +1099,19 @@
 
 <!-- MAIN APP SCREEN -->
 <div id="appScreen" class="hidden">
+  <!-- จอคอม (กว้าง 1280px ขึ้นไป): เมนูไอคอนด้านซ้ายแบบเว็บตัวอย่าง (มือถือ/แท็บเล็ตใช้แถบล่างและปุ่มบนหัวเว็บเหมือนเดิม) -->
+  <nav id="deskNav" class="jt-desk-only" aria-label="เมนูหลัก">
+    <span class="dn-logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+    <button type="button" data-dn="jobs" onclick="showDeskJobs()" class="dn-btn is-active" title="ใบงาน" aria-label="ใบงาน"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+    <button type="button" data-dn="chat" onclick="toggleLineChat(true)" class="dn-btn" title="แชททีม" aria-label="แชททีม"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span id="deskChatBadge" class="dn-badge hidden">0</span></button>
+    <button type="button" onclick="openSummaryModal()" class="dn-btn" title="สรุปใบงาน" aria-label="สรุปใบงาน"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg></button>
+    <button type="button" onclick="openSettingsModal()" class="dn-btn" title="เสียง / กรอบ" aria-label="เสียง / กรอบ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+    <button type="button" onclick="toggleFullscreen()" class="dn-btn" title="เต็มจอ" aria-label="เต็มจอ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+    <span class="dn-space"></span>
+    <img id="deskNavAvatar" src="" alt="" class="dn-avatar" />
+    <button type="button" onclick="handleLogout()" class="dn-btn dn-out" title="ออกจากระบบ" aria-label="ออกจากระบบ"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
+  </nav>
+  <div id="deskScrim" class="jt-desk-only" onclick="closeDeskComposer()" aria-hidden="true"></div>
   <!-- หัวเว็บกลางคืน มีผังบูธ 3 มิติต่อจากหน้าล็อกอิน: เลื่อนตามหน้า ปุ่มออกจากระบบอยู่แถวบนสุด -->
   <header id="appHero" class="jt-hero relative">
     <canvas id="heroGlobe" aria-hidden="true"></canvas>
@@ -898,8 +1151,17 @@
       <!-- งานวันนี้: ปิดแล้วกี่ใบ + แถบสัดส่วนสถานะ (เติมโดย renderHeroToday) -->
       <div id="heroToday" class="ha mt-3 sm:mt-7" aria-live="polite"></div>
 
+      <!-- จอคอม: หัวข้อใหญ่ + สรุปสั้นๆ แบบเว็บตัวอย่าง (ข้อความเติมโดย renderDeskSub) -->
+      <div id="deskTitleRow" class="ha jt-desk-only">
+        <h2 class="jt-desk-title">ใบงาน</h2>
+        <p id="deskSub" class="jt-desk-sub"></p>
+      </div>
+
       <!-- แถบปุ่ม: จอใหญ่แสดงครบ / มือถือ เมนูหลักย้ายไปแถบล่าง เหลือปุ่มเต็มจอและรีเซ็ต -->
-      <div class="ha flex flex-wrap items-center gap-1.5 mt-3 sm:mt-4">
+      <div id="heroBtnRow" class="ha flex flex-wrap items-center gap-1.5 mt-3 sm:mt-4">
+        <button id="deskNewJobBtn" type="button" onclick="focusNewJobComposer()" class="jt-desk-only jt-hbtn is-primary">
+          <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ส่งใบงานใหม่
+        </button>
         <button onclick="openSummaryModal()" class="hidden sm:inline-flex jt-hbtn">
           <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>สรุปใบงาน
         </button>
@@ -937,6 +1199,8 @@
       <aside id="glassyStatsSection" class="order-last lg:order-none flex flex-col gap-4 min-w-0">
         <!-- ความคืบหน้าย้ายขึ้นไปอยู่บนหัวเว็บ (heroToday) -->
         <div id="glassyProgressCard" class="hidden"></div>
+        <!-- จอคอม: รายละเอียดของใบงานที่เลือก (คอลัมน์ขวา) เติมโดย renderDeskInfo -->
+        <div id="deskInfo" class="jt-desk-only"></div>
         <div id="glassyKpiGrid" class="glass-panel rounded-3xl p-4"></div>
       </aside>
 
@@ -948,6 +1212,7 @@
               <h2 class="font-bold text-base tracking-tight flex items-center gap-1.5"><svg class="shrink-0 text-tint-600" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ส่งใบงานใหม่</h2>
               <p class="text-xs theme-muted">เลือกประเภทงาน กรอกข้อมูล แล้วกดส่งได้เลย</p>
             </div>
+            <button type="button" id="composerCloseBtn" onclick="closeDeskComposer()" aria-label="ปิดหน้าส่งใบงาน" class="jt-desk-only">&times;</button>
             <div class="flex p-1 rounded-2xl glass-sub text-xs font-semibold">
               <button id="modeTextBtn" onclick="setJobMode('text')" class="px-3.5 py-1.5 rounded-xl bg-white text-tint-700 shadow-sm transition">แบบพิมพ์</button>
               <button id="modePhotoBtn" onclick="setJobMode('photo')" class="px-3.5 py-1.5 rounded-xl theme-muted hover:opacity-80 transition">แบบรูปภาพ</button>
@@ -1012,13 +1277,13 @@
         </section>
 
         <!-- ตัวกรองใบงาน (10 หมวด) -->
-        <section>
+        <section id="kpiSection">
           <div id="categoryCards" class="jt-chips" role="group" aria-label="กรองใบงาน"></div>
         </section>
 
         <!-- ค้นหา + รายการใบงาน -->
         <section id="jobsSection" class="scroll-mt-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div id="jobsHead" class="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div class="flex items-center gap-2">
               <h2 id="listTitle" class="font-bold text-[22px] sm:text-2xl tracking-tight">รายการใบงาน: งานทั้งหมด</h2>
               <span id="filteredCountBadge" class="px-2.5 py-0.5 rounded-full bg-white border border-tint-100 text-xs font-bold tabular-nums">0</span>
@@ -1028,6 +1293,11 @@
               <input id="searchInput" type="text" oninput="debouncedRenderJobs()" placeholder="ค้นหาเลขใบงาน, บูธ, รายละเอียด, ชื่อ..." class="w-full pl-9 pr-9 py-2 rounded-2xl bg-white border border-tint-100 text-base sm:text-sm outline-none focus:ring-2 focus:ring-tint-500/40 transition" />
               <button type="button" aria-label="ล้างคำค้นหา" onclick="document.getElementById('searchInput').value=''; scheduleRenderJobs(true);" class="absolute right-0 inset-y-0 w-11 flex items-center justify-center text-sm theme-muted hover:text-slate-900">✕</button>
             </div>
+          </div>
+          <!-- จอคอม: รายชื่อใบงานแบบย่อ (คอลัมน์ซ้าย) กดแล้วใบงานเปิดที่คอลัมน์กลาง / แชททีมปักหมุดไว้บนสุด -->
+          <div id="deskIndex" class="jt-desk-only">
+            <div id="deskPinned"></div>
+            <div id="deskIndexList"></div>
           </div>
           <div id="jobsList" class="flex flex-col gap-3"></div>
         </section>
@@ -1175,13 +1445,13 @@
     </div>
 
     <div class="p-2 glass-header border-t-0 flex items-center gap-1.5" style="border-top: 0.5px solid var(--separator);">
-      <button type="button" id="chatStickerBtn" onclick="toggleStickerTray()" class="shrink-0 p-2 rounded-xl hover:bg-tint-100 text-slate-700 text-base" title="ส่งสติ๊กเกอร์" aria-label="สติ๊กเกอร์">😜</button>
-      <label class="shrink-0 cursor-pointer p-2 rounded-xl hover:bg-tint-100 text-slate-700 text-base" title="ถ่ายรูปส่งแชท">
-        📸
+      <button type="button" id="chatStickerBtn" onclick="toggleStickerTray()" class="jt-icon-btn shrink-0 w-9 h-9 rounded-xl hover:bg-tint-100" title="ส่งสติ๊กเกอร์" aria-label="สติ๊กเกอร์"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg></button>
+      <label class="jt-icon-btn shrink-0 cursor-pointer w-9 h-9 rounded-xl hover:bg-tint-100" title="ถ่ายรูปส่งแชท">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><span class="sr-only">ถ่ายรูป</span>
         <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleChatImage(event)" />
       </label>
-      <label class="shrink-0 cursor-pointer p-2 rounded-xl hover:bg-tint-100 text-slate-700 text-base" title="เลือกรูปส่งแชท">
-        🖼️
+      <label class="jt-icon-btn shrink-0 cursor-pointer w-9 h-9 rounded-xl hover:bg-tint-100" title="เลือกรูปส่งแชท">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span class="sr-only">เลือกรูป</span>
         <input type="file" accept="image/*" multiple class="hidden" onchange="handleChatImage(event)" />
       </label>
       <input id="chatInput" type="text" onpaste="handleChatPaste(event)" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 min-w-0 px-3.5 py-2 rounded-full glass-input text-base sm:text-sm outline-none focus:ring-2 focus:ring-tint-500/40" />
@@ -3289,6 +3559,8 @@
   // ตัวเลขบนหัวเว็บ: สร้างโครงครั้งเดียว แล้วเปลี่ยนเฉพาะตัวเลข/ความกว้างแถบ (ไม่วาดใหม่ทั้งก้อน)
   const heroShown = { done: 0, anim: null };
   function renderHeroToday(st) {
+    deskStats = st;
+    renderDeskSub();
     const box = document.getElementById('heroToday');
     if (!box) return;
     if (!box.firstElementChild) {
@@ -3980,6 +4252,9 @@
   // ผังบูธบนหัวเว็บขยับ 8 วินาทีแรก (20 ภาพ/วินาที) แล้วค้างภาพไว้ ใช้งานทั้งวันไม่กินแบตเตอรี่และไม่แย่งเครื่องตอนโหลดใบงาน
   function startHeroGlobe() {
     if (!window.JTBooth3D) return;
+    // หน้าตาแบบใหม่ (หัวเว็บสีอ่อน) ซ่อนผังบูธไว้: ไม่ต้องวาดภาพที่มองไม่เห็น ประหยัดแบตมือถือ
+    const cv = document.getElementById('heroGlobe');
+    if (!cv || !cv.getClientRects().length) return;
     try {
       if (!heroGlobeCtl) heroGlobeCtl = JTBooth3D.create(document.getElementById('heroGlobe'), heroGlobePlace, { runFor: 8000, fps: 20, tilt: 0.6, demo: false, people: 12 });
       heroGlobeCtl.start();
@@ -4164,14 +4439,17 @@
     // จำว่าผู้ใช้เปิดหรือย่อแชทไว้ ถ้ายังไม่เคยเลือก: เปิดเองเฉพาะคอมจอกว้าง (แชทมีคอลัมน์ของตัวเอง ไม่บังงาน)
     // มือถือและแท็บเล็ตเริ่มแบบย่อ กดปุ่มแชทเพื่อเปิด
     const savedChatPref = localStorage.getItem('jt_chat_expanded');
-    toggleLineChat(savedChatPref !== null ? savedChatPref === '1' : window.innerWidth >= 1280);
+    // จอคอม 3 คอลัมน์: เริ่มที่ใบงานเสมอ (แชททีมอยู่ในรายการ "ปักหมุด" และเมนูซ้าย)
+    toggleLineChat(isDeskLayout() ? false : (savedChatPref !== null ? savedChatPref === '1' : window.innerWidth >= 1280));
     document.getElementById('headerUserAvatar').src = safeImgSrc(currentUser.avatar);
+    document.getElementById('deskNavAvatar').src = safeImgSrc(currentUser.avatar);
     document.getElementById('currentUserDisplay').textContent = `${currentUser.name} • ${currentUser.role}`;
 
     const canCreate = currentUser.role === 'กลุ่ม Counter';
     document.getElementById('createJobSection').style.display = canCreate ? 'block' : 'none';
     document.getElementById('btnResetJobs').style.display = canCreate ? '' : 'none';
     document.getElementById('tabNewJobBtn').style.display = canCreate ? '' : 'none';
+    document.getElementById('deskNewJobBtn').style.display = canCreate ? '' : 'none';
 
     startContinuousRefreshRateMonitor();
     restoreJobsBackupFromLocal();
@@ -4812,7 +5090,7 @@
       if (text.trim()) insertDroppedText(detailsEl, text);
       const sec = document.getElementById('createJobSection');
       const r = sec.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > window.innerHeight) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!openDeskComposer() && (r.bottom < 0 || r.top > window.innerHeight)) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (images.length) showToast(`แนบรูป ${images.length} รูปในใบงานใหม่แล้ว`, 'ตรวจแล้วกดส่งใบงาน');
       return;
     }
@@ -5022,6 +5300,7 @@
     saveJobsBackupToLocal();
     renderGlassyStats();
     renderCategoryCards();
+    if (isDeskLayout()) { deskSelectedJobId = String(jobId); closeDeskComposer(); }
     scheduleRenderJobs(true);
 
     broadcastEvent('job_created', { job: makeLightweightJobForBroadcast(fullJob) });
@@ -6280,8 +6559,12 @@
     lastListFilterKey = filterKey;
     const freshIds = trackFreshJobs(now);
 
+    renderDeskIndex(filtered);
     if (filtered.length === 0) {
       Array.from(container.children).forEach(el => { if (el.hasAttribute('data-job-card')) forgetJobCardNode(el); });
+      deskOpenNode = null;
+      deskSelectedJobId = null;
+      renderDeskInfo();
       // ยังโหลดใบงานครั้งแรกไม่เสร็จ: แสดงโครงร่างการ์ดแทนข้อความ "ไม่พบรายการ"
       if (jobs.length === 0 && !q && !jobsFirstLoadDone) {
         if (!container.querySelector(':scope > [data-skeleton]')) container.innerHTML = jobSkeletonHtml();
@@ -6386,6 +6669,7 @@
     });
 
     refreshTimerBadges(now);
+    applyDeskSelection();
     if (deferredBuild) scheduleRenderJobs(true);
 
     if (activeInputId && document.activeElement !== activeEl) {
@@ -6594,7 +6878,7 @@
       item.el.classList.add('jt-newglow');
     });
     const others = fresh.filter(item => item.job && item.job.createdBy !== currentUser?.name);
-    if (!others.length) return;
+    if (!others.length || isDeskLayout()) return;
     pendingPillIds = [...others.map(item => item.job.id), ...pendingPillIds.filter(id => !others.some(item => item.job.id === id))];
     // ใบงานเข้ามาหลายใบติดกัน: ตรวจตำแหน่งครั้งเดียว (การ์ดใบใหม่สุดใบเดียว) ไม่อ่านทุกครั้งที่วาด
     if (pendingPillTimer) return;
@@ -6708,8 +6992,8 @@
 
     let actionsHtml = '';
     if (currentUser.role === 'กลุ่ม Counter' && isOpen) {
-      actionsHtml += `<button onclick="openEditJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[13px] font-semibold">แก้ไข</button>`;
-      actionsHtml += `<button onclick="sendFollowUpAlert(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#0E1526] hover:bg-[#1C2740] text-white text-[13px] font-semibold inline-flex items-center gap-1.5"><svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>ตามงาน (${Number(j.followUpCount) || 0})</button>`;
+      actionsHtml += `<button onclick="openEditJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white border border-tint-100 hover:bg-tint-50 text-tint-700 text-[13px] font-semibold">แก้ไข</button>`;
+      actionsHtml += `<button onclick="sendFollowUpAlert(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-[13px] font-semibold inline-flex items-center gap-1.5"><svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>ตามงาน (${Number(j.followUpCount) || 0})</button>`;
       actionsHtml += `<button onclick="openCancelJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-[13px] font-semibold">ยกเลิกใบงาน</button>`;
     }
     if (currentUser.role === 'กลุ่ม Counter' && isCancelled) {
@@ -6717,12 +7001,12 @@
     }
     if (currentUser.role === 'Electrical' && isOpen) {
       if (j.status === 'รอรับใบงาน') {
-        actionsHtml += `<button onclick="acceptJob(${jsArg(j.id)})" class="jt-act min-h-[40px] px-4 py-1.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-[13px] font-bold shadow-sm shadow-tint-500/30 inline-flex items-center gap-1.5"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>รับใบงาน</button>`;
+        actionsHtml += `<button onclick="acceptJob(${jsArg(j.id)})" class="jt-act min-h-[40px] px-4 py-1.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-[13px] font-bold inline-flex items-center gap-1.5"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>รับใบงาน</button>`;
       }
-      actionsHtml += `<button onclick="openCloseJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-4 py-1.5 rounded-xl bg-[#0E1526] hover:bg-[#1C2740] text-white text-[13px] font-bold inline-flex items-center gap-1.5"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>ปิดงาน</button>`;
+      actionsHtml += `<button onclick="openCloseJobModal(${jsArg(j.id)})" class="jt-act min-h-[40px] px-4 py-1.5 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-[13px] font-bold inline-flex items-center gap-1.5"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>ปิดงาน</button>`;
     }
     const lineBtnLabel = totalPhotosCount > 0 ? `แชร์รูปเข้า LINE (${totalPhotosCount} รูป)` : `แชร์ LINE`;
-    actionsHtml += `<button onclick="shareJobToLine(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#05843a] hover:bg-[#047d36] text-white text-[13px] font-semibold">${lineBtnLabel}</button>`;
+    actionsHtml += `<button onclick="shareJobToLine(${jsArg(j.id)})" class="jt-act min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white border border-tint-100 hover:bg-tint-50 text-tint-700 text-[13px] font-semibold inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#06C755] shrink-0" aria-hidden="true"></span>${lineBtnLabel}</button>`;
 
     // สีตามสถานะ: แถบซ้ายของการ์ด + ป้ายสถานะ (รอรับ=ส้มทอง กำลังทำ=ฟ้า เสร็จ=เขียว ล่าช้า=ส้มแดง ยกเลิก=เทา)
     const statusKey = isDone ? 'done' : isCancelled ? 'cancel' : j.status === 'กำลังทำ' ? 'doing' : 'wait';
@@ -6773,7 +7057,7 @@
           </div>
         ` : ''}
 
-        ${j.acceptedBy && !isCancelled ? `<p class="text-xs text-amber-700 font-semibold mb-2">🛠️ ผู้รับงาน: ${escapeHtml(j.acceptedBy)}</p>` : ''}
+        ${j.acceptedBy && !isCancelled ? `<p class="text-xs theme-muted mb-2">ผู้รับงาน: <b class="text-tint-700 font-semibold">${escapeHtml(j.acceptedBy)}</b></p>` : ''}
         ${isDone ? `
           <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-xs mb-2.5">
             <div class="font-bold text-emerald-700">ปิดงานโดย: ${escapeHtml(j.completedBy)}</div>
@@ -6785,12 +7069,12 @@
 
         <!-- Glassy Per-Ticket Chat Box -->
         <div class="mt-2 rounded-2xl overflow-hidden border border-tint-100 glass-chat-surface">
-          <div class="bg-tint-50/70 text-slate-700 px-3 py-1.5 text-[11px] font-medium flex justify-between border-b border-tint-100">
+          <div class="jt-note-head bg-tint-50/70 text-slate-700 px-3 py-1.5 text-[11px] font-medium flex justify-between border-b border-tint-100">
             <span>แชทในใบงานนี้ (${(j.notes || []).length})</span>
           </div>
           ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${escapeHtml(j.id)}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>` : ''}
           ${pendingNoteImgs.length ? `
-            <div class="px-2.5 py-1.5 bg-tint-50 border-t border-tint-100 flex items-center justify-between gap-2">
+            <div class="jt-note-pending px-2.5 py-1.5 bg-tint-50 border-t border-tint-100 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
                 <div class="flex gap-1.5 overflow-x-auto min-w-0">
                   ${pendingNoteImgs.map((src, idx) => `
@@ -6805,13 +7089,13 @@
             </div>
           ` : ''}
           ${currentUser.role !== 'ผู้เยี่ยมชม' ? `
-            <div class="p-1.5 bg-tint-50/50 border-t border-tint-100 flex items-center gap-1">
-              <label class="shrink-0 cursor-pointer p-1.5 rounded-lg hover:bg-tint-100 text-slate-700 text-base" title="ถ่ายรูปส่งในใบงาน">
-                📸
+            <div class="jt-note-bar p-1.5 bg-tint-50/50 border-t border-tint-100 flex items-center gap-1">
+              <label class="jt-icon-btn shrink-0 cursor-pointer w-8 h-8 rounded-lg hover:bg-tint-100" title="ถ่ายรูปส่งในใบงาน">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><span class="sr-only">ถ่ายรูป</span>
                 <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleNoteImageSelect(event, ${jsArg(j.id)})" />
               </label>
-              <label class="shrink-0 cursor-pointer p-1.5 rounded-lg hover:bg-tint-100 text-slate-700 text-base" title="เลือกรูปส่งในใบงาน">
-                🖼️
+              <label class="jt-icon-btn shrink-0 cursor-pointer w-8 h-8 rounded-lg hover:bg-tint-100" title="เลือกรูปส่งในใบงาน">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg><span class="sr-only">เลือกรูป</span>
                 <input type="file" accept="image/*" multiple class="hidden" onchange="handleNoteImageSelect(event, ${jsArg(j.id)})" />
               </label>
               <input id="noteInput_${escapeHtml(j.id)}" type="text" onpaste="handleNotePaste(event, ${jsArg(j.id)})" onkeydown="if(event.key==='Enter') addPostSubmitNote(${jsArg(j.id)})" placeholder="พิมพ์ข้อความหรือวางรูป..." class="flex-1 min-w-0 px-3 py-1.5 rounded-full glass-input text-base sm:text-xs outline-none focus:ring-2 focus:ring-tint-500/40" />
@@ -6820,8 +7104,8 @@
           ` : ''}
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 justify-end pt-2.5 mt-2.5 border-t" style="border-color: var(--border);">
-          ${canSwipe ? `<span class="mr-auto text-[11px] font-semibold text-emerald-700">👉 ปัดการ์ดไปทางขวาเพื่อรับงานได้</span>` : ''}
+        <div class="jt-actions flex flex-wrap items-center gap-2 justify-end pt-2.5 mt-2.5 border-t" style="border-color: var(--border);">
+          ${canSwipe ? `<span class="jt-swipe-hint mr-auto text-[11px] font-medium theme-muted">ปัดการ์ดไปทางขวาเพื่อรับงานได้ →</span>` : ''}
           ${actionsHtml}
         </div>
       </div>
@@ -6838,8 +7122,10 @@
     body.classList.toggle('hidden', !isChatExpanded);
     document.getElementById('lineChatWidget').classList.toggle('chat-collapsed', !isChatExpanded);
     icon.textContent = isChatExpanded ? 'ย่อ' : 'เปิด';
-    try { localStorage.setItem('jt_chat_expanded', isChatExpanded ? '1' : '0'); } catch (e) {}
+    if (!isDeskLayout()) { try { localStorage.setItem('jt_chat_expanded', isChatExpanded ? '1' : '0'); } catch (e) {} }
+    if (isDeskLayout() && isChatExpanded) closeDeskComposer();
     syncChatOpenSpacing();
+    syncDeskChrome();
 
     if (isChatExpanded) {
       unreadChatCount = 0;
@@ -6865,16 +7151,278 @@
       b3.textContent = unreadChatCount > 99 ? '99+' : unreadChatCount;
       b3.classList.toggle('hidden', unreadChatCount === 0);
     }
+    const b4 = document.getElementById('deskChatBadge');
+    if (b4) {
+      b4.textContent = unreadChatCount > 99 ? '99+' : unreadChatCount;
+      b4.classList.toggle('hidden', unreadChatCount === 0);
+    }
+    renderDeskPinned();
   }
+
+  // ==================== จอคอม 3 คอลัมน์ (แบบเว็บตัวอย่าง): รายการ | ใบงานที่เลือก (หรือแชททีม) | รายละเอียด ====================
+  // ใบงานแต่ละใบยังเป็นการ์ดเดิมใน #jobsList (ไอดี/ปุ่ม/ช่องพิมพ์ชุดเดียว ไม่มีซ้ำ) จอคอมแสดงเฉพาะใบที่เลือก (.is-open)
+  // คอลัมน์ซ้ายเป็นรายชื่อแบบย่อที่วาดแยก (#deskIndexList) คอลัมน์ขวาวาดจากใบงานที่เลือก (#deskInfo)
+  const deskMQ = window.matchMedia ? window.matchMedia('(min-width: 1280px)') : { matches: false };
+  function isDeskLayout() { return !!deskMQ.matches; }
+  let deskSelectedJobId = null;
+  let deskOpenNode = null;
+  let deskStats = null;
+
+  function openDeskComposer() {
+    if (!isDeskLayout()) return false;
+    const sec = document.getElementById('createJobSection');
+    if (!sec || sec.style.display === 'none') return false;
+    sec.classList.add('is-desk-open');
+    document.body.classList.add('desk-composer');
+    return true;
+  }
+  function closeDeskComposer() {
+    const sec = document.getElementById('createJobSection');
+    if (sec) sec.classList.remove('is-desk-open');
+    document.body.classList.remove('desk-composer');
+  }
+  // เมนู "ใบงาน": ปิดแชททีม/หน้าส่งใบงาน กลับมาที่ใบงานที่เลือกไว้
+  function showDeskJobs() {
+    closeDeskComposer();
+    if (isChatExpanded) toggleLineChat(false);
+  }
+  function openDeskJob(id) {
+    deskSelectedJobId = String(id);
+    if (isDeskLayout() && isChatExpanded) toggleLineChat(false);
+    applyDeskSelection();
+  }
+
+  // เลือกใบงานที่เปิดอยู่: ใบเดิมถ้ายังอยู่ในรายการ ไม่งั้นใบบนสุด (แตะ class แค่ 2 การ์ด ไม่วนทั้งรายการ)
+  function applyDeskSelection() {
+    if (!isDeskLayout()) return;
+    const list = document.getElementById('jobsList');
+    if (!list) return;
+    const find = (id) => id ? list.querySelector(`:scope > [data-job-card="${CSS.escape(String(id))}"]`) : null;
+    let node = find(deskSelectedJobId);
+    if (!node) {
+      node = list.querySelector(':scope > [data-job-card]');
+      deskSelectedJobId = node ? node.getAttribute('data-job-card') : null;
+    }
+    if (deskOpenNode !== node) {
+      if (deskOpenNode) deskOpenNode.classList.remove('is-open');
+      deskOpenNode = node;
+    }
+    if (node && !node.classList.contains('is-open')) {
+      node.classList.add('is-open');
+      const chat = node.querySelector('[data-ticket-chat-id]');
+      if (chat) requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; });
+    }
+    const idx = document.getElementById('deskIndexList');
+    if (idx) {
+      const prev = idx.querySelector('.di-row.is-sel');
+      const cur = deskSelectedJobId ? idx.querySelector(`.di-row[data-di="${CSS.escape(deskSelectedJobId)}"]`) : null;
+      if (prev !== cur) {
+        if (prev) prev.classList.remove('is-sel');
+        if (cur) cur.classList.add('is-sel');
+      }
+    }
+    renderDeskInfo();
+  }
+
+  // เวลา HH:MM แบบเร็ว (toLocaleTimeString ช้ามากเมื่อเรียกทีละ 150 แถว)
+  function deskTime(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    if (isNaN(d)) return '';
+    const h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+  function deskStatusTag(j) {
+    if (j.status === 'ยกเลิกใบงาน') return '<span class="di-tag is-cancel">ยกเลิก</span>';
+    if (j.status === 'งานเสร็จแล้ว') return '<span class="di-tag is-done">เสร็จ</span>';
+    if (isJobOverdue(j)) return '<span class="di-tag is-late">ช้า</span>';
+    if (j.status === 'กำลังทำ') return '<span class="di-tag is-doing">กำลังทำ</span>';
+    return '<span class="di-tag is-wait">รอรับ</span>';
+  }
+
+  // คอลัมน์ซ้าย: รายชื่อใบงานแบบย่อ (บูธ / ชื่อใบงาน / ข้อความล่าสุด / เวลา / สถานะ)
+  // ใช้แถวเดิมซ้ำ สร้างใหม่เฉพาะแถวที่ข้อมูลเปลี่ยน (ไม่วาดทั้งรายการใหม่ทุกครั้งที่มีใบงานเข้า)
+  const deskRowCache = new Map(); // รหัสใบงาน → { html, node }
+  function deskRowHtml(j) {
+    const notes = j.notes || [];
+    const last = notes[notes.length - 1];
+    const preview = last ? `${last.sender}: ${last.text || 'ส่งรูป'}` : (j.details || '');
+    const cat = getCategoryColorStyle(j);
+    return `<button type="button" class="di-row" data-di="${escapeHtml(String(j.id))}" onclick="openDeskJob(${jsArg(j.id)})"><span class="di-av" style="background:${cat.tint};">${escapeHtml(j.booth || '#')}</span><span class="di-main"><span class="di-top"><b>${escapeHtml(j.booth ? 'บูธ ' + j.booth : j.jobLabel)}</b><time>${deskTime(j.createdAt)}</time></span><span class="di-bot"><span class="di-prev">${escapeHtml(preview)}</span>${deskStatusTag(j)}</span></span></button>`;
+  }
+  function renderDeskIndex(filtered) {
+    if (!isDeskLayout()) return;
+    const box = document.getElementById('deskIndexList');
+    if (!box) return;
+    let label = box.querySelector(':scope > .di-label');
+    if (!label) { label = document.createElement('div'); label.className = 'di-label'; box.prepend(label); }
+    const labelText = filtered.length ? (selectedFilter || 'งานทั้งหมด') : 'ใบงาน';
+    if (label.textContent !== labelText) label.textContent = labelText;
+    let empty = box.querySelector(':scope > .di-empty');
+    if (!filtered.length) {
+      deskRowCache.forEach(c => c.node.remove());
+      deskRowCache.clear();
+      if (!empty) { empty = document.createElement('div'); empty.className = 'di-empty'; empty.textContent = 'ไม่มีใบงานในหมวดนี้'; box.appendChild(empty); }
+      return;
+    }
+    if (empty) empty.remove();
+    const seen = new Set();
+    const nodes = filtered.map(j => {
+      const id = String(j.id);
+      const html = deskRowHtml(j);
+      let c = deskRowCache.get(id);
+      if (!c || c.html !== html) {
+        const tpl = document.createElement('template');
+        tpl.innerHTML = html;
+        const node = tpl.content.firstElementChild;
+        if (c) {
+          if (c.node.classList.contains('is-sel')) node.classList.add('is-sel');
+          c.node.remove();
+        }
+        c = { html, node };
+        deskRowCache.set(id, c);
+      }
+      seen.add(id);
+      return c.node;
+    });
+    deskRowCache.forEach((c, id) => { if (!seen.has(id)) { c.node.remove(); deskRowCache.delete(id); } });
+    let cur = label.nextSibling;
+    for (const node of nodes) {
+      if (cur === node) cur = cur.nextSibling;
+      else box.insertBefore(node, cur);
+    }
+  }
+
+  // แชททีมปักหมุดไว้บนสุดของรายการ (เหมือนห้องแชทที่ปักหมุดในเว็บตัวอย่าง)
+  function renderDeskPinned() {
+    if (!isDeskLayout() || !currentUser) return;
+    const box = document.getElementById('deskPinned');
+    if (!box) return;
+    const last = chatMessages[chatMessages.length - 1];
+    const preview = last ? `${last.sender}: ${last.text || (last.sticker ? 'ส่งสติ๊กเกอร์' : 'ส่งรูป')}` : 'ยังไม่มีข้อความ';
+    const unread = unreadChatCount > 0 ? `<span class="di-unread">${unreadChatCount > 99 ? '99+' : unreadChatCount}</span>` : '';
+    setHtmlIfChanged(box, `<div class="di-label">ปักหมุด</div>
+      <button type="button" class="di-row di-team${isChatExpanded ? ' is-sel' : ''}" onclick="toggleLineChat(true)">
+        <span class="di-av is-ink"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <span class="di-main">
+          <span class="di-top"><b>แชททีม</b><time>${last ? deskTime(last.timestamp) : ''}</time></span>
+          <span class="di-bot"><span class="di-prev">${escapeHtml(preview)}</span>${unread}</span>
+        </span>
+      </button>`);
+  }
+
+  // เมนูซ้าย + แถวปักหมุด: แสดงว่ากำลังดูแชททีมหรือใบงาน
+  function syncDeskChrome() {
+    if (!isDeskLayout()) return;
+    document.querySelectorAll('#deskNav [data-dn]').forEach(b => b.classList.toggle('is-active', (b.getAttribute('data-dn') === 'chat') === !!isChatExpanded));
+    renderDeskPinned();
+  }
+
+  // หัวข้อบนสุด: สรุปงานวันนี้หนึ่งบรรทัด
+  function renderDeskSub() {
+    const el = document.getElementById('deskSub');
+    if (!el || !deskStats) return;
+    const st = deskStats;
+    const text = st.activeBase
+      ? `ใบงานวันนี้ ${st.activeBase} ใบ · รอรับ ${st.waiting} · กำลังทำ ${st.active} · ปิดแล้ว ${st.done}${st.overdue ? ` · ล่าช้า ${st.overdue}` : ''}`
+      : 'ยังไม่มีใบงานวันนี้';
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  function deskPersonHtml(name, role) {
+    if (!name) return '';
+    const key = String(name).trim().toLowerCase();
+    const u = onlineUsers.find(x => (x.name || '').trim().toLowerCase() === key);
+    const av = u && u.avatar
+      ? `<img src="${safeImgSrc(u.avatar)}" alt="" class="dinf-pav" />`
+      : `<span class="dinf-pav is-init">${escapeHtml(String(name).trim().charAt(0) || '?')}</span>`;
+    return `<div class="dinf-person">${av}<span class="min-w-0"><b>${escapeHtml(name)}</b><small>${escapeHtml(role)}${u ? ' · <i class="dinf-on">ออนไลน์</i>' : ''}</small></span></div>`;
+  }
+
+  // คอลัมน์ขวา: รายละเอียดของใบงานที่เลือก + ภาพรวมวันนี้ + คนในใบงาน + รูปในใบงาน
+  function renderDeskInfo() {
+    if (!isDeskLayout()) return;
+    const box = document.getElementById('deskInfo');
+    if (!box) return;
+    const j = deskSelectedJobId ? jobs.find(x => String(x.id) === deskSelectedJobId) : null;
+    const st = deskStats || { done: 0, activeBase: 0, completionPct: 0, waiting: 0, active: 0, overdue: 0 };
+    const overview = `
+      <section class="dinf-sec">
+        <div class="dinf-h"><span>ภาพรวมวันนี้</span><small>${st.activeBase ? `เหลือ ${st.waiting + st.active} ใบ` : ''}</small></div>
+        <div class="dinf-prog">
+          <div class="dinf-prog-top"><b>${st.done}</b><small>จาก ${st.activeBase} ใบ</small><span>${st.completionPct}%</span></div>
+          <i><em style="width:${Math.max(0, Math.min(100, st.completionPct))}%"></em></i>
+        </div>
+        <dl class="dinf-dl">
+          <div><dt>รอรับใบงาน</dt><dd>${st.waiting}</dd></div>
+          <div><dt>กำลังทำ</dt><dd>${st.active}</dd></div>
+          <div><dt>ล่าช้าเกิน 30 นาที</dt><dd${st.overdue ? ' class="is-late"' : ''}>${st.overdue}</dd></div>
+        </dl>
+      </section>`;
+    if (!j) {
+      setHtmlIfChanged(box, `<div class="dinf-head"><span class="dinf-av">—</span><b>ยังไม่ได้เลือกใบงาน</b><small>เลือกใบงานจากรายการทางซ้าย</small></div>${overview}`);
+      return;
+    }
+    const people = [
+      deskPersonHtml(j.createdBy, 'แจ้งงาน · ' + (j.createdByRole || 'กลุ่ม Counter')),
+      j.acceptedBy && j.status !== 'ยกเลิกใบงาน' ? deskPersonHtml(j.acceptedBy, 'ผู้รับงาน · Electrical') : '',
+      j.completedBy ? deskPersonHtml(j.completedBy, 'ปิดงาน') : '',
+      j.cancelledBy ? deskPersonHtml(j.cancelledBy, 'ยกเลิกใบงาน') : ''
+    ].filter(Boolean);
+    const photos = [
+      ...(j.images || []).map((src, i) => ({ src, name: `รูปแจ้งงาน ${i + 1}`, sub: 'ตอนส่งใบงาน' })),
+      ...(j.closeImages || []).map((src, i) => ({ src, name: `รูปปิดงาน ${i + 1}`, sub: 'ตอนปิดงาน' }))
+    ];
+    const photoRows = photos.slice(0, 8).map(p => `<div class="dinf-file"><img src="${safeMediaSrc(p.src)}" data-caption="${escapeHtml(j.jobLabel)} - ${escapeHtml(p.name)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" alt="" /><span class="min-w-0"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.sub)}</small></span></div>`).join('');
+    const booth = j.booth || '';
+    setHtmlIfChanged(box, `
+      <div class="dinf-head">
+        <span class="dinf-av">${escapeHtml(booth || '#')}</span>
+        <b>${escapeHtml(booth ? 'บูธ ' + booth : j.jobLabel)}</b>
+        <small>${escapeHtml(j.jobLabel)} · ${escapeHtml(j.category || '')}</small>
+      </div>
+      <div class="dinf-tiles">
+        <button type="button" onclick="openBoothHistory(${jsArg(booth)})"${booth ? '' : ' disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>ประวัติบูธ</span></button>
+        <button type="button" onclick="shareJobToLine(${jsArg(j.id)})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>ส่งเข้า LINE</span></button>
+        <button type="button" onclick="openSummaryModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>สรุปวันนี้</span></button>
+      </div>
+      ${overview}
+      <section class="dinf-sec">
+        <div class="dinf-h"><span>คนในใบงานนี้</span><small>${people.length}</small></div>
+        ${people.join('')}
+      </section>
+      <section class="dinf-sec">
+        <div class="dinf-h"><span>รูปในใบงาน</span><small>${photos.length}</small></div>
+        ${photoRows || '<p class="dinf-none">ยังไม่มีรูป</p>'}
+      </section>`);
+  }
+
+  // สลับระหว่างจอคอมกับจอเล็ก (หมุนแท็บเล็ต/ย่อหน้าต่าง): วาดส่วนของจอคอมให้ครบ
+  function onDeskLayoutChange() {
+    if (!currentUser) return;
+    if (!isDeskLayout()) closeDeskComposer();
+    if (deskOpenNode) deskOpenNode.classList.remove('is-open');
+    deskOpenNode = null;
+    syncChatOpenSpacing();
+    syncDeskChrome();
+    scheduleRenderJobs(true);
+  }
+  if (deskMQ.addEventListener) deskMQ.addEventListener('change', onDeskLayoutChange);
+  else if (deskMQ.addListener) deskMQ.addListener(onDeskLayoutChange);
 
   // แถบเมนูล่าง (มือถือ)
   function scrollToJobsList() {
+    if (isDeskLayout()) { showDeskJobs(); return; }
     document.getElementById('jobsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function focusNewJobComposer() {
     const sec = document.getElementById('createJobSection');
     if (!sec || sec.style.display === 'none') return;
+    if (openDeskComposer()) {
+      setTimeout(() => { try { document.getElementById('jobDetails').focus({ preventScroll: true }); } catch (e) {} }, 60);
+      return;
+    }
     sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(() => { try { document.getElementById('jobDetails').focus({ preventScroll: true }); } catch (e) {} }, 350);
   }
@@ -7181,6 +7729,7 @@
     const go = () => {
       const el = find();
       if (!el) return;
+      if (isDeskLayout()) openDeskJob(jobId);
       if (window.innerWidth < 640 && isChatExpanded) toggleLineChat(false);
       scrollJobCardIntoView(el);
       const card = el.querySelector('.glass-ticket-card');
@@ -7431,6 +7980,7 @@
         } catch (e) {}
       });
     }
+    renderDeskPinned();
   }
 
   function buildChatMessageHtml(m) {
@@ -9161,7 +9711,7 @@
     }
     saveDraftForm();
     const sec = document.getElementById('createJobSection');
-    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!openDeskComposer() && sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     showToast('รับข้อมูลจาก LINE แล้ว', 'ตรวจความถูกต้อง แก้หรือพิมพ์เพิ่มได้ แล้วกดส่งใบงาน');
   }
 
