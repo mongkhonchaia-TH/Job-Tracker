@@ -13,7 +13,8 @@ often on several devices at once. The owner is Thai and not a programmer.
 
 Use the project skill **`job-tracker-web`** (`.claude/skills/job-tracker-web/SKILL.md`) for any change to the page. It
 holds the workflow and the test scripts. Before a change to sync, photos, reset, SQL or the service worker, read
-`.claude/skills/job-tracker-web/references/architecture.md`.
+`.claude/skills/job-tracker-web/references/architecture.md`. Before building UI from a Figma design (or restyling),
+read `.claude/skills/job-tracker-web/references/design-system.md`: tokens, classes, icons and assets.
 
 ## Workflow in short
 

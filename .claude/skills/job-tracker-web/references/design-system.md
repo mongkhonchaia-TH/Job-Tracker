@@ -1,0 +1,201 @@
+# Design-system rules (for bringing Figma designs into Job-Tracker)
+
+Read this before turning a Figma frame into code for this app. A Figma MCP result (`get_design_context`) is a **reference**:
+it usually arrives as React + Tailwind. This app has no React, no components, no bundler. Rewrite the reference into the
+patterns below. Never add a framework, a build step or a CDN script to the page.
+
+All other rules in `CLAUDE.md` and `SKILL.md` still apply (phone check, desktop diff, tests, owner's go-ahead for `main`).
+
+## 1. Project structure
+
+| Path | What it is |
+|---|---|
+| `index.html` | The whole app: `<head>` styles, all HTML, one big inline `<script>` (about 9,300 lines). |
+| `tailwind.css` | Prebuilt, minified Tailwind 3.4.19. Generated: never edit by hand. |
+| `tailwind/tailwind.config.js` | Tailwind theme (colour palette). `content: ['./index.html']`. |
+| `tailwind/input.css` | Just `@tailwind base; components; utilities;`. |
+| `booth3d.js` | Canvas 2D "3D booth plan" on the login screen and header (`window.JTBooth3D`). |
+| `line-parse.js` | Reads jobs shared from LINE (no UI). |
+| `vendor/motion.js` | Motion (animation library), self-hosted. Used through `jtMotion()`. |
+| `fonts/` | Self-hosted IBM Plex Sans Thai and IBM Plex Mono (`woff2`, split into Thai and Latin ranges). |
+| `icons/` | App icons only (favicon, apple-touch, 192/512 PNG, `icon.svg`). |
+| `stickers/` | Team-chat stickers (`<id>.svg`). |
+| `manifest.webmanifest`, `sw.js` | Installable app plus offline shell cache. |
+| `supabase-setup.sql`, `supabase/` | Database and Edge Functions. Not UI. |
+
+Features are not split into files. Each feature is a block of HTML in `index.html` (popups are `<div id="…Modal">`)
+plus functions in the inline script that build HTML strings (`buildJobCardHtml`, `renderJobs`, `renderChatMessages`, …).
+
+## 2. Frameworks, styling and build
+
+- **No UI framework.** Plain DOM: template strings → `innerHTML` / `<template>`, keyed by `data-job-card` and similar
+  attributes. Cards are only rebuilt when their content signature changes (`jobContentSig`). Keep that approach for
+  lists.
+- **Tailwind utilities** in the markup and in the JS template strings, plus **hand-written CSS** in two `<style>`
+  blocks in `<head>`:
+  - the first block, before `tailwind.css`, holds fonts, tokens and base components (`.glass-*`, `.ios-*`);
+  - the second block, after `tailwind.css`, holds the night/day theme overrides and the login screen (`.jt-*`), and
+    must win over Tailwind.
+- **Build:** `bash .claude/skills/job-tracker-web/scripts/build-css.sh` after adding or changing any Tailwind class.
+  A GitHub Action also rebuilds it on `main`. Commit `tailwind.css` with `index.html`.
+- **Class names must be complete strings** in `index.html` (the build scans the text):
+
+```js
+// ✅ found by the build
+const cls = done ? 'bg-emerald-600 text-white' : 'bg-tint-50 text-tint-700';
+// ❌ never generated: the build cannot see it
+const cls = `bg-${color}-600`;
+```
+
+- Arbitrary values are used and fine (`text-[13px]`, `rounded-[16px]`, `bg-[#EEF1F6]`, `sm:w-[360px]`), but prefer a
+  token from section 3 when one fits.
+
+## 3. Design tokens
+
+Tokens live in **two places**. Use them instead of copying hex values from Figma.
+
+### a) CSS custom properties (`index.html`, `:root` in the first `<style>`)
+
+```css
+/* night: login screen and header */
+--night: #05070C; --night-2: #0B1220; --night-line: rgba(255,255,255,.09);
+--on-night: #E8ECF2; --on-night-muted: #9AA4B2;
+/* day: content */
+--bg: #F3F5F9; --card: #ffffff; --ink: #0E1526; --ink-muted: #5A6578; --hair: #E3E7EE;
+--text: #0E1526; --muted: #5A6578; --border: #E3E7EE; --separator: rgba(14,21,38,.12);
+--input-bg: #EEF1F6; --input-text: #0E1526;
+--shadow-glass: 0 1px 2px rgba(14,21,38,.06), 0 10px 28px -14px rgba(14,21,38,.22);
+/* brand and status */
+--tint: #1D5FE0; --primary-soft: #E8EFFE; --primary-ink: #1747B5; --route: #FF5A3C;
+--late: #E2541E; --late-soft: #FDECE5; --late-ink: #B43A0E;   /* overdue */
+--wait: #B76E00; --wait-soft: #FFF4E0; --wait-ink: #8A5300;   /* waiting / รอรับใบงาน */
+--done: #128050; --done-soft: #E3F5EC; --done-ink: #0E6B41;   /* done / งานเสร็จแล้ว */
+/* radius */
+--r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 26px;
+/* numbers */
+--mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+```
+
+### b) Tailwind palette (`tailwind/tailwind.config.js`)
+
+`tint-50 … tint-950` is the brand blue (`tint-600` = `#1D5FE0`, white text on it is 5.6:1). Tailwind's `emerald`,
+`amber`, `orange`, `rose`/`red`, `yellow-400`, `cyan` and `blue` are **overridden** with the app's own shades (500–700).
+Everything else (`slate`, `white`, …) is stock Tailwind.
+
+**Colour meaning is fixed. Don't reuse a status colour for decoration:**
+
+| Meaning | Colour |
+|---|---|
+| Primary action, links, my chat bubble | `tint-600` / `--tint` |
+| Done | green `--done`, `emerald-*` |
+| Waiting / to accept | amber `--wait`, `amber-*` |
+| Late (over 30 min) | orange `--late`, `orange-*` |
+| Cancelled / error / destructive | red `rose-*` / `red-*` |
+
+Category colours per job come from `getCategoryColorStyle(job)` / `getBaseCategoryPalette(category)` in the script
+(left rail, badge, card tint). Extend those functions rather than hard-coding colours in a card.
+
+### Typography
+
+- One family everywhere: `* { font-family: 'IBM Plex Sans Thai', -apple-system, … }` at weights 400, 500, 600 and 700
+  (only these files exist). Thai is the main language: keep Thai line height comfortable (`leading-snug` or more) and
+  don't use weights that aren't loaded.
+- Numbers, times, booth codes and counters: `.jt-mono` or `.tabular-nums` (→ `var(--mono)`, tabular figures).
+  Mono exists at 500 and 600 only.
+- `body` has `letter-spacing: -0.01em`. Common sizes: `text-[13px]` chat text, `text-[10px]`/`text-xs` meta,
+  `text-sm` on most controls.
+- Map a Figma font to these. Never add Google Fonts or a font CDN. A new weight means adding a `woff2` to `fonts/`,
+  an `@font-face` and a `sw.js` `SHELL_FILES` entry.
+
+### Spacing and radius
+
+Tailwind's 4 px scale (`p-3`, `gap-2`, …). Cards use `--r-lg` (20 px), popups 14–20 px, chips and pills 10–14 px,
+avatars `rounded-full`. Prefer Tailwind steps over Figma's odd pixel values when the difference is 1–2 px.
+
+## 4. Components and patterns
+
+Components are **CSS classes plus HTML-building functions**. There is no Storybook. The living reference is the page
+itself: `scripts/mobile-check.js <dir>` saves screenshots of every popup on four phones.
+
+| Pattern | Use |
+|---|---|
+| `.glass-panel` | White card surface with `--shadow-glass` |
+| `.glass-sub` | Subtle tinted inner area |
+| `.glass-input` | Text fields and selects (`--input-bg`, no border) |
+| `.glass-header` | Frosted top bar (`backdrop-filter`) |
+| `.glass-ticket-card` | Job card. Has `content-visibility:auto`, `.is-late` ring. Built by `buildJobCardHtml(j, ctx)` |
+| `.jt-chips` + `.jt-pill` + `.glass-category-tile` | Segmented filter with a sliding white pill |
+| `.ios-sheet` popup | `<div id="xxxModal" class="hidden ios-sheet fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">` with one panel child. On phones (< 640 px) it becomes a bottom sheet with a grab handle automatically |
+| `.ios-alert` | Centred alert popup (`z-50`) |
+| `.ios-banner` | Dark in-app notification banner inside `#toastContainer` |
+| `#mobileTabBar` | Frosted bottom tab bar on phones. `.is-active` uses `--tint` |
+| `.jt-*` | Login screen, night header, motion helpers |
+
+Rules for new UI:
+
+- **Popup**: copy an existing `…Modal` block. Keep `id` ending in `Modal` (the phone check finds popups that way). Keep
+  it scrollable. Open by removing `hidden`, close with `closeModal(id)`.
+- **Layers**: popups `z-40`, alerts and notifications `z-50`, team-chat bar `z-[35]`, celebration `z-60`. A Figma
+  overlay must fit these.
+- **Any user text in HTML strings goes through `escapeHtml()`**. Image URLs go through `safeMediaSrc()` /
+  `safeImgSrc()`.
+- **Buttons**: pressed state is global (`button:active { opacity:.6 }`). Primary = `bg-tint-600 text-white`; on phones,
+  buttons in a row need `shrink-0` and inputs need `min-w-0`.
+- **Motion**: use `jtMotion()` (Motion) or `jtAnim(el, keyframes, opts)` (Web Animations). Both do nothing when
+  `prefers-reduced-motion` is set (`JT_REDUCE`). CSS animations need a matching `@media (prefers-reduced-motion: reduce)`
+  rule. Decorative animation must not run while lists are first being built (see `queueHeroGlobeStart`).
+
+## 5. Icons
+
+- **Inline SVG, no icon library or sprite.** Lucide-style line icons, written straight into the markup or template
+  string:
+
+```html
+<svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/></svg>
+```
+
+- Conventions: `viewBox="0 0 24 24"`, `stroke="currentColor"` (colour comes from the text colour), stroke width 2
+  (2.2 for small emphasised icons), size 15–20 px via `width`/`height`, `aria-hidden="true"` with a visible text label
+  next to it, and `class="shrink-0"`.
+- From Figma: export the vector path and fit it to this template. Don't import an icon package. Don't use emoji where
+  the page uses an SVG.
+- Brand marks (LINE) are inline SVGs with their own fills. App icons are in `icons/`. Stickers are `stickers/<id>.svg`,
+  listed in `STICKERS` in the script (id + Thai caption).
+
+## 6. Assets
+
+- **Static assets are files in the repo**, served by GitHub Pages with relative paths (`fonts/…`, `stickers/…`,
+  `icons/…`). Add new shell assets to `SHELL_FILES` in `sw.js` and bump `VERSION` there when the list changes.
+- **The only CDN** is supabase-js on jsDelivr (cached by the service worker). `tailwind.css` falls back to the
+  Tailwind CDN only if the file fails to load. Don't add more CDNs.
+- **Photos taken by staff** are compressed in the browser (`compressImage(file, maxWidth, quality, …)`, JPEG) and
+  stored in the Supabase Storage bucket `job-media`. Rows keep links. Never put photo data in realtime broadcasts
+  (see `CLAUDE.md`).
+- Images in lists use `loading="lazy" decoding="async"`. Thumbnails are `w-16 h-16 object-cover rounded-xl`.
+- Large decorative bitmaps from Figma are not welcome: the header and login art are drawn on a canvas by `booth3d.js`.
+  Prefer CSS gradients or SVG and keep each asset small. Staff use phones on mobile data all day.
+
+## 7. Responsive approach
+
+- **Phone first.** Tailwind's `sm:` (640 px) is the main breakpoint. `lg:` and `xl:` are rare.
+- Hand-written media queries in `<head>`: `max-width: 639px` (bottom sheets, chat above the tab bar),
+  `min-width: 640px`, `min-width: 1280px` (team chat becomes a right-hand column), `1280–1599px`, `pointer: coarse`,
+  `print`, `prefers-reduced-motion`.
+- Always respect safe areas: `env(safe-area-inset-bottom)` / `-top` on fixed bars, sheets and toasts.
+- The viewport sets `maximum-scale=1, user-scalable=no`. Don't remove it: it stops iPhone Safari from zooming into
+  small text fields.
+- A Figma design is usually drawn at one width. Build it for 375–390 px portrait first, then check landscape and
+  1280 px. `mobile-check.js` (iPhone SE/13, Pixel 7, Galaxy S9+ landscape) must pass, and `desktop-diff.js` must
+  list only intended changes.
+
+## 8. Figma → code checklist
+
+1. Get the frame (`get_design_context` + `get_screenshot`). Treat the React/Tailwind output as a sketch.
+2. Replace every hex colour with a token (section 3), font with IBM Plex Sans Thai / Mono, and icons with the inline-SVG
+   template.
+3. Put the markup into `index.html`: static parts in the HTML, repeated parts in a `build…Html()` function with
+   `escapeHtml`.
+4. Reuse `.glass-*` / `.ios-*` classes. New shared CSS goes in the right `<style>` block, prefixed `jt-`.
+5. Run `build-css.sh` if you added Tailwind classes, then all the checks in `CLAUDE.md`.
+6. Keep labels in Thai, matching the page's existing words (ใบงาน, บูธ, ปิดงาน, …).
