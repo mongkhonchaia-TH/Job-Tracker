@@ -75,6 +75,7 @@ When the owner talks about pits (หลุม) such as `4D2`, about an event flo
 
 - the confirmed pit naming (lines A–W, rows 1–17, 4 sub-pits) and the Hall 5–6 table;
 - the owner's complete equipment-symbol list. The original sheet is `docs/cad/symbol-legend.pdf`.
+- how to read the ELE Summary order sheet (.xls) and which symbol each column becomes.
 
 ## Talking with the owner
 

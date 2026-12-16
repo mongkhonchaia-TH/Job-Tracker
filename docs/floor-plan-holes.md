@@ -164,6 +164,73 @@ The Hall 5–6 plan uses 3 symbols from the sheet:
 In that plan a symbol's circle is about 2.6 mm across (on A3), so a block from the sheet is inserted at a scale of
 about 0.4.
 
+## ELE Summary: the electrical order sheet for each event (received 2026-12-16)
+
+The owner sent `ELE-Summary__Thailand_Coffee___Rice_Fest_2026.xls` and asked how I read it. The answers below marked
+**(owner)** were confirmed by the owner on 2026-12-16. The file itself is not in the repo, because it lists
+customers' company names.
+
+### Layout
+
+- There is one sheet per show; that file had `Coffee` and `Rice`.
+- At the top are the show name, venue and dates, e.g. "QSNCC 5-6 (24-27/12/26)", and notes such as "STD :
+  พื้นพรมสีเทาปนดำ".
+- Header rows 3–6 give the column group (row 3) and the item (rows 4–6). Data starts at row 8, one row per booth.
+- Each booth row has:
+  - the booth number (`A01`, `C02.1`, `FZ10`, `ST05`, `TV01`, …);
+  - the size: one of `2x2`, `3x3`, `3x6`, `3x9` SQ MM has a 1;
+  - the status;
+  - the company;
+  - then a quantity under each item.
+- Plain text rows divide the sheet into zones ("Champion Village", "Trend Village", "Food Zone", "บูธรอตำแหน่ง"). The
+  "ไฟส่วนกลาง" zone holds the organiser's own points (stage, tasting, wash points).
+- The `Total Add Order` row sums every column. Its "Total SS Amount" cell held `=+#REF!` (a broken formula) in that
+  file.
+- Some empty columns are hidden. Ticks are the letter `ü` in the Wingdings font, which shows as ✓.
+
+### Status
+
+- **STD** = standard booth. Its standard power depends on its size:
+
+  | Size | FLU 14W | 5A socket |
+  |---|---|---|
+  | 2x2 | 1 | 1 |
+  | 3x3 | 2 | 1 |
+  | 3x6 | 4 | 2 |
+  | 3x9 | 6 | 3 |
+
+  Food Zone (FZ) STD booths get a **15A** socket instead of the 5A. This matches the legend's "STD ฟลู2ปลั๊ก1".
+- **R** = raw space. It has no standard power, only what it orders.
+
+### Columns and their plan symbols
+
+| Group (row 3) | Items | On the plan |
+|---|---|---|
+| Socket | 5A, 24Hr., Socket 15A 2 ช่อง, Socket 15A 24 Hr | Socket 5Amp, Socket 24 Hrs., Socket 15Amp, Socket15A 24 Hrs. 2รู |
+| Additional Order for Lighting | S.P. 9W (S), S.P. 9W (A), S.P. HALO 4W, DOWLIG 7W, FLU 14W 1.2m, Flood Light 50W / 100W, Socket No Fuse | Spotlight, Halogen, Down Light, Fluorescent, Floodlight, Socket 15Amp No Fuse |
+| Breaker For Power | 15A / 30A / 60A / 100A, 220V S.P. or 380V T.P., some "24 Hrs." | blue `15/s`, `30/s`, `30/T`, … with `[24]` for 24 Hrs. |
+| Breaker for Lighting | 15A / 30A / 60A "Lig" | red breaker labels |
+| SURCHARGE | number | **CE with that number** (owner): B04 SURCHARGE 10 = CE10 |
+| CONNECTION | number | **CN, ต่อไฟให้ลูกค้า** (owner) |
+| Spacial Fitting | Conn. CABLE 1P/3P, Re-Locate | — |
+| Compressor Air | 1, 2, 3 or 5 HP | CA |
+| Water | 13mm, 13mm Basin, 25mm | W&D |
+| Audio/Visual Equip | LED screens | — |
+| ก่อสร้าง/รื้อถอน | 15A / 30A / 60A breakers | red `+Set` with the dates |
+
+About the spotlights, the owner explained that **S.P. 9W (S) has short legs (ขาสั้น) and (A) has long legs (ขายาว)**.
+I take these as "Spotlight standard" and "Spotlight with arm" on the legend.
+
+The last four columns:
+
+- **Date**: the days the ก่อสร้าง/รื้อถอน power is used, e.g. "22-23,27/12/26". Sometimes it holds notes instead,
+  such as "แสงขาว" / "แสงเหลือง" (spotlight colour), "ปูพรม", "ยกพื้นไม้ 10 เซน" or "เปลี่ยนเป็น CE".
+- **QTY / Day**: the number of construction days.
+- **Utility Service**: ✓ = the booth's installation drawing (แบบติดตั้ง) has been received. "รอ" = still waiting for
+  the drawing (owner).
+- **Pit** (the Rice sheet calls this column **Plan**): ✓ = the booth's main must be run from a floor pit (หลุม). It
+  is ticked on raw-space booths and booths with big breakers, e.g. A21, B01, C03, C05, C09 (owner).
+
 ## Plan feature: what the owner wants (talks so far, not built)
 
 - Every event comes with a plan PDF (image only, no text inside).
