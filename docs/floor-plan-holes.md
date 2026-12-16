@@ -130,7 +130,7 @@ Breakers and colours (right column of the sheet):
 ### AutoCAD block names (made 2026-12-16)
 
 On 2026-12-16 I turned each symbol on the sheet into a DXF block. The DXF files were sent to the owner and are not in
-the repo. To make the blocks again:
+the repo. `docs/cad/make_symbol_blocks.py` makes them again (`add_blocks(doc)`). What it does:
 
 1. Read `docs/cad/symbol-legend.pdf` with PyMuPDF `page.get_drawings()`.
 2. Turn filled paths into solid HATCH.
@@ -234,6 +234,17 @@ Rules for drawing an ELE Summary onto the plan (owner, 2026-12-16):
     label, e.g. `+Set 22,23`.
   - If the booth **has no breaker of its own**, write `Set`, the construction breaker and the dates, e.g. 15A 220V
     S.P. on 22–23 → `Set15/s 22,23`.
+
+The owner checked these worked examples from the Coffee & Rice Fest sheet and said they are right (2026-12-16):
+
+- **C03** (Power 30A 220V, Lighting 15A 220V, construction 15A on 22–23): blue `30/s`, red `15/s`, then `+Set 22,23`.
+- **A13** (Socket 15A 2 ช่อง × 2, construction 15A on 23, no breaker of its own): one Socket 15Amp symbol with "2",
+  and `Set15/s 23`.
+- **B04**: CE10, a Socket 24 Hrs., a Socket 15Amp, blue `15/s` and `15/s[24]`.
+
+**Next (owner, 2026-12-16):** the owner will send the Coffee & Rice Fest plan as DXF the next day. Then draw 3–5
+booths for the owner to check first, and do the whole event only after that. The ELE Summary file was only an upload
+in this session, so ask the owner to send it again.
 
 About the spotlights, the owner explained that **S.P. 9W (S) has short legs (ขาสั้น) and (A) has long legs (ขายาว)**.
 I take these as "Spotlight standard" and "Spotlight with arm" on the legend.
