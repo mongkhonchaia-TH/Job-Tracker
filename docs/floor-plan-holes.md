@@ -166,6 +166,9 @@ about 0.4.
 
 ## ELE Summary: the electrical order sheet for each event (received 2026-12-16)
 
+**For every event the owner gets the plan as DWG/DXF, together with the ELE Summary** (owner, 2026-12-16). Booth names
+in a DWG/DXF are real text, so booths can be found exactly, with no OCR. Ask for DWG to be saved as DXF.
+
 The owner sent `ELE-Summary__Thailand_Coffee___Rice_Fest_2026.xls` and asked how I read it. The answers below marked
 **(owner)** were confirmed by the owner on 2026-12-16. The file itself is not in the repo, because it lists
 customers' company names.
