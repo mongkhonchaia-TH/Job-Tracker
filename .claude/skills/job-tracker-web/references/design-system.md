@@ -144,6 +144,15 @@ Rules for new UI:
 - **Motion**: use `jtMotion()` (Motion) or `jtAnim(el, keyframes, opts)` (Web Animations). Both do nothing when
   `prefers-reduced-motion` is set (`JT_REDUCE`). CSS animations need a matching `@media (prefers-reduced-motion: reduce)`
   rule. Decorative animation must not run while lists are first being built (see `queueHeroGlobeStart`).
+- **Site-wide motion** (`jtWatchPopups`, `jtWatchPress`, `jtDeskPill`, `jtSlideIn`):
+  - Popups (`div.fixed.inset-0[id$="Modal"]`) animate in and out by watching their `hidden` class, so code keeps
+    opening and closing them with `classList` or `closeModal()`.
+  - While a popup closes, it keeps `hidden` and gets `.jt-closing` for about 0.25 s. It stays visible, clicks pass
+    through it, and scripts already treat it as closed.
+  - Buttons and `.di-row` shrink slightly while pressed.
+  - On computers, the left menu's white highlight (`.dn-pill`) slides to the selected button, and the middle column
+    slides in when you switch jobs or open the team chat.
+  - All of it is skipped under reduced motion. It never reads the layout of job cards.
 
 ## 5. Icons
 

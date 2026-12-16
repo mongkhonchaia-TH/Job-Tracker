@@ -903,6 +903,21 @@
       #deskScrim { position: fixed; inset: 0; z-index: 40; background: rgba(17, 17, 17, .28); }
       body.desk-composer #deskScrim { display: block; }
       #composerCloseBtn { display: grid; place-items: center; width: 36px; height: 36px; margin-left: 4px; border-radius: 50%; background: #F1F1EF; color: #111; font-size: 20px; line-height: 1; }
+      /* เมนูซ้าย: พื้นขาวของปุ่มที่เลือกเป็นชิ้นเดียว เลื่อนไปหาปุ่มที่กด */
+      #deskNav .dn-pill { position: absolute; left: calc(50% - 22px); top: 0; width: 44px; height: 44px; border-radius: 14px; background: #fff;
+        box-shadow: 0 0 0 1px var(--hair), 0 1px 3px rgba(17, 17, 17, .06); pointer-events: none;
+        transition: transform .5s cubic-bezier(.34, 1.4, .64, 1), opacity .2s ease; }
+      #deskNav.has-pill .dn-btn { z-index: 1; }
+      #deskNav.has-pill .dn-btn.is-active, #deskNav.has-pill .dn-btn.is-active:hover { background: transparent; box-shadow: none; }
+    }
+
+    /* ===================== ลูกเล่นการเคลื่อนไหวทั้งเว็บ (ตกแต่งเท่านั้น สคริปต์อยู่ที่ jtWatchPopups) ===================== */
+    /* ป๊อปอัปที่กำลังปิด: ยังเห็นอีกครู่ขณะจางหาย แต่กดทะลุได้ และสคริปต์ถือว่าปิดแล้ว (.hidden ยังอยู่) */
+    .hidden.jt-closing { display: flex !important; pointer-events: none !important; }
+    .jt-closing > *, .jt-closing > .glass-panel { animation: none !important; }
+    .di-row, .dn-btn, .jt-hbtn { transition: background-color .18s ease, color .18s ease; }
+    @media (prefers-reduced-motion: reduce) {
+      .di-row, .dn-btn, .jt-hbtn, #deskNav .dn-pill { transition: none !important; }
     }
   </style>
 </head>
@@ -6728,6 +6743,109 @@
     if (JT_REDUCE || !el || typeof el.animate !== 'function') return null;
     try { return el.animate(keyframes, Object.assign({ duration: 400, easing: JT_OUT }, opts)); } catch (e) { return null; }
   }
+
+  // ==================== ลูกเล่นการเคลื่อนไหวทั้งเว็บ: ป๊อปอัป ปุ่มกด เมนูซ้าย คอลัมน์จอคอม (ตกแต่งเท่านั้น) ====================
+  // ใช้ el.animate ทั้งหมด ข้ามไปเฉยๆ ถ้าตั้ง "ลดการเคลื่อนไหว" หรือเบราว์เซอร์ไม่รองรับ
+  // ไม่อ่านขนาด/ตำแหน่งการ์ดในรายการ (อ่านแค่ปุ่มที่ถูกกด และปุ่มเมนูซ้ายที่เลือกอยู่)
+  function jtIsSheet(modal) { return modal.classList.contains('ios-sheet') && window.innerWidth < 640; }
+  function jtPopupIn(modal) {
+    const out = modal._jtOut;
+    if (out) { modal._jtOut = null; out.forEach(a => { if (a) a.cancel(); }); modal.classList.remove('jt-closing'); }
+    jtAnim(modal, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    const panel = modal.firstElementChild;
+    // แผ่นเลื่อนขึ้นบนมือถือ และกล่องเตือนแบบ iOS มีภาพเคลื่อนไหวเข้าของตัวเองอยู่แล้ว (CSS)
+    if (!panel || jtIsSheet(modal) || modal.classList.contains('ios-alert')) return;
+    jtAnim(panel, [{ opacity: 0, transform: 'translateY(18px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 440 });
+  }
+  function jtPopupOut(modal) {
+    if (modal._jtOut) return;
+    const panel = modal.firstElementChild;
+    let a1, a2 = null;
+    if (jtIsSheet(modal) && panel) {
+      // มือถือ: แผ่นทึบเลื่อนลงจนพ้นจอ ส่วนพื้นหลังมัวๆ ค่อยๆ ใสขึ้น (ไม่จางทั้งแผ่น ภาพจะได้ไม่ซ้อนกันมั่ว)
+      const cs = getComputedStyle(modal);
+      const bf = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
+      a1 = jtAnim(modal, [{ backgroundColor: cs.backgroundColor, backdropFilter: bf, webkitBackdropFilter: bf },
+        { backgroundColor: 'rgba(15, 23, 42, 0)', backdropFilter: 'blur(0px)', webkitBackdropFilter: 'blur(0px)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+      if (!a1) return;
+      a2 = jtAnim(panel, [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 260, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
+    } else {
+      a1 = jtAnim(modal, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+      if (!a1) return;
+      a2 = panel ? jtAnim(panel, [{ transform: 'none' }, { transform: 'translateY(10px) scale(.97)' }],
+        { duration: 200, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }) : null;
+    }
+    modal._jtOut = [a1, a2];
+    modal.classList.add('jt-closing');
+    a1.finished.then(() => {
+      if (!modal._jtOut || modal._jtOut[0] !== a1) return;
+      modal._jtOut = null;
+      modal.classList.remove('jt-closing');
+      a1.cancel();
+      if (a2) a2.cancel();
+    }, () => {});
+  }
+  // ป๊อปอัปทุกอันเปิด/ปิดด้วยการสลับ class "hidden": ดูการสลับนั้นแทนการแก้ทุกจุดที่เปิด/ปิด
+  function jtWatchPopups() {
+    if (JT_REDUCE || typeof MutationObserver !== 'function' || !Element.prototype.animate) return;
+    const isHidden = (cls) => /(^|\s)hidden(\s|$)/.test(cls || '');
+    const mo = new MutationObserver(recs => {
+      recs.forEach((r, i) => {
+        // ค่าหลังเปลี่ยนของบันทึกนี้ = ค่าก่อนเปลี่ยนของบันทึกถัดไปของป๊อปอัปเดียวกัน (หรือค่าปัจจุบัน)
+        let next = null;
+        for (let k = i + 1; k < recs.length; k++) if (recs[k].target === r.target) { next = recs[k].oldValue; break; }
+        const was = isHidden(r.oldValue), now = isHidden(next === null ? r.target.className : next);
+        if (was && !now) jtPopupIn(r.target);
+        else if (!was && now) jtPopupOut(r.target);
+      });
+    });
+    document.querySelectorAll('div.fixed.inset-0[id$="Modal"]').forEach(m => mo.observe(m, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }));
+  }
+  // กดปุ่มแล้วยุบลงนิดหนึ่ง ปล่อยแล้วเด้งกลับ (ปุ่มกว้างยุบน้อยกว่า)
+  function jtWatchPress() {
+    if (JT_REDUCE || !Element.prototype.animate) return;
+    let cur = null, down = null;
+    const release = () => {
+      if (!cur) return;
+      const el = cur, s = el._jtPressS;
+      cur = null;
+      if (down) { down.cancel(); down = null; }
+      jtAnim(el, [{ scale: String(s) }, { scale: '1' }], { duration: 420, easing: JT_SPRING });
+    };
+    document.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      const el = e.target && e.target.closest ? e.target.closest('button, .di-row') : null;
+      if (!el || el.disabled) return;
+      release();
+      const w = el.offsetWidth;
+      el._jtPressS = w > 360 ? 0.985 : w > 160 ? 0.97 : 0.93;
+      cur = el;
+      down = jtAnim(el, [{ scale: '1' }, { scale: String(el._jtPressS) }], { duration: 110, easing: 'ease-out', fill: 'forwards' });
+    }, { capture: true, passive: true });
+    ['pointerup', 'pointercancel', 'dragstart', 'blur'].forEach(t => (t === 'blur' ? window : document).addEventListener(t, release, { capture: true, passive: true }));
+  }
+  // เมนูซ้ายจอคอม: พื้นขาวเลื่อนไปหาปุ่มที่เลือก
+  function jtDeskPill() {
+    const nav = document.getElementById('deskNav');
+    if (!nav || !isDeskLayout()) return;
+    const act = nav.querySelector('.dn-btn.is-active');
+    if (!act || !act.offsetParent) return;
+    let pill = nav.querySelector('.dn-pill');
+    if (!pill) {
+      pill = document.createElement('span');
+      pill.className = 'dn-pill';
+      pill.setAttribute('aria-hidden', 'true');
+      pill.style.transition = 'none';
+      nav.insertBefore(pill, nav.firstChild);
+      nav.classList.add('has-pill');
+      requestAnimationFrame(() => requestAnimationFrame(() => { pill.style.transition = ''; }));
+    }
+    pill.style.transform = `translateY(${act.offsetTop}px)`;
+  }
+  // จอคอม: คอลัมน์กลางเปลี่ยนเนื้อหา (ใบงานอื่น / แชททีม) เลื่อนเข้ามาเบาๆ
+  function jtSlideIn(el, dx, dy) {
+    jtAnim(el, [{ opacity: 0, transform: `translate(${dx}px, ${dy}px)` }, { opacity: 1, transform: 'none' }], { duration: 380 });
+  }
   var jobsFirstLoadDone = false;
   var lastListFilterKey = null;
 
@@ -7117,6 +7235,7 @@
   function toggleLineChat(forceOpen = null) {
     const body = document.getElementById('lineChatBody');
     const icon = document.getElementById('chatToggleIcon');
+    const wasExpanded = isChatExpanded && !body.classList.contains('hidden');
     isChatExpanded = forceOpen !== null ? forceOpen : body.classList.contains('hidden');
 
     body.classList.toggle('hidden', !isChatExpanded);
@@ -7126,6 +7245,7 @@
     if (isDeskLayout() && isChatExpanded) closeDeskComposer();
     syncChatOpenSpacing();
     syncDeskChrome();
+    if (isChatExpanded && !wasExpanded) jtSlideIn(document.getElementById('lineChatWidget'), isDeskLayout() ? 16 : 0, isDeskLayout() ? 0 : 24);
 
     if (isChatExpanded) {
       unreadChatCount = 0;
@@ -7172,8 +7292,13 @@
     if (!isDeskLayout()) return false;
     const sec = document.getElementById('createJobSection');
     if (!sec || sec.style.display === 'none') return false;
+    const wasOpen = sec.classList.contains('is-desk-open');
     sec.classList.add('is-desk-open');
     document.body.classList.add('desk-composer');
+    if (!wasOpen) {
+      jtAnim(sec, [{ opacity: 0, transform: 'translate(-50%, -50%) translateY(18px) scale(.96)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], { duration: 440 });
+      jtAnim(document.getElementById('deskScrim'), [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    }
     return true;
   }
   function closeDeskComposer() {
@@ -7203,6 +7328,7 @@
       node = list.querySelector(':scope > [data-job-card]');
       deskSelectedJobId = node ? node.getAttribute('data-job-card') : null;
     }
+    const swapped = !!(deskOpenNode && node && deskOpenNode !== node);
     if (deskOpenNode !== node) {
       if (deskOpenNode) deskOpenNode.classList.remove('is-open');
       deskOpenNode = node;
@@ -7222,6 +7348,11 @@
       }
     }
     renderDeskInfo();
+    // เปลี่ยนใบงานที่เลือก: ใบใหม่เลื่อนเข้า คอลัมน์รายละเอียดค่อยๆ ปรากฏ
+    if (swapped && !isChatExpanded) {
+      jtSlideIn(node, 16, 0);
+      jtAnim(document.getElementById('deskInfo'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    }
   }
 
   // เวลา HH:MM แบบเร็ว (toLocaleTimeString ช้ามากเมื่อเรียกทีละ 150 แถว)
@@ -7315,6 +7446,7 @@
   function syncDeskChrome() {
     if (!isDeskLayout()) return;
     document.querySelectorAll('#deskNav [data-dn]').forEach(b => b.classList.toggle('is-active', (b.getAttribute('data-dn') === 'chat') === !!isChatExpanded));
+    jtDeskPill();
     renderDeskPinned();
   }
 
@@ -9832,6 +9964,7 @@
     loadPreferences();
     loadSavedDeviceProfile();
     setupLineLoginUi();
+    try { jtWatchPopups(); jtWatchPress(); } catch (e) {}
 
     // เปิดใน LINE เพื่อส่งชื่อ/รูปให้แอปบน iPhone: ทำแค่นั้น ไม่เข้าแอป
     const lineHandoffToken = lineHandoffTokenFromUrl();
