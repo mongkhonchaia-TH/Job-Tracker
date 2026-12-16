@@ -221,6 +221,20 @@ customers' company names.
 | Audio/Visual Equip | LED screens | — |
 | ก่อสร้าง/รื้อถอน | 15A / 30A / 60A breakers | red `+Set` with the dates |
 
+Rules for drawing an ELE Summary onto the plan (owner, 2026-12-16):
+
+- **Draw only what was ordered on top of the standard.** A STD booth's standard FLU and socket are not drawn.
+- **For a quantity above 1, draw one symbol and write the number beside it.** For example, S.P. 9W (A) = 6 is drawn as
+  one spotlight with "6".
+- **Breaker labels:** the amps, then `/s` for 220V S.P. or `/T` for 380V T.P. Add `[24]` for 24 Hrs. Examples: 30A
+  220V S.P. → `30/s`, 30A 380V T.P. → `30/T`, 15A 220V 24 Hrs. → `15/s[24]`. Power breakers are **blue**, Lighting
+  breakers are **red**.
+- **Construction power (ก่อสร้าง/รื้อถอน)** is written with the dates it is used, in red (as on the legend):
+  - If the booth **also has its own breaker** (Power or Lighting), write `+Set` and the dates after that breaker's
+    label, e.g. `+Set 22,23`.
+  - If the booth **has no breaker of its own**, write `Set`, the construction breaker and the dates, e.g. 15A 220V
+    S.P. on 22–23 → `Set15/s 22,23`.
+
 About the spotlights, the owner explained that **S.P. 9W (S) has short legs (ขาสั้น) and (A) has long legs (ขายาว)**.
 I take these as "Spotlight standard" and "Spotlight with arm" on the legend.
 
