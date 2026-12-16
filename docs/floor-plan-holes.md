@@ -79,6 +79,11 @@ The green 30/s by PL3,4 at 2D4 is confirmed by the owner.
 Transcribed from the owner's file "สัญลักษ์อุปกรณ์ CAD" (one A4 page). Text in quotes is exactly as on the sheet.
 Meanings marked "(owner)" were explained by the owner on 2026-12-10.
 
+The owner sent the sheet again on 2026-12-16 and said "นี้คืออุปกรณ์สัญลักษณ์ทั้งหมด": **this is the complete list
+of equipment symbols**. Use only these symbols. The original is saved as `docs/cad/symbol-legend.pdf`. It is a vector
+PDF and every shape and letter in it is a filled or stroked path; it contains no text. The PDF's own title is
+"สัญลักษ์_recover Model".
+
 Lights (green symbols):
 
 | Symbol | Legend text |
@@ -97,18 +102,18 @@ Sockets and other points:
 
 | Symbol | Legend text |
 |---|---|
-| Green circle with a horizontal bar (⊖) | "Socket 5Amp" |
-| Green circle with 24 (red) | "Socket 24 Hrs." |
-| Blue circle with 24 (red) | "Socket15A 24 Hrs. 2รู" |
-| Blue circle with 1 | "Socket 15Amp No Fuse" |
-| Blue circle with 2 | "Socket 15Amp" |
+| Green circle with two horizontal lines crossing it (⊖) | "Socket 5Amp" |
+| Dark-green circle, red 24, two red lines crossing it | "Socket 24 Hrs." |
+| Blue circle, red 24, two red lines crossing it | "Socket15A 24 Hrs. 2รู" |
+| Blue circle with 1 and two blue lines crossing it | "Socket 15Amp No Fuse" |
+| Blue circle with 2 and two blue lines crossing it | "Socket 15Amp" |
 | Green circle TV | "Socket TV" |
 | Green circle CE with a number (CE2, CE9, …) | "CE": the number is power **units**. 1 unit = at most 100 W and at most 5 lamps, so CE9 = at most 900 W and 45 lamps (owner) |
 | Green circle CN | "ต่อไฟให้ลูกค้า" |
-| Green/dark circle with an X | "Air Supply" |
+| Green circle with an X; left and right quarters filled dark green | "Air Supply" |
 | Blue box CA | "Compressed Air" |
-| Magenta circle W&D | "Water&Drain Supply+Sink" |
-| Cyan circle W&D | "Water&Drain Supply" |
+| Magenta filled circle, black outline, black W&D | "Water&Drain Supply+Sink" |
+| Cyan filled circle, black outline, black W&D | "Water&Drain Supply" |
 | Pale yellow filled area | "STD ฟลู2ปลั๊ก1" (standard booth: 2 fluorescents, 1 socket) |
 | Red/black box "CB 1P", "CB 3P", text "30A380V." | "ตำแหน่งตู้ CB" |
 
@@ -121,6 +126,43 @@ Breakers and colours (right column of the sheet):
 - `[24]` after a breaker (`15/s[24]`, `30/s[24]`) = 24-hour supply. Drawn in blue and in dark green.
 - Set lines in red: "+Set 6,7,8", "Set30/s 8", "Set15/s 28". **+Set** = construction power (ไฟก่อสร้าง); the
   numbers after it are the **dates** the power is used, e.g. "+Set 9,10" = on the 9th and 10th of the event month (owner).
+
+### AutoCAD block names (made 2026-12-16)
+
+On 2026-12-16 I turned each symbol on the sheet into a DXF block. The DXF files were sent to the owner and are not in
+the repo. To make the blocks again:
+
+1. Read `docs/cad/symbol-legend.pdf` with PyMuPDF `page.get_drawings()`.
+2. Turn filled paths into solid HATCH.
+3. Turn stroked 36-segment closed paths into CIRCLE, and other stroked paths into LWPOLYLINE.
+4. Group the shapes into blocks by each symbol's area on the sheet.
+
+Each block's base point is the centre of its main circle; for symbols without a circle, the centre of the symbol.
+
+| Block | Legend text | Block | Legend text |
+|---|---|---|---|
+| SPOTLIGHT_WARM, SPOTLIGHT_WARM_TAIL | "Spotlight Warm" | CE | "CE" |
+| SPOTLIGHT_ARM | "Spotlight with arm" | CN | "ต่อไฟให้ลูกค้า" |
+| SPOTLIGHT_STD | "Spotlight standard" | SOCKET_5A | "Socket 5Amp" |
+| DOWN_LIGHT | "Down Light" | SOCKET_24H | "Socket 24 Hrs." |
+| FLUORESCENT | "Fluorescent" | SOCKET_15A_24H_2P | "Socket15A 24 Hrs. 2รู" |
+| HALOGEN_25, HALOGEN_15 | "Spotlight Halogen 25cm." / "15cm." | SOCKET_TV | "Socket TV" |
+| TRACK_LIGHT | "Track Light" | SOCKET_15A_NOFUSE | "Socket 15Amp No Fuse" |
+| FLOODLIGHT_WARM_100 / _50 / _30 | "Floodlight Warm" | SOCKET_15A | "Socket 15Amp" |
+| FLOODLIGHT_100 / _50 / _30 | "Floodlight" | COMPRESSED_AIR | "Compressed Air" |
+| AIR_SUPPLY | "Air Supply" | WD_SINK, WD_SUPPLY | "Water&Drain Supply+Sink" / "Water&Drain Supply" |
+| CB_1P, CB_3P | "ตำแหน่งตู้ CB" | STD_BOOTH | "STD ฟลู2ปลั๊ก1" |
+
+The breaker labels (`15/s`, `30/T`, `+Set`, …) are text, not blocks.
+
+The Hall 5–6 plan uses 3 symbols from the sheet:
+
+- CE: 21, each with its unit number beside it.
+- Socket 5Amp: 5.
+- Socket 24 Hrs.: 4, one under each of CA1–CA4.
+
+In that plan a symbol's circle is about 2.6 mm across (on A3), so a block from the sheet is inserted at a scale of
+about 0.4.
 
 ## Plan feature: what the owner wants (talks so far, not built)
 

@@ -70,8 +70,11 @@ read `.claude/skills/job-tracker-web/references/design-system.md`: tokens, class
 
 ## Floor-plan pits (หลุม)
 
-When the owner talks about pits (หลุม) such as `4D2` or about an event floor plan (แปลน), read
-`docs/floor-plan-holes.md`: the confirmed naming (lines A–W, rows 1–17, 4 sub-pits) and the Hall 5–6 table.
+When the owner talks about pits (หลุม) such as `4D2`, about an event floor plan (แปลน), or about equipment symbols
+(สัญลักษณ์อุปกรณ์, CE, sockets, spotlights, breakers such as `15/s`), read `docs/floor-plan-holes.md`. It has:
+
+- the confirmed pit naming (lines A–W, rows 1–17, 4 sub-pits) and the Hall 5–6 table;
+- the owner's complete equipment-symbol list. The original sheet is `docs/cad/symbol-legend.pdf`.
 
 ## Talking with the owner
 
