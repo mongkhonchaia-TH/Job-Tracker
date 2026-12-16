@@ -915,9 +915,24 @@
     /* ป๊อปอัปที่กำลังปิด: ยังเห็นอีกครู่ขณะจางหาย แต่กดทะลุได้ และสคริปต์ถือว่าปิดแล้ว (.hidden ยังอยู่) */
     .hidden.jt-closing { display: flex !important; pointer-events: none !important; }
     .jt-closing > *, .jt-closing > .glass-panel { animation: none !important; }
-    .di-row, .dn-btn, .jt-hbtn { transition: background-color .18s ease, color .18s ease; }
+    .di-row, .dn-btn { transition: background-color .18s ease, color .18s ease; }
+    /* ชี้เมาส์: ปุ่มลอยขึ้นนิดหนึ่ง รูปวงกลมในรายการขยายเล็กน้อย */
+    .jt-hbtn, .dinf-tiles button { transition: background-color .18s ease, color .18s ease, translate .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease; }
+    .di-av, .dinf-pav, .dinf-av { transition: scale .35s cubic-bezier(.34, 1.56, .64, 1); }
+    @media (hover: hover) {
+      .jt-hbtn:hover, .dinf-tiles button:hover:not(:disabled) { translate: 0 -2px; box-shadow: 0 8px 18px -10px rgba(17, 17, 17, .35); }
+      .di-row:hover .di-av, .dinf-person:hover .dinf-pav { scale: 1.08; }
+      .dinf-head:hover .dinf-av { scale: 1.05; }
+    }
+    /* จุดเขียว "ออนไลน์" มีคลื่นกระจายออกเบาๆ */
+    #onlineUsersList .bg-emerald-400 { position: relative; }
+    #onlineUsersList .bg-emerald-400::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit;
+      animation: jt-ping 2.6s cubic-bezier(0, 0, .2, 1) infinite; }
+    @keyframes jt-ping { 0% { transform: scale(1); opacity: .7; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) {
-      .di-row, .dn-btn, .jt-hbtn, #deskNav .dn-pill { transition: none !important; }
+      .di-row, .dn-btn, .jt-hbtn, .dinf-tiles button, .di-av, .dinf-pav, .dinf-av, #deskNav .dn-pill { transition: none !important; }
+      .jt-hbtn:hover, .dinf-tiles button:hover { translate: none !important; }
+      #onlineUsersList .bg-emerald-400::after { animation: none; display: none; }
     }
   </style>
 </head>
@@ -4432,6 +4447,13 @@
       // ใบงานบนสุดไม่กี่ใบค่อยๆ ลอยขึ้นมาทีละใบ (ไม่ยุ่งกับใบที่อยู่นอกจอ)
       const cards = Array.from(document.getElementById('jobsList').children).filter(el => el.hasAttribute('data-job-card')).slice(0, 6);
       if (cards.length) M.animate(cards, { opacity: [0, 1], y: [28, 0] }, { type: 'spring', bounce: 0.18, duration: 0.7, delay: M.stagger(0.07, { startDelay: 0.35 }) }).then(() => cards.forEach(el => settle(el)()));
+      // จอคอม: เมนูซ้ายเลื่อนเข้าทีละปุ่ม รายการซ้ายกับคอลัมน์ขวาไหลเข้าทีละแถว
+      if (isDeskLayout()) {
+        jtStagger(document.querySelectorAll('#deskNav > :not(.dn-pill)'), { opacity: 0, transform: 'translateX(-18px)' }, { delay: 250, step: 40 });
+        jtStagger(document.querySelectorAll('#deskPinned .di-row, #deskIndexList > .di-row'), { opacity: 0, transform: 'translateY(16px)' }, { max: 10, delay: 380, step: 45 });
+        const info = document.getElementById('deskInfo');
+        jtStagger(info && info.children, { opacity: 0, transform: 'translateY(16px)' }, { max: 7, delay: 450, step: 60 });
+      }
     } catch (e) {
       clearAppEntrance();
     }
@@ -6754,7 +6776,10 @@
     jtAnim(modal, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
     const panel = modal.firstElementChild;
     // แผ่นเลื่อนขึ้นบนมือถือ และกล่องเตือนแบบ iOS มีภาพเคลื่อนไหวเข้าของตัวเองอยู่แล้ว (CSS)
-    if (!panel || jtIsSheet(modal) || modal.classList.contains('ios-alert')) return;
+    if (!panel || modal.classList.contains('ios-alert')) return;
+    // เนื้อหาในป๊อปอัปไหลเข้ามาทีละส่วน
+    jtStagger(panel.children, { opacity: 0, transform: 'translateY(12px)' }, { max: 8, delay: 90, step: 40, duration: 380 });
+    if (jtIsSheet(modal)) return;
     jtAnim(panel, [{ opacity: 0, transform: 'translateY(18px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 440 });
   }
   function jtPopupOut(modal) {
@@ -6823,6 +6848,10 @@
       down = jtAnim(el, [{ scale: '1' }, { scale: String(el._jtPressS) }], { duration: 110, easing: 'ease-out', fill: 'forwards' });
     }, { capture: true, passive: true });
     ['pointerup', 'pointercancel', 'dragstart', 'blur'].forEach(t => (t === 'blur' ? window : document).addEventListener(t, release, { capture: true, passive: true }));
+    document.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('button[aria-label="ส่ง"]') : null;
+      if (b) jtSendFly(b);
+    }, { capture: true, passive: true });
   }
   // เมนูซ้ายจอคอม: พื้นขาวเลื่อนไปหาปุ่มที่เลือก
   function jtDeskPill() {
@@ -6845,6 +6874,52 @@
   // จอคอม: คอลัมน์กลางเปลี่ยนเนื้อหา (ใบงานอื่น / แชททีม) เลื่อนเข้ามาเบาๆ
   function jtSlideIn(el, dx, dy) {
     jtAnim(el, [{ opacity: 0, transform: `translate(${dx}px, ${dy}px)` }, { opacity: 1, transform: 'none' }], { duration: 380 });
+  }
+  // หลายชิ้นค่อยๆ ลอยเข้ามาทีละชิ้น (ไม่เกิน max ชิ้น)
+  function jtStagger(els, from, o) {
+    o = o || {};
+    Array.from(els || []).slice(0, o.max || 12).forEach((el, i) =>
+      jtAnim(el, [from, { opacity: 1, transform: 'none' }], { duration: o.duration || 420, delay: (o.delay || 0) + i * (o.step || 45), fill: 'backwards' }));
+  }
+  // ป้าย/ตัวเลขเด้งเมื่อค่าเปลี่ยน
+  function jtPop(el) {
+    jtAnim(el, [{ transform: 'scale(.5)', opacity: 0.4 }, { transform: 'scale(1.18)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)' }], { duration: 520 });
+  }
+  // ตัวเลขวิ่งจากค่าเดิมไปค่าใหม่
+  function jtTweenNum(el, from, to, suffix) {
+    if (JT_REDUCE || !el || from === to || !isFinite(from) || !isFinite(to)) return;
+    suffix = suffix || '';
+    const t0 = performance.now(), dur = 700;
+    const step = (now) => {
+      if (!el.isConnected) return;
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = (k < 1 ? Math.round(from + (to - from) * e) : to) + suffix;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    el.textContent = from + suffix;
+    requestAnimationFrame(step);
+  }
+  // คอลัมน์ขวาจอคอม: ตัวเลขภาพรวมวิ่ง แถบความคืบหน้ายืดไปค่าใหม่
+  let jtPrevDeskNums = null;
+  function jtDeskInfoNumbers(box, st) {
+    const now = [st.done, st.completionPct, st.waiting, st.active, st.overdue];
+    const prev = jtPrevDeskNums;
+    jtPrevDeskNums = now;
+    if (!prev || !box) return;
+    const els = [box.querySelector('.dinf-prog-top b'), box.querySelector('.dinf-prog-top span'), ...box.querySelectorAll('.dinf-dl dd')];
+    els.forEach((el, i) => {
+      if (!el || prev[i] === now[i]) return;
+      jtTweenNum(el, prev[i], now[i], i === 1 ? '%' : '');
+      if (i >= 2) jtPop(el);
+    });
+    const bar = box.querySelector('.dinf-prog em');
+    if (bar && prev[1] !== now[1]) jtAnim(bar, [{ width: Math.max(0, Math.min(100, prev[1])) + '%' }, { width: Math.max(0, Math.min(100, now[1])) + '%' }], { duration: 800 });
+  }
+  // ปุ่มส่ง (ลูกศร): ลูกศรพุ่งขึ้นแล้วโผล่กลับจากด้านล่าง
+  function jtSendFly(btn) {
+    const svg = btn && btn.querySelector('svg');
+    jtAnim(svg, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-18px)', opacity: 0, offset: 0.4 },
+      { transform: 'translateY(14px)', opacity: 0, offset: 0.41 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'ease-out' });
   }
   var jobsFirstLoadDone = false;
   var lastListFilterKey = null;
@@ -7259,7 +7334,10 @@
     document.body.classList.toggle('chat-open', widgetVisible && isChatExpanded);
   }
 
+  let jtPrevUnread = 0;
   function updateChatBadge() {
+    const grew = unreadChatCount > jtPrevUnread;
+    jtPrevUnread = unreadChatCount;
     const b1 = document.getElementById('chatUnreadBadge');
     const b2 = document.getElementById('widgetUnreadBadge');
     b1.textContent = unreadChatCount;
@@ -7277,6 +7355,8 @@
       b4.classList.toggle('hidden', unreadChatCount === 0);
     }
     renderDeskPinned();
+    // ข้อความใหม่ที่ยังไม่อ่าน: ป้ายตัวเลขเด้ง
+    if (grew) [b1, b2, b3, b4, document.querySelector('#deskPinned .di-unread')].forEach(b => { if (b && !b.classList.contains('hidden')) jtPop(b); });
   }
 
   // ==================== จอคอม 3 คอลัมน์ (แบบเว็บตัวอย่าง): รายการ | ใบงานที่เลือก (หรือแชททีม) | รายละเอียด ====================
@@ -7351,7 +7431,9 @@
     // เปลี่ยนใบงานที่เลือก: ใบใหม่เลื่อนเข้า คอลัมน์รายละเอียดค่อยๆ ปรากฏ
     if (swapped && !isChatExpanded) {
       jtSlideIn(node, 16, 0);
-      jtAnim(document.getElementById('deskInfo'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+      const info = document.getElementById('deskInfo');
+      jtStagger(info && info.children, { opacity: 0, transform: 'translateY(14px)' }, { max: 7, step: 50, duration: 420 });
+      jtPop(info && info.querySelector('.dinf-av'));
     }
   }
 
@@ -7374,6 +7456,8 @@
   // คอลัมน์ซ้าย: รายชื่อใบงานแบบย่อ (บูธ / ชื่อใบงาน / ข้อความล่าสุด / เวลา / สถานะ)
   // ใช้แถวเดิมซ้ำ สร้างใหม่เฉพาะแถวที่ข้อมูลเปลี่ยน (ไม่วาดทั้งรายการใหม่ทุกครั้งที่มีใบงานเข้า)
   const deskRowCache = new Map(); // รหัสใบงาน → { html, node }
+  let deskIdxPrimedAt = 0; // เวลาที่รายการซ้ายวาดครั้งแรก (ช่วงแรกไม่เล่นลูกเล่น "ใบงานใหม่")
+  let deskIdxLabel = null; // หมวดที่แสดงอยู่ (เปลี่ยนหมวด = รายการไหลเข้าใหม่)
   function deskRowHtml(j) {
     const notes = j.notes || [];
     const last = notes[notes.length - 1];
@@ -7398,10 +7482,16 @@
     }
     if (empty) empty.remove();
     const seen = new Set();
+    const fresh = [], popped = [];
+    const settled = deskIdxPrimedAt && Date.now() - deskIdxPrimedAt > 2500;
     const nodes = filtered.map(j => {
       const id = String(j.id);
       const html = deskRowHtml(j);
       let c = deskRowCache.get(id);
+      if (settled) {
+        if (!c) fresh.push(id);
+        else if (c.status !== j.status) popped.push(id);
+      }
       if (!c || c.html !== html) {
         const tpl = document.createElement('template');
         tpl.innerHTML = html;
@@ -7413,6 +7503,7 @@
         c = { html, node };
         deskRowCache.set(id, c);
       }
+      c.status = j.status;
       seen.add(id);
       return c.node;
     });
@@ -7422,6 +7513,19 @@
       if (cur === node) cur = cur.nextSibling;
       else box.insertBefore(node, cur);
     }
+    // ลูกเล่น: เปลี่ยนหมวด = รายการไหลเข้าทีละแถว / ใบงานใหม่ = แถวเลื่อนลงมาพร้อมไฮไลต์ / สถานะเปลี่ยน = ป้ายเด้ง
+    if (!deskIdxPrimedAt) deskIdxPrimedAt = Date.now();
+    if (deskIdxLabel !== null && deskIdxLabel !== labelText) {
+      jtStagger(nodes, { opacity: 0, transform: 'translateX(-14px)' }, { max: 10, step: 35, duration: 360 });
+    } else {
+      fresh.slice(0, 4).forEach(id => {
+        const c = deskRowCache.get(id);
+        jtAnim(c && c.node, [{ opacity: 0, transform: 'translateY(-12px)', backgroundColor: '#FFF1E6' },
+          { opacity: 1, transform: 'none', backgroundColor: '#FFF1E6', offset: 0.35 }, { backgroundColor: 'rgba(255, 241, 230, 0)' }], { duration: 1600 });
+      });
+      popped.slice(0, 6).forEach(id => { const c = deskRowCache.get(id); jtPop(c && c.node.querySelector('.di-tag')); });
+    }
+    deskIdxLabel = labelText;
   }
 
   // แชททีมปักหมุดไว้บนสุดของรายการ (เหมือนห้องแชทที่ปักหมุดในเว็บตัวอย่าง)
@@ -7493,6 +7597,7 @@
       </section>`;
     if (!j) {
       setHtmlIfChanged(box, `<div class="dinf-head"><span class="dinf-av">—</span><b>ยังไม่ได้เลือกใบงาน</b><small>เลือกใบงานจากรายการทางซ้าย</small></div>${overview}`);
+      jtDeskInfoNumbers(box, st);
       return;
     }
     const people = [
@@ -7527,6 +7632,7 @@
         <div class="dinf-h"><span>รูปในใบงาน</span><small>${photos.length}</small></div>
         ${photoRows || '<p class="dinf-none">ยังไม่มีรูป</p>'}
       </section>`);
+    jtDeskInfoNumbers(box, st);
   }
 
   // สลับระหว่างจอคอมกับจอเล็ก (หมุนแท็บเล็ต/ย่อหน้าต่าง): วาดส่วนของจอคอมให้ครบ

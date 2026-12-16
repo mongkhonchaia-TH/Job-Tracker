@@ -152,6 +152,16 @@ Rules for new UI:
   - Buttons and `.di-row` shrink slightly while pressed.
   - On computers, the left menu's white highlight (`.dn-pill`) slides to the selected button, and the middle column
     slides in when you switch jobs or open the team chat.
+  - Popup contents flow in piece by piece (`jtStagger`). The send buttons (`button[aria-label="ส่ง"]`) fling
+    their arrow up.
+  - Computer list (`renderDeskIndex`):
+    - Changing the filter makes the rows flow in.
+    - A job that arrives after the first 2.5 s slides down with an orange highlight.
+    - A status change pops the row's tag (`jtPop`).
+  - Computer right column (`jtDeskInfoNumbers`): the overview numbers run to their new values and the bar stretches.
+  - Unread chat badges pop when the count goes up.
+  - After login, the computer menu and columns stagger in.
+  - Hovering lifts buttons slightly and grows the round avatars a little. Online dots send out a soft ripple.
   - All of it is skipped under reduced motion. It never reads the layout of job cards.
 
 ## 5. Icons
