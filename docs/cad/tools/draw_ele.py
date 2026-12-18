@@ -848,7 +848,8 @@ def tokens_for(e, ncc=(), n24=0):
             for _ in range(max(1, int(q or 1))):
                 mains.append((list(parts), None))
     # sockets drawn as mains, each with a line from a pit (owner 2026-12-18):
-    #   Socket 24 Hrs. (green symbol)        -> green "15/s[24]", one per island of up to 3 sockets, no symbol
+    #   Socket 24 Hrs. (green symbol)        -> green "15/s[24]", one per island of up to 3 sockets; the symbol
+    #                                           itself is drawn in each booth that has it (with the symbols)
     #   Socket15A 24 Hrs. 2รู (blue symbol)  -> blue "15/s" + its symbol, one per socket
     #   Socket 15Amp                         -> blue "15/s" + its symbol, one per socket
     for _ in range(n24):
@@ -858,28 +859,27 @@ def tokens_for(e, ncc=(), n24=0):
         if blk in ('SOCKET_15A_24H_2P', 'SOCKET_15A'):
             for _ in range(max(1, int(q or 1))):
                 mains.append(([('15/s', 5)], blk))
-    # construction power (owner 2026-12-18): a booth with a main of its own (a blue or red breaker, or a blue
-    # 15/s socket main; not our green ones) gets "+Set dd" joined under that main, a Power main of the Set's own
-    # size first (Set 30/s -> a 30/s Power main); a booth with none gets its own "Set15/s dd" main.
+    # construction power (owner 2026-12-18): "+Set dd" joined under the booth's own blue Power main of the same
+    # size as the Set; a booth without one gets its own "Set15/s dd" main.
     sets = [(hdr, q) for g, hdr, q in items if g == 'SET']
-    own = [i for i, (parts, sym) in enumerate(mains) if parts[0][1] in (1, 5)]
+    # Set only joins a blue Power main of its own size (owner 2026-12-18): a Set 15/s never goes on a 30/s, and
+    # never on a red Lighting main.  The blue 15/s socket main is a Power main (A23: "+Set 23,27" under it).
+    split_ok = False
     if sets:
         if d is None:
             notes.append('ไฟก่อสร้างไม่มีวันที่: %r' % e['date'])
-        if own:
-            want = breaker(sets[0][0])[0]
-            pwr = [i for i in own if mains[i][0][0][1] == 5 and mains[i][1] is None]
-            lig = [i for i in own if mains[i][0][0][1] == 1]
-            at = next((i for i in pwr if mains[i][0][0][0] == want), None)
-            if at is None:
-                at = (pwr or lig or own)[0]
-            mains.insert(at + 1, ([('+Set %s' % (d or '?'), 1)], SETROW))
+        want = breaker(sets[0][0])[0]
+        same = [i for i, (parts, sym) in enumerate(mains) if parts[0][1] == 5 and parts[0][0] == want
+                and len(parts) == 1]
+        same.sort(key=lambda i: (mains[i][1] is not None, i))       # a breaker before a socket main
+        if same and len(sets) == 1 and max(1, int(sets[0][1] or 1)) == 1:
+            mains.insert(same[0] + 1, ([('+Set %s' % (d or '?'), 1)], SETROW))
         else:
             for hdr, q in sets:
                 txt, _ = breaker(hdr)
                 for _ in range(max(1, int(q or 1))):
                     mains.append(([('Set%s %s' % (txt, d or '?'), 1)], None))
-    split_ok = bool(mains) and not own
+            split_ok = True
     tone = colour_note(e['date'])
     for g, hdr, q in items:
         q = int(q) if isinstance(q, (int, float)) else q
@@ -897,8 +897,10 @@ def tokens_for(e, ncc=(), n24=0):
         if g == 'AIR':
             toks.append(sym_token('COMPRESSED_AIR', q, q != 1)); continue
         blk = BLOCK_OF.get((g, hdr))
-        if blk in ('SOCKET_15A', 'SOCKET_15A_24H_2P', 'SOCKET_24H'):
+        if blk in ('SOCKET_15A', 'SOCKET_15A_24H_2P'):
             continue                   # drawn in the mains block
+        # Socket 24 Hrs. (5A, green symbol): its symbol is drawn in its own booth too, with the quantity (owner
+        # 2026-12-18), besides the island's green 15/s[24] main
         if blk:
             toks.append(sym_token(blk, q, q != 1))
         else:
@@ -997,7 +999,7 @@ for members in sorted(_isl.values()):
 
 
 # ---- pits (owner 2026-12-18): no more than 5 mains up one sub-pit; big mains are spread over pits (3 x 100/T
-# all at 16A3 -> one stays, two go to 16A4).  Our reading of "big", to confirm with the owner: at most 200 A of
+# all at 16A3 -> one stays, two go to 16A4).  Big mains (owner confirmed): at most 200 A of
 # breakers per sub-pit. ----
 PIT_MAX_MAINS, PIT_MAX_AMPS = 5, 200
 PIT_LOAD = {}        # sub-pit -> [mains, amps]

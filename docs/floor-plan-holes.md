@@ -230,18 +230,19 @@ Rules for drawing an ELE Summary onto the plan (owner, 2026-12-16):
   220V S.P. → `30/s`, 30A 380V T.P. → `30/T`, 15A 220V 24 Hrs. → `15/s[24]`. Power breakers are **blue**, Lighting
   breakers are **red**.
 - **Construction power (ก่อสร้าง/รื้อถอน)** is written with the dates it is used, in red (as on the legend):
-  - If the booth **already has a main of its own**, write `+Set` and the dates right under that main, joined to it,
-    e.g. `+Set 22,23` (owner, 2026-12-18). A main of its own is a Power or Lighting breaker, or a blue `15/s`
-    socket main (Socket 15Amp, or the blue 24-hour socket); our green mains do not count. Pick a Power main of the
-    same size as the Set first (Set 30/s → a 30/s Power main), else the first Power main, else Lighting, else a
-    socket main. Examples: A23 (`15/s` + Socket 15Amp, Set 23,27) → `+Set 23,27` under that `15/s`; C09 → under
-    its `30/s` Power main.
-  - If the booth **has no main of its own** (e.g. C11), write `Set`, the construction breaker and the dates, e.g. 15A 220V
+  - `+Set` and the dates go right under a main of the booth, joined to it, **only if that main is a blue Power main
+    of the same size as the Set** (owner, 2026-12-18): a Set 15/s never goes on a 30/s, and **construction power
+    is used with Power only, never with a red Lighting main**. The blue `15/s` socket main (Socket 15Amp, the
+    blue 24-hour socket) counts as Power: A23 (`15/s` + Socket 15Amp, Set 15A on 23,27) → `+Set 23,27` under it.
+    Our green mains do not count.
+  - Otherwise (no blue Power main of the same size, e.g. C11, C09, C03) write its own main: `Set`, the construction breaker and the dates, e.g. 15A 220V
     S.P. on 22–23 → `Set15/s 22,23`.
 
 The owner checked these worked examples from the Coffee & Rice Fest sheet and said they are right (2026-12-16):
 
 - **C03** (Power 30A 220V, Lighting 15A 220V, construction 15A on 22–23): blue `30/s`, red `15/s`, then `+Set 22,23`.
+  **Changed by the owner on 2026-12-18:** Set 15A may not go on the 30/s Power main nor on the red Lighting main,
+  so C03 is now blue `30/s`, red `15/s` and its own `Set15/s 22,23`.
 - **A13** (Socket 15A 2 ช่อง × 2, construction 15A on 23, no breaker of its own): one Socket 15Amp symbol with "2",
   and `Set15/s 23`.
 - **B04**: CE10, a Socket 24 Hrs., a Socket 15Amp, blue `15/s` and `15/s[24]`.
@@ -293,9 +294,8 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
 - **Mains may come up from the same pit**, even mains of different booths, but **no more than 5 mains from one
   sub-pit** (owner, 2026-12-18). More → use another pit near the booth. **Big mains are spread over pits**: CUP
   Taster / Latte Art has 3 × `100/T`, all at 16A3 → one stays at 16A3, two go up 16A4. A booth's extra mains go up
-  another sub-pit of the same pit first (16A3 → 16A4), else the nearest free pit. My reading of "big", still to
-  confirm with the owner: at most **200 A** of breakers per sub-pit (so 16A3: 60/T + 100/T + 30/T, 16A4: 100/T +
-  100/T).
+  another sub-pit of the same pit first (16A3 → 16A4), else the nearest free pit. **At most 200 A of breakers per
+  sub-pit for big mains** (owner confirmed, 2026-12-18), so 16A3: 60/T + 100/T + 30/T, 16A4: 100/T + 100/T.
 - The ELE sheet gives no pit positions, so I choose them. The pit must be near the booth and **not in front of the
   booth unless there is no other choice**: a pit inside the booth first; then the nearest pit just outside it; a
   pit under a neighbouring booth only when that is much closer. Lines that run through other booths, along booth
@@ -308,11 +308,11 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
 - **24-hour sockets are mains, by the colour of their symbol** (owner, 2026-12-18; replaces the earlier "one blue
   `15/s[24]` per booth"), with a line from a pit:
   - green symbol "Socket 24 Hrs." (ELE "24Hr. SOC KET") → a **green `15/s[24]`** main: `15/s` dark green ACI 94,
-    **`[24]` red** (owner, 2026-12-18), layer `ELE-NCC`, **no symbol**. Counted **per island** of touching STD
+    **`[24]` red** (owner, 2026-12-18), layer `ELE-NCC`; the main has no symbol after it. Counted **per island** of touching STD
     booths (the same islands as the green `30/s` groups; a booth in no island counts alone): **up to 3 sockets in
     the island → only one green `15/s[24]`** (owner's example: island A26–A37 with sockets in A32 and A35 → one
-    main; the C08 island → one main). More than 3 → 2 mains (I draw one per 3 sockets: 4–6 → 2, 7–9 → 3; to
-    confirm if an island ever has more than 6). It is drawn in the island's booth with the most of these sockets.
+    main; the C08 island → one main). More than 3 → one main per 3 sockets: 4–6 → 2, 7–9 → 3 (owner
+    confirmed, 2026-12-18). It is drawn in the island's booth with the most of these sockets.
   - blue symbol "Socket15A 24 Hrs. 2รู" (ELE "Socket 15A 24 Hr") → a **blue `15/s` + the 24-hour socket symbol**,
     one per socket (2 sockets → 2 mains), like Socket 15Amp.
   - A green `15/s[24]` is separate from the STD group's green `30/s` / `15/s`.
@@ -320,6 +320,8 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
     24-hour socket).
 - **Water symbols (W&D: Water 13mm Basin, Water 13/25mm) are drawn 1.6 × bigger** so they are easy to see (owner,
   2026-12-18).
+- **5A 24-hour sockets (green "Socket 24 Hrs.") also get their symbol** in each booth that has them, with the
+  quantity (owner, 2026-12-18), besides the island's green `15/s[24]` main.
 - **Green symbols are dark green** (owner, 2026-12-18): the legend's bright green RGB 55,221,0 (CE, CN, Socket
   5Amp, spotlights, floodlights, halogen, down light, fluorescent, track light, TV socket, outlines of the warm
   lights) is drawn as RGB 0,127,0, the same as our green mains. The green quantity numbers too (ACI 94). Other
@@ -329,6 +331,8 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   `ELE-DESIGN`, 0.5 mm); every name text of that booth turns red. "รอ" (drawing still to come) is not marked.
 - **Delete the dimensions** (the booth-distance measurements such as `9.09`, `5.5`, `3`): all DIMENSION
   entities.
+- **The PDF is one A3 sheet** with the whole plan (owner, 2026-12-18), no page frames or red page lines. At Hall
+  5–6 that is 1:500 portrait; the PDF is vector, so zoom in to read.
 - **Every event: the ELE Excel is the source of truth** (owner, 2026-12-18). Whenever a plan comes with its ELE
   file, draw everything by all the rules here and check it in detail before sending.
 - Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: labels, colours, Set

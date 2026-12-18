@@ -7,7 +7,8 @@ booth by booth with what the ELE sheet asks for:
 
   * one label per main, never "x2"
   * breaker text (30/s, 30/T, 15/s[24]) and colour (Power blue 5, Lighting red 1)
-  * "+Set dd" right under one of the booth's own mains (breaker or blue 15/s socket main), else "Set15/s dd" once per Set
+  * "+Set dd" right under a blue Power main of the same size (breaker or blue 15/s socket main), never a red Lighting
+    main; else "Set15/s dd" once per Set
   * every main has a circle on a real sub-pit dot and a line from that circle to its label
   * Socket 15Amp is a main too: "15/s" + its symbol, with a line from a pit
   * Socket 24 Hrs. is one green 15/s[24] main per island of STD booths for up to 3 sockets (one per 3 above); Socket15A 24 Hrs. 2รู is a blue "15/s" + its symbol each
@@ -71,6 +72,7 @@ def brk(h):
 # ---- expected, per plan booth ----
 expect = {}
 WANT24 = {}         # plan booth -> green 24-hour sockets (Socket 24 Hrs.)
+SET_ON = {}         # plan booth -> the size of the blue Power main its "+Set" must sit under
 for e in E:
     pname = ALIAS.get(e['booth'], e['booth'])
     if pname not in B or not B[pname].get('box'):
@@ -78,8 +80,10 @@ for e in E:
     it = e['items']
     mains, toks = [], []
     brk_items = [(g, h, q) for g, h, q in it if g in ('PWR', 'LIG')]
-    # a main of its own: a blue / red breaker or a blue 15/s socket main (not our green ones)
-    own = brk_items + [(g, h, q) for g, h, q in it if g == 'SOC' and h in ('Socket 15A 2 ช่อง', 'Socket 15A 24 Hr')]
+    # the Set joins only a blue Power main of the same size (a breaker, or a blue 15/s socket main), never a red
+    # Lighting main (owner 2026-12-18)
+    blue = [brk(h) for g, h, q in it if g == 'PWR'] + \
+           ['15/s' for g, h, q in it if g == 'SOC' and h in ('Socket 15A 2 ช่อง', 'Socket 15A 24 Hr')]
     for g, h, q in brk_items:
         for _ in range(int(q or 1)):
             mains.append((brk(h), 5 if g == 'PWR' else 1))
@@ -94,8 +98,10 @@ for e in E:
             for _ in range(int(q or 1)):
                 mains.append(('15/s', 5))
                 toks.append('15/s')
-    if sets and own:
+    join = bool(sets) and len(sets) == 1 and int(sets[0][1] or 1) == 1 and brk(sets[0][0]) in blue
+    if join:
         toks += ['+Set', d]
+        SET_ON[pname] = brk(sets[0][0])
     elif sets:
         for h, q in sets:
             for _ in range(int(q or 1)):
@@ -154,7 +160,6 @@ for ins in msp.query('INSERT'):
         bb = _bbox.extents([ins], fast=True)
         SOCK.append((bb.extmin.x, bb.extmin.y, bb.extmax.x, bb.extmax.y))
         SOCK_KIND.append(ins.dxf.name)
-LEFT_24H = len([i for i in msp.query('INSERT') if i.dxf.name == 'SOCKET_24H'])
 
 
 def group_green(t):
@@ -286,7 +291,7 @@ for t, b in TB:
         continue
     pit = next(iter(pits_))
     PIT_MAINS.setdefault(pit, []).append(plain(t))
-    MAIN_BOXES.append((b, n))
+    MAIN_BOXES.append((b, n, plain(t), first_colour(t)))
     if plain(t) == '15/s[24]' and first_colour(t) == 94:
         GOT24.append(owner_any((b[0] + b[2]) / 2, cy))
         continue
@@ -350,8 +355,15 @@ for (x0, y0, x1, y1), kind in zip(SOCK, SOCK_KIND):
     got_soc[(bn, kind)] += 1
     if not hit:
         problems.append([bn, kind + ' without a blue "15/s" main before it', (round(x0, 2), round(cy, 2))])
-if LEFT_24H:
-    problems.append(['?', 'Socket 24 Hrs. symbols left (they are green 15/s[24] mains now)', LEFT_24H])
+# ---- Socket 24 Hrs. (5A, green): its symbol in each booth that has it (owner 2026-12-18) ----
+got24sym = Counter()
+for ins in msp.query('INSERT'):
+    if ins.dxf.name == 'SOCKET_24H':
+        bb = _bbox.extents([ins])
+        got24sym[owner_any((bb.extmin.x + bb.extmax.x) / 2, (bb.extmin.y + bb.extmax.y) / 2)] += 1
+want24sym = Counter({n: 1 for n in WANT24})
+if got24sym != want24sym:
+    problems.append(['?', 'Socket 24 Hrs. symbols per booth', dict(want24sym - got24sym), 'extra', dict(got24sym - want24sym)])
 for n in set(want_soc) | set(got_soc):
     if want_soc[n] != got_soc[n]:
         problems.append([n, 'socket count', want_soc[n], got_soc[n]])
@@ -414,12 +426,15 @@ for t, b in TB:
         continue
     n_set += 1
     # under the main: left-aligned (comb on the left, row indented) or right-aligned (comb on the right)
-    above = [(mb[1] - b[3], mn) for mb, mn in MAIN_BOXES if -0.02 <= mb[1] - b[3] < 0.35 and
-             (mb[0] - 0.02 <= b[0] < mb[0] + 0.4 or abs(mb[2] - b[2]) < 0.6)]
+    above = sorted((mb[1] - b[3], mn, txt, col) for mb, mn, txt, col in MAIN_BOXES if -0.02 <= mb[1] - b[3] < 0.35
+                   and (mb[0] - 0.02 <= b[0] < mb[0] + 0.4 or abs(mb[2] - b[2]) < 0.6))
+    if above and (above[0][3] != 5 or above[0][2] != SET_ON.get(above[0][1])):
+        problems.append([above[0][1], '+Set under a main that is not a blue Power main of its size', above[0][2],
+                         above[0][3], SET_ON.get(above[0][1])])
     if not above:
         problems.append([owner((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)[0], '+Set not right under a main', plain(t)])
 
-# ---- a sub-pit feeds at most 5 mains, and (our reading of "big mains", to confirm) at most 200 A ----
+# ---- a sub-pit feeds at most 5 mains, and (big mains, owner confirmed) at most 200 A ----
 for pit, labels in PIT_MAINS.items():
     amps = sum(int(re.search(r'(\d+)/', x).group(1)) for x in labels if re.search(r'(\d+)/', x))
     if len(labels) > 5 or amps > 200:
@@ -495,6 +510,6 @@ print('booths with mains', len(rows), 'ok', sum(r['ok'] for r in rows), 'mains',
       'dimensions', dims, 'socket 15A with 15/s', sum(got_soc.values()),
       'design frames', len(fboxes), 'of', len(design), 'red names', red_names,
       'STD groups', len(groups), 'green mains', len(green_got), 'green 24h islands', len(want_u),
-      '+Set', n_set, 'busiest pit', max((len(v), k) for k, v in PIT_MAINS.items()), 'problems', len(problems))
+      '+Set', n_set, 'Socket 24 Hrs. symbols', sum(got24sym.values()), 'busiest pit', max((len(v), k) for k, v in PIT_MAINS.items()), 'problems', len(problems))
 for p in problems:
     print(p)
