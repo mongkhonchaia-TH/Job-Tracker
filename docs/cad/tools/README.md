@@ -8,7 +8,8 @@ python texts.py  plan.dxf texts.json                 # 1. every text on the plan
 python booths.py plan.dxf texts.json booths.json     # 2. each booth's box (from layer เลขบูธ) and its name texts
 python ele.py    ele.xlsx ele.json                   # 3. the ELE Summary rows
 python draw_ele.py plan.dxf booths.json ele.json out.dxf report.json   # 4. draw
-python print_pdf.py out.dxf out.pdf x0,y0,x1,y1 200 "title"         # 5. A3 PDF at 1:200 (vector)
+python check_ele.py out.dxf booths.json ele.json check.json         # 5. check the drawing against the ELE sheet
+python print_pdf.py out.dxf out.pdf x0,y0,x1,y1 200 "title"         # 6. A3 PDF at 1:200 (vector)
 python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a region, 30 px per metre
 ```
 
@@ -16,6 +17,10 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
   one symbol + number, breaker labels in blue/red, `+Set` / `Set15/s`, STD fills yellow / light blue, no fill for R.
 - `draw_ele.py` also deletes the booth-size texts ("2x2", "6X6 m / 36 sq.m") on layer `เลขบูธ` and sets the
   booth names to Arial (Tahoma for Thai). Sizes are set for printing at 1:200 on A3: see `S`, `TH`, `LH`.
+- Mains: one label per main (never "x2"), each with a circle on a sub-pit dot and a line to the label. `pits.py`
+  reads the sub-pits (layer `หลุ`, row and line labels) and names them like `4D2`. The pit choice is in
+  `draw_ele.py` after the booth loop; `report.json` → `mains` lists booth, label, pit, distance and where the pit is.
+- `check_ele.py` reads only the finished DXF and must print `problems 0` before the plan is sent.
 - New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`. Symbol blocks come from
   `../make_symbol_blocks.py`.
 - `ALIAS` in `draw_ele.py` maps ELE names to plan names for the central areas. It is per event: check it each time.

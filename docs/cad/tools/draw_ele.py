@@ -8,7 +8,9 @@ import ezdxf
 from ezdxf import bbox
 from ezdxf.enums import MTextEntityAlignment as MA
 sys.path.insert(0, __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..'))
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import make_symbol_blocks as SB
+import pits as PITS
 
 src, bjson, ejson, out, rjson = sys.argv[1:6]
 doc = ezdxf.readfile(src)
@@ -164,6 +166,33 @@ def text_w(s, h):
     return _ARIAL.text_width(s) * h * 1.03
 
 
+CENTRED_RE = re.compile(r'\\pxqc;|\\pqc;|\\pxq[c];')
+
+
+def _column_centre_x(e):
+    """x of the middle of an MTEXT column, from its insert point, width and attachment."""
+    w = e.dxf.get('width', 0) or 0
+    ap = e.dxf.get('attachment_point', 1)
+    x = e.dxf.insert.x
+    return x + w / 2 if ap % 3 == 1 else (x if ap % 3 == 2 else x - w / 2)
+
+
+def _true_box(e):
+    """[x0, y0, x1, y1] of a name text.  ezdxf's bbox puts a centred paragraph (\\pxqc) at the column's left
+    edge; move it to the middle of the column, where AutoCAD draws it."""
+    b = bbox.extents([e], fast=False)
+    if not b.has_data:
+        return None
+    x0, y0, x1, y1 = b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y
+    if e.dxftype() == 'MTEXT':
+        w = e.dxf.get('width', 0) or 0
+        mw = x1 - x0
+        if w > 0 and mw <= w + 1e-6 and CENTRED_RE.search(e.text):
+            c = _column_centre_x(e)
+            x0, x1 = c - mw / 2, c + mw / 2
+    return [x0, y0, x1, y1]
+
+
 def _wrapped_boxes():
     """MTEXT on the booth-name layer wraps inside its column width, so a name such as
     'Khaopraneat Platform' can take more lines on screen.  ezdxf's bbox ignores the wrap;
@@ -177,12 +206,13 @@ def _wrapped_boxes():
         w = (e.dxf.get('width', 0) or 0) if is_m else 0
         h = e.dxf.char_height if is_m else e.dxf.height
         try:
-            b = bbox.extents([e], fast=False)
+            tb0 = _true_box(e)
         except Exception:
             continue
-        if not b.has_data:
+        if not tb0:
             continue
         paras = _plain(e).split('\n')
+        tw = text_w_thai if THAI_RE.search(_plain(e)) else text_w
         n0 = len(paras)
         n = 0
         for para in paras:
@@ -192,12 +222,12 @@ def _wrapped_boxes():
             lines, cur = 1, ''
             for word in para.split():
                 t = (cur + ' ' + word).strip()
-                if cur and text_w(t, h) > w:
+                if cur and tw(t, h) > w:
                     lines, cur = lines + 1, word
                 else:
                     cur = t
             n += lines
-        x0, y0, x1, y1 = b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y
+        x0, y0, x1, y1 = tb0
         if n > n0:
             dh = (y1 - y0) * (n / n0 - 1)
             ap = e.dxf.get('attachment_point', 1) if is_m else 7
@@ -221,8 +251,14 @@ def _fit_names_to_booths():
         if e.dxf.layer != NAME_LAYER:
             continue
         is_m = e.dxftype() == 'MTEXT'
-        p = e.dxf.insert
-        inside = [b for b in boxes if b[0] <= p.x <= b[2] and b[1] <= p.y <= b[3]]
+        try:
+            tb0 = _true_box(e)
+        except Exception:
+            continue
+        if not tb0:
+            continue
+        px, py = (tb0[0] + tb0[2]) / 2, (tb0[1] + tb0[3]) / 2        # the name's real middle
+        inside = [b for b in boxes if b[0] <= px <= b[2] and b[1] <= py <= b[3]]
         if not inside:
             continue
         b = min(inside, key=lambda r: (r[2] - r[0]) * (r[3] - r[1]))
@@ -240,8 +276,13 @@ def _fit_names_to_booths():
             f = avail / need
             if is_m:
                 e.dxf.char_height = h * f
-                if wrap:
-                    e.dxf.width = min(e.dxf.width, avail)
+                if wrap and e.dxf.width > avail:
+                    c = _column_centre_x(e)           # narrow the column about its middle
+                    e.dxf.width = avail
+                    ap = e.dxf.get('attachment_point', 1)
+                    ins = e.dxf.insert
+                    nx = c - avail / 2 if ap % 3 == 1 else (c if ap % 3 == 2 else c + avail / 2)
+                    e.dxf.insert = (nx, ins.y, ins.z)
             else:
                 e.dxf.height = h * f
             shrunk.append([t.replace('\n', ' / '), round(f, 2)])
@@ -268,7 +309,8 @@ def flow(tokens, rect, k, gap):
         w, h = t['w'] * k, t['h'] * k
         if w > avail_w or h > avail_h:
             break
-        if row and not row[-1].get('own_row') and rw + gap + w <= avail_w:
+        if row and not row[-1].get('own_row') and not t.get('own_row') and not t.get('row_start') \
+                and rw + gap + w <= avail_w:
             row.append(t); rw += gap + w; rest.pop(0); continue
         if row:
             rows.append((row, rw)); used_h += max(q['h'] * k for q in row) + gap; row, rw = [], 0.0
@@ -333,6 +375,7 @@ def sym_token(block, qty, show_qty):
         bx = x - ex[0] * s
         by = cy - (ex[1] + ex[3]) / 2 * s
         msp.add_blockref(block, (bx, by), dxfattribs={'layer': 'ELE-SYMBOL', 'xscale': s, 'yscale': s})
+        PLACED.append((x, cy - bh * k / 2, x + w * k, cy + bh * k / 2))
         if label:
             t = msp.add_mtext(label, dxfattribs={'layer': 'ELE-SYMBOL', 'style': 'ELE_ARIAL', 'char_height': TH * k,
                                                   'color': NUM_ACI.get(block, 3)})
@@ -340,17 +383,27 @@ def sym_token(block, qty, show_qty):
     return {'w': w, 'h': max(bh, TH), 'draw': draw}
 
 
-def label_token(parts):
-    """parts: list of (text, aci). One MTEXT with inline colours."""
+PLACED = []         # boxes of every label and symbol drawn, so pit circles keep off them
+
+
+def label_token(parts, own_row=True, main=False):
+    """parts: list of (text, aci). One MTEXT with inline colours. A main (one breaker) gets a line to a pit."""
     plain = ''.join(p[0] for p in parts)
     w = text_w(plain, LH)
     content = ''.join('\\C%d;%s' % (aci, txt) for txt, aci in parts)
     layer = 'ELE-POWER' if parts[0][1] == 5 else 'ELE-LIGHTING'
+    # side-by-side mains need a clear gap, or "15/s 15/s" reads as "15/s15/s"
+    tok = {'w': w + (0.7 * LH if not own_row else 0), 'h': LH * 1.3, 'own_row': own_row, 'text': plain}
+    if main:
+        tok['main'] = {'aci': parts[0][1], 'layer': layer}
 
     def draw(x, cy, k):
         t = msp.add_mtext(content, dxfattribs={'layer': layer, 'style': 'ELE_ARIAL', 'char_height': LH * k})
         t.set_location((x, cy), attachment_point=MA.MIDDLE_LEFT)
-    return {'w': w, 'h': LH * 1.3, 'draw': draw, 'own_row': True}
+        tok['placed'] = (x, cy - LH * k * 0.6, x + w * k, cy + LH * k * 0.6)
+        PLACED.append(tok['placed'])
+    tok['draw'] = draw
+    return tok
 
 
 def tokens_for(e):
@@ -359,7 +412,7 @@ def tokens_for(e):
     has_breaker = any(g in ('PWR', 'LIG') for g, _, _ in items)
     d = days(e['date'])
     # breaker labels first
-    labels = []
+    labels = []      # one entry per main (owner 2026-12-18: two 15/s mains are two labels, never "15/s x2")
     for g, hdr, q in items:
         if g in ('PWR', 'LIG'):
             txt, h24 = breaker(hdr)
@@ -367,9 +420,8 @@ def tokens_for(e):
             parts = [(txt, aci)]
             if h24:
                 parts.append(('[24]', 1))
-            if q and int(q) > 1:
-                parts.append((' x%d' % int(q), aci))
-            labels.append(parts)
+            for _ in range(max(1, int(q or 1))):
+                labels.append(list(parts))
     sets = [(hdr, q) for g, hdr, q in items if g == 'SET']
     if sets:
         if d is None:
@@ -379,14 +431,12 @@ def tokens_for(e):
         else:
             for hdr, q in sets:
                 txt, _ = breaker(hdr)
-                labels.append([('Set%s %s' % (txt, d or '?'), 1)])
+                for _ in range(max(1, int(q or 1))):
+                    labels.append([('Set%s %s' % (txt, d or '?'), 1)])
     one_row, split, narrow = [], [], []
     if labels:
-        row = []
-        for i, parts in enumerate(labels):
-            row += ([('  ', parts[0][1])] if i else []) + parts
-        one_row = [label_token(row)]
-        split = [label_token(parts) for parts in labels]
+        one_row = [label_token(parts, own_row=False, main=True) for parts in labels]   # side by side
+        split = [label_token(parts, main=True) for parts in labels]                    # one per line
         # narrow booths: the construction part on its own line, "+Set 22,23" under the breaker,
         # "Set15/s" over its dates
         for parts in labels:
@@ -395,7 +445,7 @@ def tokens_for(e):
             if len(head) == 1 and head[0][0].startswith('Set') and ' ' in head[0][0]:
                 a, b = head[0][0].split(' ', 1)
                 head, tail = [(a, head[0][1])], [(b, head[0][1])]
-            narrow.append(label_token(head))
+            narrow.append(label_token(head, main=True))
             if tail:
                 narrow.append(label_token(tail))
     # symbols
@@ -420,9 +470,12 @@ def tokens_for(e):
             toks.append(sym_token(blk, q, q != 1))
         else:
             report['no_symbol'].append([e['booth'], g, hdr, q])
+    if toks:
+        toks[0]['row_start'] = True
     return (one_row + toks, split + toks, narrow + toks), notes
 
 
+MAINS = []          # (booth, box, label token) for every main drawn
 for e in E:
     name = e['booth']
     pname = ALIAS.get(name, name)
@@ -460,6 +513,116 @@ for e in E:
         report['drawn'].append([name, len(toks), round(k, 2), ok])
         if not ok:
             report['notes'].append([name, 'ที่ในบูธไม่พอ วางไม่ครบ'])
+        MAINS.extend((name, box, t) for t in toks if t.get('main'))
+
+# ---------------- a pit for every main (owner, 2026-12-18) ----------------
+# The ELE Summary gives no pit, so choose one: a pit inside the booth first; otherwise the nearest pit in the
+# aisle beside it (that is in front of the booth, used only when needed); a pit under another booth last,
+# because the cable would cross that booth. One main per sub-pit. A circle on the sub-pit dot and a line to
+# the main's label, in the label's colour.
+SUBPITS, _, _ = PITS.read_pits(msp)
+ALL_BOXES = [v['box'] for v in B.values() if v.get('box')]
+AISLE, OTHER = 3.0, 4.5     # extra cost (m) of a pit in the aisle / under another booth
+
+
+def _seg_hits(ax, ay, bx, by, r):
+    """Does segment a-b pass through rectangle r (x0, y0, x1, y1)?  Liang-Barsky clipping."""
+    t0, t1 = 0.0, 1.0
+    dx, dy = bx - ax, by - ay
+    for p, q in ((-dx, ax - r[0]), (dx, r[2] - ax), (-dy, ay - r[1]), (dy, r[3] - ay)):
+        if p == 0:
+            if q < 0:
+                return False
+        else:
+            t = q / p
+            if p < 0:
+                t0 = max(t0, t)
+            else:
+                t1 = min(t1, t)
+            if t0 > t1:
+                return False
+    return t1 - t0 > 1e-6
+
+
+def _end_point(px, py, placed):
+    x0, y0, x1, y1 = placed
+    ex, ey = min(max(px, x0), x1), min(max(py, y0), y1)
+    if x0 < px < x1 and y0 < py < y1:
+        ex, ey = x0, (y0 + y1) / 2
+    return ex, ey
+
+
+def _crossings(px, py, ex, ey, box):
+    """Extra cost for a line that crosses another booth (the cable would run through it) or a booth name."""
+    cost = 0.0
+    lo_x, hi_x, lo_y, hi_y = min(px, ex), max(px, ex), min(py, ey), max(py, ey)
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    for b in ALL_BOXES:
+        if b is box or b[2] < lo_x or b[0] > hi_x or b[3] < lo_y or b[1] > hi_y:
+            continue
+        if b[0] <= cx <= b[2] and b[1] <= cy <= b[3]:
+            continue          # a big area that contains this booth
+        if b[0] <= px <= b[2] and b[1] <= py <= b[3]:
+            continue          # the pit's own booth: already costed in _where
+        if _seg_hits(px, py, ex, ey, (b[0] + 0.05, b[1] + 0.05, b[2] - 0.05, b[3] - 0.05)):
+            cost += OTHER
+    for t in NAME_BOXES:
+        if not (t[2] < lo_x or t[0] > hi_x or t[3] < lo_y or t[1] > hi_y) and _seg_hits(px, py, ex, ey, t):
+            cost += 1.0
+    return cost
+
+
+def _where(px, py, box):
+    dx = max(box[0] - px, 0, px - box[2])
+    dy = max(box[1] - py, 0, py - box[3])
+    d = math.hypot(dx, dy)
+    if d == 0:
+        return d, 'in the booth', 0.0
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    for b in ALL_BOXES:
+        if b is box or (b[0] <= cx <= b[2] and b[1] <= cy <= b[3]):
+            continue          # the booth itself, or a big area that contains it
+        if b[0] <= px <= b[2] and b[1] <= py <= b[3]:
+            return d, 'under another booth', OTHER
+    return d, 'aisle', AISLE
+
+
+pairs = []
+for i, (bname, box, tok) in enumerate(MAINS):
+    if 'placed' not in tok:
+        continue
+    for j, sp in enumerate(SUBPITS):
+        d, kind, extra = _where(sp[1], sp[2], box)
+        if d < 20:
+            ex, ey = _end_point(sp[1], sp[2], tok['placed'])
+            extra += _crossings(sp[1], sp[2], ex, ey, box)
+            extra += 0.25 * math.hypot(ex - sp[1], ey - sp[2])     # shorter lines first
+            if any(r[0] - 0.25 < sp[1] < r[2] + 0.25 and r[1] - 0.25 < sp[2] < r[3] + 0.25 for r in PLACED):
+                extra += 2.0                                 # the pit circle would sit on a label or symbol
+            pairs.append((d + extra, i, j, d, kind))
+pairs.sort()
+taken_m, taken_p, chosen = set(), set(), {}
+for cost, i, j, d, kind in pairs:
+    if i in taken_m or j in taken_p:
+        continue
+    taken_m.add(i); taken_p.add(j); chosen[i] = (j, d, kind)
+
+report['mains'] = []
+for i, (bname, box, tok) in enumerate(MAINS):
+    if i not in chosen:
+        report['mains'].append([bname, tok['text'], None, None, 'no pit found'])
+        continue
+    j, d, kind = chosen[i]
+    name_, px, py = SUBPITS[j][:3]
+    lay = tok['main']['layer']
+    R = 0.22
+    msp.add_circle((px, py), R, dxfattribs={'layer': lay})
+    ex, ey = _end_point(px, py, tok['placed'])      # the nearest point of the label's box
+    L = math.hypot(ex - px, ey - py)
+    if L > R:
+        sx, sy = px + (ex - px) * R / L, py + (ey - py) * R / L
+        msp.add_line((sx, sy), (ex, ey), dxfattribs={'layer': lay})
+    report['mains'].append([bname, tok['text'], name_, round(d, 1), kind])
 
 # fills go to the back
 order = dict(msp.get_redraw_order())
@@ -470,6 +633,7 @@ msp.set_redraw_order(order)
 doc.saveas(out)
 json.dump(report, open(rjson, 'w'), ensure_ascii=False, indent=1)
 report['names_shrunk'] = NAMES_SHRUNK
+print('mains', len(MAINS), 'pits by kind', dict(__import__('collections').Counter(m[4] for m in report['mains'])))
 print('size texts removed', sizes_removed, 'name texts restyled', restyled, 'names shrunk to fit', NAMES_SHRUNK)
 print('drawn', len(report['drawn']), 'fills', len(fills), 'not on plan', len(report['not_on_plan']),
       'no symbol', report['no_symbol'], 'tight', [d for d in report['drawn'] if not d[3] or d[2] < 1])
