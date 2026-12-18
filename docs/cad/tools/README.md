@@ -23,6 +23,9 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
   the pit dots, and deletes the dimensions. `report.json` → `mains` lists booth, label, pit, distance, where.
   Socket 15Amp is a main too (`15/s` + its symbol). Touching STD booths with STD items form groups that get our
   own green mains (`30/s`, plus `15/s` for 4+ booths); `report.json` → `ncc_groups` lists them and the host booth.
+  Green 24-hour sockets: one green `15/s[24]` per island for up to 3 (`report.json` → `h24_islands`). `+Set` is a
+  row joined under the booth's own main (`SETROW`). At most 5 mains / 200 A per sub-pit (`PIT_MAX_MAINS`,
+  `PIT_MAX_AMPS`): `split_mains` splits a booth's mains into blocks on different pits.
 - `check_ele.py` reads only the finished DXF and must print `problems 0` before the plan is sent.
 - New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`, `ELE-MAIN`, `ELE-NCC` (dark green), `ELE-DESIGN` (red frame of a booth with an installation drawing). Symbol blocks come from
   `../make_symbol_blocks.py`.

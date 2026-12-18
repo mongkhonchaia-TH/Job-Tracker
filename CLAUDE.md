@@ -78,7 +78,9 @@ When the owner talks about pits (หลุม) such as `4D2`, about an event flo
 - how to read the ELE Summary order sheet (.xls) and which symbol each column becomes.
 - the owner's drawing rules for mains: one label per main, lines from pits, Socket 15Amp, 24-hour sockets by the
   colour of their symbol, green NCC mains per STD group, dark-green symbols, a red frame and name for a booth with an
-  installation drawing, and mains inside the booth or else in the aisle in front of it. The tools are in `docs/cad/tools/` (`draw_ele.py`, then `check_ele.py` must print `problems 0`).
+  installation drawing, and mains inside the booth or else in the aisle in front of it; green 24-hour sockets one main per island of up to 3,
+  `+Set` under the booth's own main, at most 5 mains (and 200 A, to confirm) per sub-pit, bigger water symbols.
+  Every plan that comes with an ELE Excel: the Excel is the source of truth, apply every rule, check in detail. The tools are in `docs/cad/tools/` (`draw_ele.py`, then `check_ele.py` must print `problems 0`).
 
 ## Talking with the owner
 

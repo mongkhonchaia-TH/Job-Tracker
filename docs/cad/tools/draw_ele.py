@@ -99,6 +99,7 @@ ALIAS = {
 S = 0.085           # block scale: CE circle radius 3.0 on the legend -> 0.26 m (circle 2.6 mm on paper)
 TH = 0.28           # quantity numbers: 1.4 mm capitals on paper
 LH = 0.38           # breaker labels: 1.9 mm on paper (owner 2026-12-18: "a little bigger" than 1.6 mm)
+SYM_ZOOM = {'WD_SINK': 1.6, 'WD_SUPPLY': 1.6}   # water symbols drawn bigger, easier to see (owner 2026-12-18)
 K_STEPS = [1.0, 0.92, 0.85, 0.8]   # allowed shrink when a booth is crowded; never below 0.8
 
 BLOCK_OF = {
@@ -331,14 +332,15 @@ def sym_token(block, qty, show_qty, prefix=None):
     """A symbol with its quantity.  prefix: blue breaker text written before it (Socket 15Amp -> "15/s" + symbol,
     owner 2026-12-18)."""
     ex = BEXT[block]
-    bw, bh = (ex[2] - ex[0]) * S, (ex[3] - ex[1]) * S
+    S_ = S * SYM_ZOOM.get(block, 1.0)
+    bw, bh = (ex[2] - ex[0]) * S_, (ex[3] - ex[1]) * S_
     label = str(qty) if show_qty else ''
     tw = text_w(label, TH) if label else 0
     pw = text_w(prefix, LH) + 0.05 if prefix else 0
     w = pw + bw + (0.05 + tw if label else 0)
 
     def draw(x0, cy, k, block=block, ex=ex, label=label):
-        s = S * k
+        s = S_ * k
         if prefix:
             t = msp.add_mtext(prefix, dxfattribs={'layer': 'ELE-SYMBOL', 'style': 'ELE_ARIAL', 'char_height': LH * k,
                                                    'color': 5})
@@ -475,12 +477,17 @@ def _sym_wh(sym):
     return (ex[2] - ex[0]) * S, (ex[3] - ex[1]) * S
 
 
+SETROW = '+SET'      # marks a "+Set dd" row in a mains list: drawn right under the main before it
+
+
 def block_spec(mains, set_row, split_dates):
     """Rows of the mains block, top to bottom: (parts, height, is_main, indent, symbol).  A main is (parts, symbol):
     the symbol (Socket 15Amp, owner 2026-12-18) is drawn right after its "15/s"."""
     rows = []
     for parts, sym in mains:
-        if split_dates and len(parts) == 1 and parts[0][0].startswith('Set') and ' ' in parts[0][0]:
+        if sym == SETROW:                               # "+Set dd" under the main it is joined to
+            rows.append((parts, SH, False, 0.4 * LH, None))
+        elif split_dates and len(parts) == 1 and parts[0][0].startswith('Set') and ' ' in parts[0][0]:
             a, b = parts[0][0].split(' ', 1)
             rows.append(([(a, parts[0][1])], LH, True, 0.0, None))
             rows.append(([(b, parts[0][1])], SH, False, 0.4 * LH, None))
@@ -824,14 +831,14 @@ def layout_booth(box, tb, spec_variants, sym_toks, pits, outer_ok=True):
     return None, False, None, False
 
 
-def tokens_for(e, ncc=()):
+def tokens_for(e, ncc=(), n24=0):
     """The booth's mains (one per breaker, owner 2026-12-18: two 15/s are two labels, never "15/s x2"), the
-    +Set row, and the symbol tokens.  ncc: our own green mains for the booth's STD group, drawn first."""
+    +Set row, and the symbol tokens.  ncc: our own green mains for the booth's STD group, drawn first.
+    n24: green "15/s[24]" mains of the booth's island drawn in this booth (see H24 below)."""
     toks, notes = [], []
     items = e['items']
-    has_breaker = any(g in ('PWR', 'LIG') for g, _, _ in items)
     d = days(e['date'])
-    mains, set_row = [(list(p), None) for p in ncc], None
+    mains = [(list(p), None) for p in ncc]
     for g, hdr, q in items:
         if g in ('PWR', 'LIG'):
             txt, h24 = breaker(hdr)
@@ -840,34 +847,39 @@ def tokens_for(e, ncc=()):
                 parts.append(('[24]', 1))
             for _ in range(max(1, int(q or 1))):
                 mains.append((list(parts), None))
-    # sockets drawn as mains, one per socket, each with a line from a pit (owner 2026-12-18):
-    #   Socket 24 Hrs. (green symbol)        -> one green "15/s[24]" for up to 3 sockets, no symbol
+    # sockets drawn as mains, each with a line from a pit (owner 2026-12-18):
+    #   Socket 24 Hrs. (green symbol)        -> green "15/s[24]", one per island of up to 3 sockets, no symbol
     #   Socket15A 24 Hrs. 2รู (blue symbol)  -> blue "15/s" + its symbol, one per socket
-    #   Socket 15Amp                         -> blue "15/s" + its symbol
-    n24 = sum(max(1, int(q or 1)) for g, hdr, q in items if BLOCK_OF.get((g, hdr)) == 'SOCKET_24H')
-    for _ in range(-(-n24 // 3)):      # one main for up to 3 sockets (owner 2026-12-18); more than 3: one per 3
+    #   Socket 15Amp                         -> blue "15/s" + its symbol, one per socket
+    for _ in range(n24):
         mains.append(([('15/s', NCC_ACI), ('[24]', 1)], None))   # "[24]" in red (owner 2026-12-18)
     for g, hdr, q in items:
         blk = BLOCK_OF.get((g, hdr))
         if blk in ('SOCKET_15A_24H_2P', 'SOCKET_15A'):
             for _ in range(max(1, int(q or 1))):
                 mains.append(([('15/s', 5)], blk))
+    # construction power (owner 2026-12-18): a booth with a main of its own (a blue or red breaker, or a blue
+    # 15/s socket main; not our green ones) gets "+Set dd" joined under that main, a Power main of the Set's own
+    # size first (Set 30/s -> a 30/s Power main); a booth with none gets its own "Set15/s dd" main.
     sets = [(hdr, q) for g, hdr, q in items if g == 'SET']
+    own = [i for i, (parts, sym) in enumerate(mains) if parts[0][1] in (1, 5)]
     if sets:
         if d is None:
             notes.append('ไฟก่อสร้างไม่มีวันที่: %r' % e['date'])
-        if has_breaker:
-            set_row = '+Set %s' % (d or '?')
+        if own:
+            want = breaker(sets[0][0])[0]
+            pwr = [i for i in own if mains[i][0][0][1] == 5 and mains[i][1] is None]
+            lig = [i for i in own if mains[i][0][0][1] == 1]
+            at = next((i for i in pwr if mains[i][0][0][0] == want), None)
+            if at is None:
+                at = (pwr or lig or own)[0]
+            mains.insert(at + 1, ([('+Set %s' % (d or '?'), 1)], SETROW))
         else:
             for hdr, q in sets:
                 txt, _ = breaker(hdr)
                 for _ in range(max(1, int(q or 1))):
                     mains.append(([('Set%s %s' % (txt, d or '?'), 1)], None))
-    specs = []
-    if mains:
-        specs = [block_spec(mains, set_row, False)]
-        if not has_breaker:
-            specs.append(block_spec(mains, set_row, True))   # "Set15/s" over its dates, for narrow booths
+    split_ok = bool(mains) and not own
     tone = colour_note(e['date'])
     for g, hdr, q in items:
         q = int(q) if isinstance(q, (int, float)) else q
@@ -891,7 +903,13 @@ def tokens_for(e, ncc=()):
             toks.append(sym_token(blk, q, q != 1))
         else:
             report['no_symbol'].append([e['booth'], g, hdr, q])
-    return mains, specs, toks, notes
+    return mains, split_ok, toks, notes
+
+
+def specs_for(mains, split_ok):
+    """The block layouts to try for a set of mains: as is, and (a booth with only Set mains) the dates of each
+    "Set15/s" on a row of their own, for narrow booths."""
+    return [block_spec(mains, None, False)] + ([block_spec(mains, None, True)] if split_ok else [])
 
 
 # ---- our own mains (NCC, green) for the STD booths, owner 2026-12-18: STD booths with STD items that touch
@@ -952,18 +970,108 @@ for grp in sorted(STD_GROUPS.values(), key=lambda g: g[0]):
         report['ncc_groups'].append({'booths': sorted(grp), 'host': order_[0], 'mains': [m[0][0] for m in green]})
 
 
+# ---- green 24-hour sockets (Socket 24 Hrs., green symbol), owner 2026-12-18: counted per island of touching
+# STD booths (the same groups as above; a booth in no group is an island of its own).  Up to 3 sockets in the
+# island -> one green "15/s[24]"; more -> one per 3 sockets.  Drawn in the island's booth with the most of them
+# (a tie: the best pit). ----
+_n24 = {}
+for e in E:
+    pname = ALIAS.get(e['booth'], e['booth'])
+    if B.get(pname, {}).get('box'):
+        n = sum(max(1, int(q or 1)) for g, hdr, q in e['items'] if BLOCK_OF.get((g, hdr)) == 'SOCKET_24H')
+        if n:
+            _n24[pname] = _n24.get(pname, 0) + n
+H24 = {}             # host booth -> number of green 15/s[24] mains drawn there
+report['h24_islands'] = []
+_isl = {}
+for pname, n in _n24.items():
+    _isl.setdefault(_root(pname) if pname in STD_BOOTH else pname, []).append(pname)
+for members in sorted(_isl.values()):
+    n = sum(_n24[m] for m in members)
+    def _h24_key(m):
+        ch = pit_choices(B[m]['box'])
+        return (-_n24[m], ch[0][0] if ch else 1e9, m)
+    host = min(members, key=_h24_key)
+    H24[host] = -(-n // 3)
+    report['h24_islands'].append({'booths': sorted(members), 'sockets': n, 'host': host, 'mains': H24[host]})
+
+
+# ---- pits (owner 2026-12-18): no more than 5 mains up one sub-pit; big mains are spread over pits (3 x 100/T
+# all at 16A3 -> one stays, two go to 16A4).  Our reading of "big", to confirm with the owner: at most 200 A of
+# breakers per sub-pit. ----
+PIT_MAX_MAINS, PIT_MAX_AMPS = 5, 200
+PIT_LOAD = {}        # sub-pit -> [mains, amps]
+
+
+def amps_of(parts):
+    m = re.search(r'(\d+)/', ''.join(p[0] for p in parts))
+    return int(m.group(1)) if m else 0
+
+
+def split_mains(mains):
+    """Split a booth's mains so no block needs more than 5 mains or 200 A from its pit.  A "+Set" row stays with
+    its main.  Biggest first, each into the lightest block with room; the block with the booth's first main comes
+    first (it carries the symbols and the best pit)."""
+    units = []
+    for i, m in enumerate(mains):
+        if m[1] == SETROW and units:
+            units[-1].append(i)
+        else:
+            units.append([i])
+    cnt = len(units)
+    amps = [amps_of(mains[u[0]][0]) for u in units]
+    nb = max(1, -(-cnt // PIT_MAX_MAINS), -(-sum(amps) // PIT_MAX_AMPS))
+    while True:
+        blocks = [[] for _ in range(nb)]
+        load = [[0, 0] for _ in range(nb)]
+        ok = True
+        for j in sorted(range(cnt), key=lambda j: (-amps[j], j)):
+            room = [b for b in range(nb) if load[b][0] < PIT_MAX_MAINS and load[b][1] + amps[j] <= PIT_MAX_AMPS]
+            if not room:
+                ok = False
+                break
+            b = min(room, key=lambda b: (load[b][1], load[b][0], b))
+            blocks[b].append(j)
+            load[b][0] += 1
+            load[b][1] += amps[j]
+        if ok or nb >= cnt:
+            break
+        nb += 1
+    blocks = sorted((sorted(b) for b in blocks if b), key=lambda b: b[0])
+    return [[mains[i] for j in b for i in units[j]] for b in blocks]
+
+
+def _pit_fits(pit, mains):
+    real = [m for m in mains if m[1] != SETROW]
+    c, a = PIT_LOAD.get(pit, (0, 0))
+    return c + len(real) <= PIT_MAX_MAINS and a + sum(amps_of(m[0]) for m in real) <= PIT_MAX_AMPS
+
+
 def record_mains(name, mains, pit, info_pit):
     c = info_pit[pit[0]]
     PIT_USED[pit[0]].append(name)
-    for parts, _ in mains:
+    load = PIT_LOAD.setdefault(pit[0], [0, 0])
+    for parts, sym in mains:
+        if sym == SETROW:
+            continue
+        load[0] += 1
+        load[1] += amps_of(parts)
         MAINS.append((name, ''.join(p[0] for p in parts)))
         report['mains'].append([name, ''.join(p[0] for p in parts), pit[0], round(c[4], 1), c[5]])
 
 
-def near_pits(box):
-    ch = pit_choices(box)
+def near_pits(box, mains=(), skip=()):
+    """The best sub-pit for the booth and any nearly as good, leaving out pits that are full (5 mains / 200 A)
+    and those in skip.  If every near pit is full, the nearest free ones.  A second block of the booth goes up
+    a free sub-pit of the same pit first (owner 2026-12-18: two 100/T from 16A3 to 16A4)."""
+    ch = [c for c in pit_choices(box) if c[1] not in skip and _pit_fits(c[1], mains)]
     if not ch:
         return [], {}
+    sib = {u[:-1] for u in skip}
+    if any(c[1][:-1] in sib for c in ch):
+        best = ch[0][0]
+        ch = sorted(ch, key=lambda c: (c[1][:-1] not in sib, c[0]))
+        ch = [(min(c[0], best),) + tuple(c[1:]) if c[1][:-1] in sib else c for c in ch]
     return [(c[1], c[2], c[3], c[0]) for c in ch if c[0] <= ch[0][0] + 4.5][:6], {c[1]: c for c in ch}
 
 
@@ -988,25 +1096,39 @@ for e in E:
             add_fill(box, BLUE); report['fill']['blue'].append(name)
         else:
             report['fill']['none_asked'].append([name, 'FLU %s / ปลั๊ก %s' % (flu, soc)])
-    mains, specs, toks, notes = tokens_for(e, NCC.pop(pname, ()))
+    mains, split_ok, toks, notes = tokens_for(e, NCC.pop(pname, ()), H24.pop(pname, 0))
     if notes:
         report['notes'].append([name] + notes)
-    if not specs and not toks:
+    if not mains and not toks:
         continue
-    pits = []
-    if specs:                       # the best pit, and any pit nearly as good: the layout picks between them
-        pits, info_pit = near_pits(box)
-        if not pits:
-            report['notes'].append([name, 'ไม่มีหลุมใกล้บูธ'])
-    k, ok, pit, outside = layout_booth(box, tb, specs, toks, pits)
-    report['drawn'].append([name, len(toks) + len(mains), round(k, 2) if k else None, ok])
-    if not ok:
-        report['notes'].append([name, 'ที่ในบูธไม่พอ วางไม่ครบ'])
-        continue
-    if outside:
-        report['notes'].append([name, 'วางบางส่วนไว้นอกบูธ (หน้าบูธ)'])
-    if pit:
-        record_mains(name, mains, pit, info_pit)
+    chunks = split_mains(mains) if mains else [[]]
+    if len(chunks) > 1:
+        report['notes'].append([name, 'เมนแบ่งขึ้น %d หลุม (หลุมละไม่เกิน 5 เมน / 200A)' % len(chunks)])
+    used, all_ok, kmin = [], True, None
+    for ci, chunk in enumerate(chunks):
+        pits, info_pit = [], {}
+        if chunk:                   # the best pit, and any pit nearly as good: the layout picks between them
+            pits, info_pit = near_pits(box, chunk, used)
+            if not pits:
+                report['notes'].append([name, 'ไม่มีหลุมใกล้บูธ'])
+        ok = False
+        sib = [p_ for p_ in pits if p_[0][:-1] in {u[:-1] for u in used}]
+        if sib:                     # a second block: the same pit's other sub-pits first, inside the booth only
+            k, ok, pit, outside = layout_booth(box, tb, specs_for(chunk, split_ok), [], sib, outer_ok=False)
+        if not ok:
+            k, ok, pit, outside = layout_booth(box, tb, specs_for(chunk, split_ok) if chunk else [],
+                                               toks if ci == 0 else [], pits)
+        if not ok:
+            all_ok = False
+            report['notes'].append([name, 'ที่ในบูธไม่พอ วางไม่ครบ'])
+            break
+        kmin = k if kmin is None else min(kmin, k)
+        if outside:
+            report['notes'].append([name, 'วางบางส่วนไว้นอกบูธ (หน้าบูธ)'])
+        if pit:
+            record_mains(name, chunk, pit, info_pit)
+            used.append(pit[0])
+    report['drawn'].append([name, len(toks) + len(mains), round(kmin, 2) if kmin else None, all_ok])
 
 # the green labels of the groups left for last: in the first booth of the group where they fit inside, else in
 # front of the first one
@@ -1015,7 +1137,7 @@ for grp, green, idle in NCC_LATER:
     specs = [block_spec(mains, None, False)]
     for i, n in enumerate(idle + idle[:1]):
         box = B[n]['box']
-        pits, info_pit = near_pits(box)
+        pits, info_pit = near_pits(box, mains)
         k, ok, pit, outside = layout_booth(box, names_in(box), specs, [], pits, outer_ok=i == len(idle))
         if ok:
             break
@@ -1074,6 +1196,8 @@ print('booths with an installation drawing (red frame)', len(report['design']), 
       [d[0] for d in report['design'] if not d[1]])
 print('STD groups', len(report['ncc_groups']), 'green mains', sum(len(g['mains']) for g in report['ncc_groups']),
       'by size', sorted(__import__('collections').Counter(len(g['booths']) for g in report['ncc_groups']).items()))
+print('green 24 h islands', [(g['host'], g['sockets'], g['mains']) for g in report['h24_islands']],
+      'busiest pits', sorted(PIT_LOAD.items(), key=lambda kv: -kv[1][0])[:4])
 print('mains', len(MAINS), 'pits by kind', dict(__import__('collections').Counter(m[4] for m in report['mains'])))
 print('size texts removed', sizes_removed, 'name texts restyled', restyled, 'names shrunk to fit', NAMES_SHRUNK)
 print('drawn', len(report['drawn']), 'fills', len(fills), 'not on plan', len(report['not_on_plan']),
