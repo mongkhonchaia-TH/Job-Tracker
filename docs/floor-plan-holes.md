@@ -242,9 +242,18 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   and `Set15/s 23`.
 - **B04**: CE10, a Socket 24 Hrs., a Socket 15Amp, blue `15/s` and `15/s[24]`.
 
-**Next (owner, 2026-12-16):** the owner will send the Coffee & Rice Fest plan as DXF the next day. Then draw 3–5
-booths for the owner to check first, and do the whole event only after that. The ELE Summary file was only an upload
-in this session, so ask the owner to send it again.
+**Booth fill colours for STD booths (owner, 2026-12-18):**
+
+- A STD booth with **ฟลู 2 + ปลั๊ก 1** (the 3x3 standard) gets a **light yellow** fill. The yellow comes from the
+  legend sheet: RGB 247,245,176.
+- A STD booth with **ฟลู 1 + ปลั๊ก 1** (the 2x2 standard) gets a **light blue** fill. The legend has no blue, so
+  RGB 189,228,250 was chosen; not yet confirmed by the owner.
+- An **R** booth (raw space, พื้นที่เปล่า) gets **no fill**, even if its row lists STD items.
+- Fills go on layer `ELE-STD-FILL`, behind everything (draw order), so booth names stay readable.
+
+**Done (2026-12-18):** the owner sent "TCF x R_Floor plan-261211.dxf" and the ELE Summary again and said to do
+the whole event. The scripts are in `docs/cad/tools/` (see the README there); the ELE file is not kept in the repo
+because it lists customer companies.
 
 About the spotlights, the owner explained that **S.P. 9W (S) has short legs (ขาสั้น) and (A) has long legs (ขายาว)**.
 I take these as "Spotlight standard" and "Spotlight with arm" on the legend.

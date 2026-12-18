@@ -1,0 +1,20 @@
+# Drawing an ELE Summary onto an event plan
+
+Used for Coffee & Rice Fest (TCF x R, 2026-12-18). Needs Python with `ezdxf`, `openpyxl` and `numpy`
+(`matplotlib` for `rplan.py`). Convert the ELE `.xls` to `.xlsx` first (LibreOffice).
+
+```bash
+python texts.py  plan.dxf texts.json                 # 1. every text on the plan
+python booths.py plan.dxf texts.json booths.json     # 2. each booth's box (from layer เลขบูธ) and its name texts
+python ele.py    ele.xlsx ele.json                   # 3. the ELE Summary rows
+python draw_ele.py plan.dxf booths.json ele.json out.dxf report.json   # 4. draw
+python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a region, 30 px per metre
+```
+
+- `draw_ele.py` follows the owner's rules in `../../floor-plan-holes.md` (ELE Summary section): only add-on items,
+  one symbol + number, breaker labels in blue/red, `+Set` / `Set15/s`, STD fills yellow / light blue, no fill for R.
+- New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`. Symbol blocks come from
+  `../make_symbol_blocks.py`.
+- `ALIAS` in `draw_ele.py` maps ELE names to plan names for the central areas. It is per event: check it each time.
+- `report.json` lists booths not found on the plan, items with no symbol, and booths whose fill colour is unclear.
+  Read it and ask the owner about each one.
