@@ -9,7 +9,8 @@ booth by booth with what the ELE sheet asks for:
   * breaker text (30/s, 30/T, 15/s[24]) and colour (Power blue 5, Lighting red 1)
   * "+Set dd" when the booth has its own breaker, else "Set15/s dd" once per Set
   * every main has a circle on a real sub-pit dot and a line from that circle to its label
-  * no sub-pit is used twice
+  * Socket 15Amp is a main too: "15/s" + its symbol, with a line from a pit
+  * our own green mains (NCC) per group of touching STD booths: up to 3 booths one 30/s, more a 30/s and a 15/s
 """
 import json
 import math
@@ -78,6 +79,11 @@ for e in E:
             toks.append(brk(h))
     sets = [(h, q) for g, h, q in it if g == 'SET']
     d = day_list(e['date'])
+    for g, h, q in it:
+        if g == 'SOC' and h == 'Socket 15A 2 ช่อง':
+            for _ in range(int(q or 1)):
+                mains.append(('15/s', 5))
+                toks.append('15/s')
     if sets and own:
         toks += ['+Set', d]
     elif sets:
@@ -101,7 +107,7 @@ def first_colour(t):
     return int(m.group(1)) if m else None
 
 
-LAY = ('ELE-POWER', 'ELE-LIGHTING')
+LAY = ('ELE-POWER', 'ELE-LIGHTING', 'ELE-NCC')
 texts = [t for t in msp.query('MTEXT TEXT') if t.dxf.layer in LAY]
 circles = [c for c in msp.query('CIRCLE') if c.dxf.layer == 'ELE-MAIN']
 lines = [((ln.dxf.start.x, ln.dxf.start.y), (ln.dxf.end.x, ln.dxf.end.y)) for ln in msp.query('LINE')
@@ -124,6 +130,24 @@ def tbox(t):
     x0 = x if ap % 3 == 1 else (x - w / 2 if ap % 3 == 2 else x - w)
     y0 = y - h if ap <= 3 else (y - h / 2 if ap <= 6 else y)
     return (x0, y0 - 0.1 * h, x0 + w, y0 + 1.1 * h)
+
+
+from ezdxf import bbox as _bbox  # noqa: E402
+
+SOCK = []
+for ins in msp.query('INSERT'):
+    if ins.dxf.layer == 'ELE-SYMBOL' and ins.dxf.name == 'SOCKET_15A':
+        bb = _bbox.extents([ins], fast=True)
+        SOCK.append((bb.extmin.x, bb.extmin.y, bb.extmax.x, bb.extmax.y))
+
+
+def with_socket(b):
+    """A "15/s" label and the Socket 15Amp symbol right after it are one main."""
+    cy = (b[1] + b[3]) / 2
+    for s_ in SOCK:
+        if 0 <= s_[0] - b[2] < 0.2 and abs((s_[1] + s_[3]) / 2 - cy) < 0.12:
+            return (b[0], b[1], s_[2], b[3]), s_
+    return b, None
 
 
 TB = [(t, tbox(t)) for t in texts]
@@ -151,10 +175,14 @@ SUB = {(round(x, 2), round(y, 2)): name for name, x, y, _ in PITS.read_pits(msp)
 problems = []
 got = {n: {'toks': [], 'mains': [], 'outside': []} for n in expect}
 
+GREEN = []          # (text, box) of our own green mains: checked per STD group below
 for t, b in TB:
     cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
-    n, inside = owner(cx, cy)
     s = plain(t)
+    if t.dxf.layer == 'ELE-NCC' or first_colour(t) == 3:
+        GREEN.append((t, b))
+        continue
+    n, inside = owner(cx, cy)
     if re.search(r'[x×\*]\s*\d', s):
         problems.append([n, 'label with a multiplier', s])
     got[n]['toks'] += s.split()
@@ -197,7 +225,9 @@ for c in circles:
             comp_pit.setdefault(find(i), set()).add(pit)
 
 pit_booths = {}
+green_got = []
 for t, b in TB:
+    b, _ = with_socket(b)
     cy = (b[1] + b[3]) / 2
     ticks = [i for i, (a_, b_) in enumerate(lines) if abs(a_[1] - b_[1]) < 1e-6 and abs(a_[1] - cy) < 0.08
              and any(abs(q[0] - b[0]) < 0.12 or abs(q[0] - b[2]) < 0.12 for q in (a_, b_))]
@@ -205,6 +235,12 @@ for t, b in TB:
         continue                      # "+Set 22,23" or a dates row: not a main
     n, _ = owner((b[0] + b[2]) / 2, cy)
     pits_ = comp_pit.get(find(ticks[0]), set())
+    if t.dxf.layer == 'ELE-NCC' or first_colour(t) == 3:
+        if len(pits_) == 1:
+            green_got.append((plain(t), (b[0] + b[2]) / 2, cy, next(iter(pits_))))
+        else:
+            problems.append(['?', 'green main not joined to exactly one pit', plain(t), sorted(pits_)])
+        continue
     if len(pits_) != 1:
         problems.append([n, 'main label not joined to exactly one pit', plain(t), sorted(pits_)])
         continue
@@ -214,7 +250,6 @@ for t, b in TB:
     got[n]['mains'].append((head, first_colour(t), pit, 0))
 
 # ---- nothing may cover a pit dot or a booth name (owner, 2026-12-18) ----
-from ezdxf import bbox as _bbox  # noqa: E402
 DOTS = {(round(c.dxf.center.x, 3), round(c.dxf.center.y, 3)) for c in msp.query('CIRCLE')
         if c.dxf.layer == PITS.PIT_LAYER and c.dxf.radius < 0.2}
 ele_boxes = [(plain(t), b) for t, b in TB]
@@ -246,21 +281,17 @@ for what, b in ele_boxes:
     for nm, nb in names:
         if b[0] < nb[2] - 0.02 and nb[0] + 0.02 < b[2] and b[1] < nb[3] - 0.02 and nb[1] + 0.02 < b[3]:
             problems.append(['?', 'equipment on a booth name', what, nm])
-# ---- Socket 15Amp is written "15/s" + its symbol (owner, 2026-12-18) ----
+# ---- Socket 15Amp is a main: blue "15/s" + its symbol, ticked and joined to a pit (owner, 2026-12-18) ----
 want_soc = Counter()
 for e in E:
     pname = ALIAS.get(e['booth'], e['booth'])
     if pname in B and B[pname].get('box'):
-        want_soc[pname] += sum(1 for g, h, q in e['items'] if g == 'SOC' and h == 'Socket 15A 2 ช่อง')
-soc_txt = [tbox(t) for t in msp.query('MTEXT') if t.dxf.layer == 'ELE-SYMBOL' and plain(t) == '15/s']
+        want_soc[pname] += sum(int(q or 1) for g, h, q in e['items'] if g == 'SOC' and h == 'Socket 15A 2 ช่อง')
+soc_txt = [b for t, b in TB if t.dxf.layer == 'ELE-POWER' and plain(t) == '15/s']
 got_soc = Counter()
-for ins in msp.query('INSERT'):
-    if ins.dxf.layer != 'ELE-SYMBOL' or ins.dxf.name != 'SOCKET_15A':
-        continue
-    bb = _bbox.extents([ins], fast=True)
-    x0, cy = bb.extmin.x, (bb.extmin.y + bb.extmax.y) / 2
-    cx_ = (bb.extmin.x + bb.extmax.x) / 2
-    hit = [b for b in soc_txt if abs(b[2] - x0) < 0.2 and abs((b[1] + b[3]) / 2 - cy) < 0.12]
+for x0, y0, x1, y1 in SOCK:
+    cy, cx_ = (y0 + y1) / 2, (x0 + x1) / 2
+    hit = [b for b in soc_txt if 0 <= x0 - b[2] < 0.2 and abs((b[1] + b[3]) / 2 - cy) < 0.12]
     bn = [n for n, v in B.items() if v.get('box') and _contains_pt(v['box'], cx_, cy)]
     if bn:
         bn = min(bn, key=lambda n: (B[n]['box'][2] - B[n]['box'][0]) * (B[n]['box'][3] - B[n]['box'][1]))
@@ -270,10 +301,46 @@ for ins in msp.query('INSERT'):
             bn = '?'
     got_soc[bn] += 1
     if not hit:
-        problems.append([bn, 'Socket 15Amp without "15/s" before it', (round(x0, 2), round(cy, 2))])
+        problems.append([bn, 'Socket 15Amp without a blue "15/s" main before it', (round(x0, 2), round(cy, 2))])
 for n in set(want_soc) | set(got_soc):
     if want_soc[n] != got_soc[n]:
         problems.append([n, 'Socket 15Amp count', want_soc[n], got_soc[n]])
+
+# ---- our own green mains: one group = STD booths with STD items that touch (own grouping, not draw_ele's) ----
+std = {}
+for e in E:
+    pname = ALIAS.get(e['booth'], e['booth'])
+    if e['status'] == 'STD' and pname in B and B[pname].get('box') and any(g == 'STD' and q for g, _, q in e['items']):
+        std[pname] = B[pname]['box']
+
+
+def touch(a, b):
+    ox, oy = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    return ((abs(a[2] - b[0]) < 0.05 or abs(b[2] - a[0]) < 0.05) and oy > 0.1) or \
+           ((abs(a[3] - b[1]) < 0.05 or abs(b[3] - a[1]) < 0.05) and ox > 0.1)
+
+
+grp_of = {n: {n} for n in std}
+for a in std:
+    for b_ in std:
+        if a < b_ and touch(std[a], std[b_]) and grp_of[a] is not grp_of[b_]:
+            merged = grp_of[a] | grp_of[b_]
+            for n in merged:
+                grp_of[n] = merged
+groups = {frozenset(g) for g in grp_of.values()}
+green_by_group = {g: [] for g in groups}
+for txt, x, y, pit in green_got:
+    inside = [g for g in groups if any(_contains_pt(std[n], x, y) for n in g)]
+    if len(inside) != 1:
+        problems.append(['?', 'green main not inside an STD group booth', txt, (round(x, 2), round(y, 2))])
+        continue
+    green_by_group[inside[0]].append(txt)
+for g in groups:
+    want = ['15/s', '30/s'] if len(g) > 3 else ['30/s']
+    if sorted(green_by_group[g]) != want:
+        problems.append([sorted(g)[0], 'green mains of STD group (%d booths)' % len(g), want, sorted(green_by_group[g])])
+if len(green_got) != len(GREEN):
+    problems.append(['?', 'green labels that are not mains', len(GREEN) - len(green_got)])
 dims = len(msp.query('DIMENSION'))
 if dims:
     problems.append(['?', 'dimensions left on the plan', dims])
@@ -294,6 +361,7 @@ for n, x in sorted(expect.items()):
 json.dump({'problems': problems, 'booths': rows}, open(out_p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print('booths with mains', len(rows), 'ok', sum(r['ok'] for r in rows), 'mains', sum(len(r['mains']) for r in rows),
       'pits used', len(circles), 'shared by several booths', {p: sorted(b) for p, b in pit_booths.items() if len(b) > 1},
-      'dimensions', dims, 'socket 15A with 15/s', sum(got_soc.values()), 'problems', len(problems))
+      'dimensions', dims, 'socket 15A with 15/s', sum(got_soc.values()),
+      'STD groups', len(groups), 'green mains', len(green_got), 'problems', len(problems))
 for p in problems:
     print(p)

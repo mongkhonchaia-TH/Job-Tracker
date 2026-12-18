@@ -20,7 +20,8 @@ B = json.load(open(bjson))
 E = json.load(open(ejson))
 
 # ---------------- layers, style, colours ----------------
-for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', 3), ('ELE-POWER', 5), ('ELE-LIGHTING', 1), ('ELE-MAIN', 5)]:
+for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', 3), ('ELE-POWER', 5), ('ELE-LIGHTING', 1), ('ELE-MAIN', 5),
+                  ('ELE-NCC', 3)]:
     if name not in doc.layers:
         doc.layers.add(name, color=aci)
 doc.layers.get('ELE-MAIN').dxf.lineweight = 35      # main lines: blue, 0.35 mm, as on the owner's plans
@@ -448,20 +449,28 @@ def obstacles_near(region, own_box, outside):
 
 
 # ---------------- the mains block: labels stacked, a comb line, one line to a pit ----------------
+def _sym_wh(sym):
+    ex = BEXT[sym]
+    return (ex[2] - ex[0]) * S, (ex[3] - ex[1]) * S
+
+
 def block_spec(mains, set_row, split_dates):
-    """Rows of the mains block, top to bottom: (parts, height, is_main, indent)."""
+    """Rows of the mains block, top to bottom: (parts, height, is_main, indent, symbol).  A main is (parts, symbol):
+    the symbol (Socket 15Amp, owner 2026-12-18) is drawn right after its "15/s"."""
     rows = []
-    for parts in mains:
+    for parts, sym in mains:
         if split_dates and len(parts) == 1 and parts[0][0].startswith('Set') and ' ' in parts[0][0]:
             a, b = parts[0][0].split(' ', 1)
-            rows.append(([(a, parts[0][1])], LH, True, 0.0))
-            rows.append(([(b, parts[0][1])], SH, False, 0.4 * LH))
+            rows.append(([(a, parts[0][1])], LH, True, 0.0, None))
+            rows.append(([(b, parts[0][1])], SH, False, 0.4 * LH, None))
         else:
-            rows.append((parts, LH, True, 0.0))
+            rows.append((parts, LH, True, 0.0, sym))
     if set_row:
-        rows.append(([(set_row, 1)], SH, False, 0.4 * LH))
-    widths = [ind + text_w(''.join(p[0] for p in parts), h) for parts, h, _, ind in rows]
-    return {'rows': rows, 'widths': widths, 'w': max(widths), 'h': sum(h * 1.25 for _, h, _, _ in rows)}
+        rows.append(([(set_row, 1)], SH, False, 0.4 * LH, None))
+    widths = [ind + text_w(''.join(p[0] for p in parts), h) + (0.05 + _sym_wh(sym)[0] if sym else 0)
+              for parts, h, _, ind, sym in rows]
+    rhs = [max(h * 1.25, _sym_wh(sym)[1] * 1.1 if sym else 0) for parts, h, _, _, sym in rows]
+    return {'rows': rows, 'widths': widths, 'rhs': rhs, 'w': max(widths), 'h': sum(rhs)}
 
 
 def block_geom(spec, bx, top, k, side):
@@ -470,14 +479,14 @@ def block_geom(spec, bx, top, k, side):
     lx0 = bx + SIDE * k if side == 'L' else bx
     busx = bx + BUSPAD * k if side == 'L' else bx + bw - BUSPAD * k
     y, rows = top, []
-    for (parts, h, is_main, ind), w in zip(spec['rows'], spec['widths']):
-        rh = h * 1.25 * k
+    for (parts, h, is_main, ind, sym), w, rh in zip(spec['rows'], spec['widths'], spec['rhs']):
+        rh *= k
         cy = y - rh / 2
         if side == 'L':
             x = lx0 + ind * k
         else:
             x = lx0 + (spec['w'] - w) * k + ind * k     # right-aligned against the bus
-        rows.append((parts, h * k, is_main, x, cy, (w - ind) * k))
+        rows.append((parts, h * k, is_main, x, cy, (w - ind) * k, sym))
         y -= rh
     rect = (bx, top - spec['h'] * k, bx + bw, top)
     labels = (lx0, rect[1], lx0 + spec['w'] * k, top)
@@ -487,7 +496,7 @@ def block_geom(spec, bx, top, k, side):
 def route(rows, busx, px, py):
     """The comb and the L-shaped line from the pit: along the pit's row, then up/down the bus line."""
     ticks = []
-    for parts, h, is_main, x, cy, w in rows:
+    for parts, h, is_main, x, cy, w, _ in rows:
         if is_main:
             end = x - BUSGAP * 0.5 if busx < x else x + w + BUSGAP * 0.5
             ticks.append(((busx, cy), (end, cy)))
@@ -698,11 +707,16 @@ def draw_symbols(groups, k):
 
 def draw_block(spec, cand, k, pit):
     _, bx, top, side, rows, busx, rect, segs = cand
-    for parts, h, is_main, x, cy, w in rows:
+    for parts, h, is_main, x, cy, w, sym in rows:
         content = ''.join('\\C%d;%s' % (aci, txt) for txt, aci in parts)
-        layer = 'ELE-POWER' if parts[0][1] == 5 else 'ELE-LIGHTING'
+        layer = {5: 'ELE-POWER', 3: 'ELE-NCC'}.get(parts[0][1], 'ELE-LIGHTING')
         t = msp.add_mtext(content, dxfattribs={'layer': layer, 'style': 'ELE_ARIAL', 'char_height': h})
         t.set_location((x, cy), attachment_point=MA.MIDDLE_LEFT)
+        if sym:                                         # "15/s" + the Socket 15Amp symbol
+            ex, sc = BEXT[sym], S * k
+            sx = x + text_w(''.join(p[0] for p in parts), h) + 0.05 * k
+            msp.add_blockref(sym, (sx - ex[0] * sc, cy - (ex[1] + ex[3]) / 2 * sc),
+                             dxfattribs={'layer': 'ELE-SYMBOL', 'xscale': sc, 'yscale': sc})
     PLACED.append(rect)
     for a, b in segs:
         msp.add_line(a, b, dxfattribs={'layer': 'ELE-MAIN'})
@@ -713,7 +727,7 @@ def draw_block(spec, cand, k, pit):
     PIT_USED.setdefault(name_, [])
 
 
-def layout_booth(box, tb, spec_variants, sym_toks, pits):
+def layout_booth(box, tb, spec_variants, sym_toks, pits, outer_ok=True):
     """Place the mains block and the symbols in the booth, off the names and the pit dots.  Booth first; if it
     has no room, just outside it (owner: in front of the booth is allowed then).  Returns what was drawn."""
     if tb:
@@ -724,7 +738,7 @@ def layout_booth(box, tb, spec_variants, sym_toks, pits):
     m = 0.06
     inner = (box[0] + m, box[1] + m, box[2] - m, box[3] - m)
     outer = (box[0] - 1.5, box[1] - 1.5, box[2] + 1.5, box[3] + 1.5)
-    for region, out_pen in ((inner, 0.0), (outer, 6.0)):
+    for region, out_pen in ((inner, 0.0), (outer, 6.0)) if outer_ok else ((inner, 0.0),):
         obst = obstacles_near(region, box, region is outer)
         for k in K_STEPS:
             target = (tx, ty - 0.45 * k)                # symbols: just under the booth name
@@ -737,13 +751,13 @@ def layout_booth(box, tb, spec_variants, sym_toks, pits):
             cands = []
             for spec in spec_variants:
                 for name_, px, py, pcost in pits:      # pit cost: inside the booth 0, outside more
-                    for c in block_candidates(spec, region, box, obst, (px, py), k, out_pen)[:6]:
+                    for c in block_candidates(spec, region, box, obst, (px, py), k, out_pen)[:20]:
                         cands.append((c[0] + pcost, c, spec, (name_, px, py)))
             cands.sort(key=lambda c: c[0])
             # the main labels keep their size as long as possible: shrink the symbols first
             for ks in [v for v in K_STEPS if v <= k]:
                 ts = (tx, ty - 0.45 * ks)
-                for _, c, spec, pit in cands[:12]:
+                for _, c, spec, pit in cands[:40]:
                     seg_obst = [(min(a[0], b[0]) - 0.06, min(a[1], b[1]) - 0.06, max(a[0], b[0]) + 0.06,
                                  max(a[1], b[1]) + 0.06) for a, b in c[7]]
                     g = place_symbols(sym_toks, region, box, obst + [c[6]] + seg_obst, ts, ks, out_pen)
@@ -754,14 +768,14 @@ def layout_booth(box, tb, spec_variants, sym_toks, pits):
     return None, False, None, False
 
 
-def tokens_for(e):
+def tokens_for(e, ncc=()):
     """The booth's mains (one per breaker, owner 2026-12-18: two 15/s are two labels, never "15/s x2"), the
-    +Set row, and the symbol tokens."""
+    +Set row, and the symbol tokens.  ncc: our own green mains for the booth's STD group, drawn first."""
     toks, notes = [], []
     items = e['items']
     has_breaker = any(g in ('PWR', 'LIG') for g, _, _ in items)
     d = days(e['date'])
-    mains, set_row = [], None
+    mains, set_row = [(list(p), None) for p in ncc], None
     for g, hdr, q in items:
         if g in ('PWR', 'LIG'):
             txt, h24 = breaker(hdr)
@@ -769,7 +783,11 @@ def tokens_for(e):
             if h24:
                 parts.append(('[24]', 1))
             for _ in range(max(1, int(q or 1))):
-                mains.append(list(parts))
+                mains.append((list(parts), None))
+    for g, hdr, q in items:            # Socket 15Amp: "15/s" + its symbol, a main with a line from a pit too
+        if BLOCK_OF.get((g, hdr)) == 'SOCKET_15A':
+            for _ in range(max(1, int(q or 1))):
+                mains.append(([('15/s', 5)], 'SOCKET_15A'))
     sets = [(hdr, q) for g, hdr, q in items if g == 'SET']
     if sets:
         if d is None:
@@ -780,7 +798,7 @@ def tokens_for(e):
             for hdr, q in sets:
                 txt, _ = breaker(hdr)
                 for _ in range(max(1, int(q or 1))):
-                    mains.append([('Set%s %s' % (txt, d or '?'), 1)])
+                    mains.append(([('Set%s %s' % (txt, d or '?'), 1)], None))
     specs = []
     if mains:
         specs = [block_spec(mains, set_row, False)]
@@ -803,11 +821,86 @@ def tokens_for(e):
         if g == 'AIR':
             toks.append(sym_token('COMPRESSED_AIR', q, q != 1)); continue
         blk = BLOCK_OF.get((g, hdr))
+        if blk == 'SOCKET_15A':
+            continue                   # drawn in the mains block
         if blk:
-            toks.append(sym_token(blk, q, q != 1, '15/s' if blk == 'SOCKET_15A' else None))
+            toks.append(sym_token(blk, q, q != 1))
         else:
             report['no_symbol'].append([e['booth'], g, hdr, q])
     return mains, specs, toks, notes
+
+
+# ---- our own mains (NCC, green) for the STD booths, owner 2026-12-18: STD booths with STD items that touch
+# each other form a group; a group of up to 3 booths gets one 30/s, a bigger group a 30/s and a 15/s.  They are
+# drawn in one booth of the group, best pit first (each thing of the booth's own counts as 1.5 m more to the
+# pit).  A booth with nothing of its own is preferred: those groups are drawn last, in the first such booth where
+# the labels fit inside once its neighbours are done (pit dots leave no room in some).  Otherwise they join the
+# best booth's stack. ----
+def _touch(a, b, tol=0.05):
+    ox = min(a[2], b[2]) - max(a[0], b[0])
+    oy = min(a[3], b[3]) - max(a[1], b[1])
+    if (abs(a[2] - b[0]) < tol or abs(b[2] - a[0]) < tol) and oy > 0.1:
+        return True
+    return (abs(a[3] - b[1]) < tol or abs(b[3] - a[1]) < tol) and ox > 0.1
+
+
+STD_BOOTH = {}       # plan name -> number of items
+for e in E:
+    pname = ALIAS.get(e['booth'], e['booth'])
+    info = B.get(pname)
+    if e['status'] == 'STD' and info and info.get('box') and any(g == 'STD' and q for g, _, q in e['items']):
+        busy = sum(int(q) if isinstance(q, (int, float)) and g in ('PWR', 'LIG', 'SET', 'SOC') else 1
+                   for g, _, q in e['items'] if g != 'STD')
+        STD_BOOTH[pname] = STD_BOOTH.get(pname, 0) + busy
+_names = sorted(STD_BOOTH)
+_up = {n: n for n in _names}
+
+
+def _root(n):
+    while _up[n] != n:
+        _up[n] = _up[_up[n]]
+        n = _up[n]
+    return n
+
+
+for i, a in enumerate(_names):
+    for b in _names[i + 1:]:
+        if _touch(B[a]['box'], B[b]['box']):
+            _up[_root(a)] = _root(b)
+STD_GROUPS = {}
+for n in _names:
+    STD_GROUPS.setdefault(_root(n), []).append(n)
+NCC = {}             # host booth -> its group's green mains
+NCC_LATER = []       # (group, green mains, booths with nothing of their own): drawn after all the booths
+report['ncc_groups'] = []
+for grp in sorted(STD_GROUPS.values(), key=lambda g: g[0]):
+    def _host_key(n):
+        ch = pit_choices(B[n]['box'])
+        return ((ch[0][0] if ch else 1e9) + 1.5 * STD_BOOTH[n], STD_BOOTH[n], n)
+    green = [[('30/s', 3)]] + ([[('15/s', 3)]] if len(grp) > 3 else [])
+
+    order_ = sorted(grp, key=_host_key)
+    idle = [n for n in order_ if STD_BOOTH[n] == 0]
+    if idle:                 # drawn last, when the booths around are done: the first of these with room
+        NCC_LATER.append((grp, green, idle))
+    else:                    # every booth has things of its own: the green labels join the best one's stack
+        NCC[order_[0]] = green
+        report['ncc_groups'].append({'booths': sorted(grp), 'host': order_[0], 'mains': [m[0][0] for m in green]})
+
+
+def record_mains(name, mains, pit, info_pit):
+    c = info_pit[pit[0]]
+    PIT_USED[pit[0]].append(name)
+    for parts, _ in mains:
+        MAINS.append((name, ''.join(p[0] for p in parts)))
+        report['mains'].append([name, ''.join(p[0] for p in parts), pit[0], round(c[4], 1), c[5]])
+
+
+def near_pits(box):
+    ch = pit_choices(box)
+    if not ch:
+        return [], {}
+    return [(c[1], c[2], c[3], c[0]) for c in ch if c[0] <= ch[0][0] + 4.5][:6], {c[1]: c for c in ch}
 
 
 MAINS = []          # (booth, label text) for every main drawn
@@ -831,19 +924,16 @@ for e in E:
             add_fill(box, BLUE); report['fill']['blue'].append(name)
         else:
             report['fill']['none_asked'].append([name, 'FLU %s / ปลั๊ก %s' % (flu, soc)])
-    mains, specs, toks, notes = tokens_for(e)
+    mains, specs, toks, notes = tokens_for(e, NCC.pop(pname, ()))
     if notes:
         report['notes'].append([name] + notes)
     if not specs and not toks:
         continue
     pits = []
-    if specs:
-        ch = pit_choices(box)
-        if not ch:
+    if specs:                       # the best pit, and any pit nearly as good: the layout picks between them
+        pits, info_pit = near_pits(box)
+        if not pits:
             report['notes'].append([name, 'ไม่มีหลุมใกล้บูธ'])
-        else:                       # the best pit, and any pit nearly as good: the layout picks between them
-            pits = [(c[1], c[2], c[3], c[0]) for c in ch if c[0] <= ch[0][0] + 4.5][:6]
-            info_pit = {c[1]: c for c in ch}
     k, ok, pit, outside = layout_booth(box, tb, specs, toks, pits)
     report['drawn'].append([name, len(toks) + len(mains), round(k, 2) if k else None, ok])
     if not ok:
@@ -852,11 +942,26 @@ for e in E:
     if outside:
         report['notes'].append([name, 'วางบางส่วนไว้นอกบูธ (หน้าบูธ)'])
     if pit:
-        c = info_pit[pit[0]]
-        PIT_USED[pit[0]].append(name)
-        for parts in mains:
-            MAINS.append((name, ''.join(p[0] for p in parts)))
-            report['mains'].append([name, ''.join(p[0] for p in parts), pit[0], round(c[4], 1), c[5]])
+        record_mains(name, mains, pit, info_pit)
+
+# the green labels of the groups left for last: in the first booth of the group where they fit inside, else in
+# front of the first one
+for grp, green, idle in NCC_LATER:
+    mains = [(m, None) for m in green]
+    specs = [block_spec(mains, None, False)]
+    for i, n in enumerate(idle + idle[:1]):
+        box = B[n]['box']
+        pits, info_pit = near_pits(box)
+        k, ok, pit, outside = layout_booth(box, names_in(box), specs, [], pits, outer_ok=i == len(idle))
+        if ok:
+            break
+    report['ncc_groups'].append({'booths': sorted(grp), 'host': n, 'mains': [m[0][0] for m in green]})
+    if not ok:
+        report['notes'].append([n, 'เมนของเรา (สีเขียว) วางไม่ได้'])
+        continue
+    if outside:
+        report['notes'].append([n, 'เมนของเรา (สีเขียว) วางไว้นอกบูธ (หน้าบูธ)'])
+    record_mains(n, mains, pit, info_pit)
 
 
 # fills go to the back
@@ -869,6 +974,8 @@ doc.saveas(out)
 json.dump(report, open(rjson, 'w'), ensure_ascii=False, indent=1)
 report['names_shrunk'] = NAMES_SHRUNK
 print('dimensions removed', dims_removed)
+print('STD groups', len(report['ncc_groups']), 'green mains', sum(len(g['mains']) for g in report['ncc_groups']),
+      'by size', sorted(__import__('collections').Counter(len(g['booths']) for g in report['ncc_groups']).items()))
 print('mains', len(MAINS), 'pits by kind', dict(__import__('collections').Counter(m[4] for m in report['mains'])))
 print('size texts removed', sizes_removed, 'name texts restyled', restyled, 'names shrunk to fit', NAMES_SHRUNK)
 print('drawn', len(report['drawn']), 'fills', len(fills), 'not on plan', len(report['not_on_plan']),

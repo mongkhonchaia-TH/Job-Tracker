@@ -266,8 +266,18 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
 
 - **Main labels a little bigger** (owner, 2026-12-18): 0.38 m on the plan = 1.9 mm on A3 at 1:200 (was 1.6 mm).
   In a crowded booth the symbols shrink first; the main labels keep their size as long as possible.
-- **Socket 15Amp ("Socket 15A 2 ช่อง") is written `15/s` + the Socket 15Amp symbol** (owner, 2026-12-18), with
-  the quantity after it as before (`15/s ⓶ 2`). This is a label on the symbol, not a main: no pit line.
+- **Socket 15Amp ("Socket 15A 2 ช่อง") is a main: blue `15/s` + the Socket 15Amp symbol, with a line from a pit**
+  like every other main (owner, 2026-12-18, replaces the earlier "label only, no pit line"). It sits in the booth's
+  stack with the other mains. Quantity 2 is drawn as two rows `15/s ⓶`, one per socket, following the "one label
+  per main" rule (to confirm with the owner).
+- **Our own mains (NCC) for STD booths, in green** (owner, 2026-12-18): STD booths that have STD items and touch
+  each other (share a wall) form a group.
+  - A group of **up to 3 booths**: one green `30/s`.
+  - A group of **4 or more**: a green `30/s` and a green `15/s`, always.
+  - The group's green mains are drawn once, in one booth of the group, with a line from a pit like the other mains
+    (layer `ELE-NCC`, colour 3). A booth with nothing of its own where they fit inside is preferred; otherwise they
+    join the stack of the booth with the best pit.
+  - Still to confirm with the owner: a long row of 12 or 18 booths also gets only one `30/s` + one `15/s`.
 
 - Write every main on its own line: two 15/s Power mains are `15/s` and `15/s`, **never `15/s x2`**, for every
   kind of main (Power, Lighting, `Set15/s`, 380 V, 24 h).
