@@ -828,12 +828,19 @@ def tokens_for(e, ncc=()):
                 parts.append(('[24]', 1))
             for _ in range(max(1, int(q or 1))):
                 mains.append((list(parts), None))
-    if any(BLOCK_OF.get((g, hdr)) in ('SOCKET_24H', 'SOCKET_15A_24H_2P') for g, hdr, _ in items):
-        mains.append(([('15/s', 5), ('[24]', 1)], None))   # a 24 h socket: one 15/s[24] main in this booth
-    for g, hdr, q in items:            # Socket 15Amp: "15/s" + its symbol, a main with a line from a pit too
-        if BLOCK_OF.get((g, hdr)) == 'SOCKET_15A':
+    # sockets drawn as mains, one per socket, each with a line from a pit (owner 2026-12-18):
+    #   Socket 24 Hrs. (green symbol)        -> green "15/s[24]", no symbol
+    #   Socket15A 24 Hrs. 2รู (blue symbol)  -> blue "15/s" + its symbol
+    #   Socket 15Amp                         -> blue "15/s" + its symbol
+    for g, hdr, q in items:
+        if BLOCK_OF.get((g, hdr)) == 'SOCKET_24H':
             for _ in range(max(1, int(q or 1))):
-                mains.append(([('15/s', 5)], 'SOCKET_15A'))
+                mains.append(([('15/s[24]', NCC_ACI)], None))
+    for g, hdr, q in items:
+        blk = BLOCK_OF.get((g, hdr))
+        if blk in ('SOCKET_15A_24H_2P', 'SOCKET_15A'):
+            for _ in range(max(1, int(q or 1))):
+                mains.append(([('15/s', 5)], blk))
     sets = [(hdr, q) for g, hdr, q in items if g == 'SET']
     if sets:
         if d is None:
@@ -867,7 +874,7 @@ def tokens_for(e, ncc=()):
         if g == 'AIR':
             toks.append(sym_token('COMPRESSED_AIR', q, q != 1)); continue
         blk = BLOCK_OF.get((g, hdr))
-        if blk == 'SOCKET_15A':
+        if blk in ('SOCKET_15A', 'SOCKET_15A_24H_2P', 'SOCKET_24H'):
             continue                   # drawn in the mains block
         if blk:
             toks.append(sym_token(blk, q, q != 1))

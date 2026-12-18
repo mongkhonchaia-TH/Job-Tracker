@@ -296,10 +296,15 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   (owner, 2026-12-18): right by its own booth (within 0.6 m), clearly nearer it than any other booth (by at
   least 0.1 m) so it is plain whose they are, never across its own wall, never on another booth, and off the
   pillars and fire-hose cabinets in the aisle. The same goes for symbols that have no room.
-- **24-hour socket → one blue `15/s[24]` main, with a line from a pit, in the booth that has the socket**
-  (owner, 2026-12-18). It applies to "24Hr. SOC KET" and "Socket 15A 24 Hr". One main per booth however many
-  24-hour sockets it has. The socket symbols stay as they were. A booth that also orders a 24 Hrs. Power breaker
-  (B04 at TCF x R) then has two `15/s[24]`: to confirm with the owner.
+- **24-hour sockets are mains, by the colour of their symbol** (owner, 2026-12-18; replaces the earlier "one blue
+  `15/s[24]` per booth"). Each one is drawn in its own booth, one label per socket, with a line from a pit:
+  - green symbol "Socket 24 Hrs." (ELE "24Hr. SOC KET") → a **green `15/s[24]`** main (dark green ACI 94, layer
+    `ELE-NCC`), **no symbol**;
+  - blue symbol "Socket15A 24 Hrs. 2รู" (ELE "Socket 15A 24 Hr") → a **blue `15/s` + the 24-hour socket symbol**,
+    like Socket 15Amp.
+  - A green `15/s[24]` belongs to its booth, not to the STD group's green `30/s` / `15/s`.
+  - So B04 at TCF x R has a blue `15/s[24]` (the customer's 24 Hrs. breaker) and a green `15/s[24]` (our
+    24-hour socket).
 - **Delete the dimensions** (the booth-distance measurements such as `9.09`, `5.5`, `3`): all DIMENSION
   entities.
 - Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: labels, colours, Set

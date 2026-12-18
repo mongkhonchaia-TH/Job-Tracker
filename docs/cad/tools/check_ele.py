@@ -10,7 +10,7 @@ booth by booth with what the ELE sheet asks for:
   * "+Set dd" when the booth has its own breaker, else "Set15/s dd" once per Set
   * every main has a circle on a real sub-pit dot and a line from that circle to its label
   * Socket 15Amp is a main too: "15/s" + its symbol, with a line from a pit
-  * a booth with a 24 h socket has one blue 15/s[24] main of its own
+  * Socket 24 Hrs. is a green 15/s[24] main each; Socket15A 24 Hrs. 2รู is a blue "15/s" + its symbol each
   * our own green mains (NCC, dark green ACI 94) per group of touching STD booths: up to 3 booths one 30/s, more a 30/s and a 15/s
 """
 import json
@@ -80,11 +80,13 @@ for e in E:
             toks.append(brk(h))
     sets = [(h, q) for g, h, q in it if g == 'SET']
     d = day_list(e['date'])
-    if any(g == 'SOC' and h in ('24Hr. SOC KET', 'Socket 15A 24 Hr') for g, h, q in it):
-        mains.append(('15/s[24]', 5))
-        toks.append('15/s[24]')
+    for g, h, q in it:                # Socket 24 Hrs. (green symbol): a green 15/s[24] main each
+        if g == 'SOC' and h == '24Hr. SOC KET':
+            for _ in range(int(q or 1)):
+                mains.append(('15/s[24]', 94))
+                toks.append('15/s[24]')
     for g, h, q in it:
-        if g == 'SOC' and h == 'Socket 15A 2 ช่อง':
+        if g == 'SOC' and h in ('Socket 15A 2 ช่อง', 'Socket 15A 24 Hr'):
             for _ in range(int(q or 1)):
                 mains.append(('15/s', 5))
                 toks.append('15/s')
@@ -138,11 +140,18 @@ def tbox(t):
 
 from ezdxf import bbox as _bbox  # noqa: E402
 
-SOCK = []
+SOCK, SOCK_KIND = [], []    # sockets drawn after a "15/s" main: Socket 15Amp and Socket15A 24 Hrs. 2รู
 for ins in msp.query('INSERT'):
-    if ins.dxf.layer == 'ELE-SYMBOL' and ins.dxf.name == 'SOCKET_15A':
+    if ins.dxf.layer == 'ELE-SYMBOL' and ins.dxf.name in ('SOCKET_15A', 'SOCKET_15A_24H_2P'):
         bb = _bbox.extents([ins], fast=True)
         SOCK.append((bb.extmin.x, bb.extmin.y, bb.extmax.x, bb.extmax.y))
+        SOCK_KIND.append(ins.dxf.name)
+LEFT_24H = len([i for i in msp.query('INSERT') if i.dxf.name == 'SOCKET_24H'])
+
+
+def group_green(t):
+    """A green label that is an STD group's own main (not a green 15/s[24] of a 24 h socket)."""
+    return (t.dxf.layer == 'ELE-NCC' or first_colour(t) in (3, 94)) and '[24]' not in plain(t)
 
 
 def with_socket(b):
@@ -183,9 +192,9 @@ GREEN = []          # (text, box) of our own green mains: checked per STD group 
 for t, b in TB:
     cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
     s = plain(t)
-    if t.dxf.layer == 'ELE-NCC' or first_colour(t) in (3, 94):
-        if first_colour(t) != 94:
-            problems.append(['?', 'green main not in the dark green (ACI 94)', s, first_colour(t)])
+    if (t.dxf.layer == 'ELE-NCC' or first_colour(t) in (3, 94)) and first_colour(t) != 94:
+        problems.append(['?', 'green main not in the dark green (ACI 94)', s, first_colour(t)])
+    if group_green(t):
         GREEN.append((t, b))
         continue
     n, inside = owner(cx, cy)
@@ -241,7 +250,7 @@ for t, b in TB:
         continue                      # "+Set 22,23" or a dates row: not a main
     n, _ = owner((b[0] + b[2]) / 2, cy)
     pits_ = comp_pit.get(find(ticks[0]), set())
-    if t.dxf.layer == 'ELE-NCC' or first_colour(t) in (3, 94):
+    if group_green(t):
         if len(pits_) == 1:
             green_got.append((plain(t), (b[0] + b[2]) / 2, cy, next(iter(pits_))))
         else:
@@ -292,25 +301,30 @@ want_soc = Counter()
 for e in E:
     pname = ALIAS.get(e['booth'], e['booth'])
     if pname in B and B[pname].get('box'):
-        want_soc[pname] += sum(int(q or 1) for g, h, q in e['items'] if g == 'SOC' and h == 'Socket 15A 2 ช่อง')
+        for g, h, q in e['items']:
+            if g == 'SOC' and h in ('Socket 15A 2 ช่อง', 'Socket 15A 24 Hr'):
+                want_soc[(pname, 'SOCKET_15A' if h == 'Socket 15A 2 ช่อง' else 'SOCKET_15A_24H_2P')] += int(q or 1)
 soc_txt = [b for t, b in TB if t.dxf.layer == 'ELE-POWER' and plain(t) == '15/s']
 got_soc = Counter()
-for x0, y0, x1, y1 in SOCK:
+soc_booths = {n for n, _ in want_soc}
+for (x0, y0, x1, y1), kind in zip(SOCK, SOCK_KIND):
     cy, cx_ = (y0 + y1) / 2, (x0 + x1) / 2
     hit = [b for b in soc_txt if 0 <= x0 - b[2] < 0.2 and abs((b[1] + b[3]) / 2 - cy) < 0.12]
     bn = [n for n, v in B.items() if v.get('box') and _contains_pt(v['box'], cx_, cy)]
     if bn:
         bn = min(bn, key=lambda n: (B[n]['box'][2] - B[n]['box'][0]) * (B[n]['box'][3] - B[n]['box'][1]))
     else:                             # put just outside its booth (no room inside): the nearest booth with sockets
-        bn = min(want_soc, key=lambda n: dist_box(cx_, cy, B[n]['box']) if want_soc[n] else 1e9)
+        bn = min(soc_booths, key=lambda n: dist_box(cx_, cy, B[n]['box']))
         if dist_box(cx_, cy, B[bn]['box']) > 1.5:
             bn = '?'
-    got_soc[bn] += 1
+    got_soc[(bn, kind)] += 1
     if not hit:
-        problems.append([bn, 'Socket 15Amp without a blue "15/s" main before it', (round(x0, 2), round(cy, 2))])
+        problems.append([bn, kind + ' without a blue "15/s" main before it', (round(x0, 2), round(cy, 2))])
+if LEFT_24H:
+    problems.append(['?', 'Socket 24 Hrs. symbols left (they are green 15/s[24] mains now)', LEFT_24H])
 for n in set(want_soc) | set(got_soc):
     if want_soc[n] != got_soc[n]:
-        problems.append([n, 'Socket 15Amp count', want_soc[n], got_soc[n]])
+        problems.append([n, 'socket count', want_soc[n], got_soc[n]])
 
 # ---- our own green mains: one group = STD booths with STD items that touch (own grouping, not draw_ele's) ----
 std = {}
