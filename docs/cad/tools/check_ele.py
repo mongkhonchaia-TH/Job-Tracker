@@ -10,7 +10,7 @@ booth by booth with what the ELE sheet asks for:
   * "+Set dd" when the booth has its own breaker, else "Set15/s dd" once per Set
   * every main has a circle on a real sub-pit dot and a line from that circle to its label
   * Socket 15Amp is a main too: "15/s" + its symbol, with a line from a pit
-  * Socket 24 Hrs. is a green 15/s[24] main each; Socket15A 24 Hrs. 2รู is a blue "15/s" + its symbol each
+  * Socket 24 Hrs. is one green 15/s[24] main for up to 3 sockets; Socket15A 24 Hrs. 2รู is a blue "15/s" + its symbol each
   * a green 15/s[24] has its "[24]" in red; no bright green left in the symbols
   * a booth with an installation drawing (Utility Service ✓) has a red frame and a red name
   * our own green mains (NCC, dark green ACI 94) per group of touching STD booths: up to 3 booths one 30/s, more a 30/s and a 15/s
@@ -82,11 +82,10 @@ for e in E:
             toks.append(brk(h))
     sets = [(h, q) for g, h, q in it if g == 'SET']
     d = day_list(e['date'])
-    for g, h, q in it:                # Socket 24 Hrs. (green symbol): a green 15/s[24] main each
-        if g == 'SOC' and h == '24Hr. SOC KET':
-            for _ in range(int(q or 1)):
-                mains.append(('15/s[24]', 94))
-                toks.append('15/s[24]')
+    n24 = sum(int(q or 1) for g, h, q in it if g == 'SOC' and h == '24Hr. SOC KET')
+    for _ in range((n24 + 2) // 3):   # Socket 24 Hrs. (green): one main for up to 3 sockets
+        mains.append(('15/s[24]', 94))
+        toks.append('15/s[24]')
     for g, h, q in it:
         if g == 'SOC' and h in ('Socket 15A 2 ช่อง', 'Socket 15A 24 Hr'):
             for _ in range(int(q or 1)):

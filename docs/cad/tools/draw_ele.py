@@ -841,13 +841,12 @@ def tokens_for(e, ncc=()):
             for _ in range(max(1, int(q or 1))):
                 mains.append((list(parts), None))
     # sockets drawn as mains, one per socket, each with a line from a pit (owner 2026-12-18):
-    #   Socket 24 Hrs. (green symbol)        -> green "15/s[24]", no symbol
-    #   Socket15A 24 Hrs. 2รู (blue symbol)  -> blue "15/s" + its symbol
+    #   Socket 24 Hrs. (green symbol)        -> one green "15/s[24]" for up to 3 sockets, no symbol
+    #   Socket15A 24 Hrs. 2รู (blue symbol)  -> blue "15/s" + its symbol, one per socket
     #   Socket 15Amp                         -> blue "15/s" + its symbol
-    for g, hdr, q in items:
-        if BLOCK_OF.get((g, hdr)) == 'SOCKET_24H':
-            for _ in range(max(1, int(q or 1))):
-                mains.append(([('15/s', NCC_ACI), ('[24]', 1)], None))   # "[24]" in red (owner 2026-12-18)
+    n24 = sum(max(1, int(q or 1)) for g, hdr, q in items if BLOCK_OF.get((g, hdr)) == 'SOCKET_24H')
+    for _ in range(-(-n24 // 3)):      # one main for up to 3 sockets (owner 2026-12-18); more than 3: one per 3
+        mains.append(([('15/s', NCC_ACI), ('[24]', 1)], None))   # "[24]" in red (owner 2026-12-18)
     for g, hdr, q in items:
         blk = BLOCK_OF.get((g, hdr))
         if blk in ('SOCKET_15A_24H_2P', 'SOCKET_15A'):
