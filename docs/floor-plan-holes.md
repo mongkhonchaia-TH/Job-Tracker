@@ -251,6 +251,17 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
 - An **R** booth (raw space, พื้นที่เปล่า) gets **no fill**, even if its row lists STD items.
 - Fills go on layer `ELE-STD-FILL`, behind everything (draw order), so booth names stay readable.
 
+**Plan clean-up and print size (owner, 2026-12-18, after the first drawing):**
+
+- **Delete the booth-size texts in every booth**, all sizes: "2x2", "3x3", "6x3", … and the "6X6 m / 36 sq.m"
+  style ones. They are on layer `เลขบูธ`. Then lay the equipment out again in the space this frees.
+- **Fonts must be formal and easy to read.** Booth names were mostly Cordia New, which looked slanted in the PDF.
+  They now use Arial, or Tahoma for names with Thai letters; equipment labels use Arial.
+- **Printed PDF: text and symbols clearly readable, not too small and not too big.** The PDF prints on A3 at a true
+  1:200 (1 m = 5 mm). On paper: booth names 2.5 mm, breaker labels 1.6 mm, quantity numbers 1.4 mm, the CE
+  circle 2.6 mm across. A crowded booth may shrink its equipment to 80 %, never less. When a red label is too wide,
+  `+Set 22,23` goes on its own line under the breaker label.
+
 **Done (2026-12-18):** the owner sent "TCF x R_Floor plan-261211.dxf" and the ELE Summary again and said to do
 the whole event. The scripts are in `docs/cad/tools/` (see the README there); the ELE file is not kept in the repo
 because it lists customer companies.

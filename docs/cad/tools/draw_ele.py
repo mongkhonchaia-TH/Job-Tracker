@@ -23,6 +23,33 @@ for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', 3), ('ELE-POWER', 5), ('EL
         doc.layers.add(name, color=aci)
 if 'ELE_ARIAL' not in doc.styles:
     doc.styles.add('ELE_ARIAL', font='arial.ttf')
+if 'ELE_TAHOMA' not in doc.styles:
+    doc.styles.add('ELE_TAHOMA', font='tahoma.ttf')     # Thai + Latin, for names with Thai letters
+
+# ---------------- booth-name layer: drop the size texts, one formal font (owner, 2026-12-18) ----------------
+NAME_LAYER = 'เลขบูธ'
+SIZE_RE = re.compile(r'^\s*\d+(\.\d+)?\s*[xX×*]\s*\d+(\.\d+)?\s*(m)?\s*(\n\s*\d+(\.\d+)?\s*sq\.?\s*m\.?)?\s*$')
+THAI_RE = re.compile('[\u0E00-\u0E7F]')
+FONT_CODE_RE = re.compile(r'\\[fF][^;]*;')
+
+
+def _plain(e):
+    return e.plain_text() if e.dxftype() == 'MTEXT' else e.dxf.text
+
+
+sizes_removed = restyled = 0
+for e in list(msp.query('TEXT MTEXT')):
+    if e.dxf.layer != NAME_LAYER:
+        continue
+    t = _plain(e)
+    if SIZE_RE.match(t):                       # "2x2", "6X6 m / 36 sq.m", ...
+        msp.delete_entity(e); sizes_removed += 1
+        continue
+    if e.dxftype() == 'MTEXT':
+        e.text = FONT_CODE_RE.sub('', e.text)  # inline fonts such as Cordia New
+    e.dxf.style = 'ELE_TAHOMA' if THAI_RE.search(t) else 'ELE_ARIAL'
+    restyled += 1
+
 YELLOW = (247, 245, 176)    # legend "STD ฟลู2ปลั๊ก1" fill, read from docs/cad/symbol-legend.pdf
 BLUE = (189, 228, 250)      # light blue for STD ฟลู1ปลั๊ก1 (not on the legend; chosen, to be confirmed)
 
@@ -39,9 +66,11 @@ ALIAS = {
     'ห้องซักล้าง 2': 'ห้องซักล้าง #2',
 }
 
-S = 0.06            # block scale: CE circle radius 3.0 mm on the legend -> 0.18 m on the plan
-TH = 0.22           # height of quantity numbers (m)
-LH = 0.26           # height of breaker labels (m)
+# Sizes for printing at 1:200 on A3 (1 m = 5 mm on paper), owner 2026-12-18: "not too small, not too big".
+S = 0.085           # block scale: CE circle radius 3.0 on the legend -> 0.26 m (circle 2.6 mm on paper)
+TH = 0.28           # quantity numbers: 1.4 mm capitals on paper
+LH = 0.32           # breaker labels: 1.6 mm capitals on paper (booth names are 0.5 m = 2.5 mm)
+K_STEPS = [1.0, 0.92, 0.85, 0.8]   # allowed shrink when a booth is crowded; never below 0.8
 
 BLOCK_OF = {
     ('SOC', '5A SOC KET'): 'SOCKET_5A',
@@ -120,30 +149,40 @@ def add_fill(box, rgb):
 
 
 from ezdxf.fonts import fonts as _fonts
-_ARIAL = _fonts.make_font('arial.ttf', 1.0)
+# Liberation Sans has the same letter widths as Arial; use it when Arial itself is not installed.
+_ARIAL = _fonts.make_font('arial.ttf' if _fonts.font_manager.has_font('arial.ttf') else 'LiberationSans-Regular.ttf', 1.0)
+
+
+_THAI_FONT = _fonts.make_font('tahoma.ttf' if _fonts.font_manager.has_font('tahoma.ttf') else 'Loma.otf', 1.0)
+
+
+def text_w_thai(s, h):
+    return _THAI_FONT.text_width(s) * h * 1.05
 
 
 def text_w(s, h):
-    return _ARIAL.text_width(s) * h * 1.04
+    return _ARIAL.text_width(s) * h * 1.03
 
 
 def _wrapped_boxes():
     """MTEXT on the booth-name layer wraps inside its column width, so a name such as
-    '14X12 m / 168 sq.m' can take four lines on screen.  ezdxf's bbox ignores the wrap;
-    grow each box to the wrapped line count.  Key: rounded (x0, y0) of the unwrapped box."""
-    out = {}
-    for e in msp.query('MTEXT'):
-        if e.dxf.layer != 'เลขบูธ':
+    'Khaopraneat Platform' can take more lines on screen.  ezdxf's bbox ignores the wrap;
+    grow each box to the wrapped line count.  Returns [x0, y0, x1, y1] of every name text on the plan
+    as it is now (size texts removed, fonts changed)."""
+    out = []
+    for e in msp.query('TEXT MTEXT'):
+        if e.dxf.layer != NAME_LAYER:
             continue
-        w = e.dxf.get('width', 0) or 0
-        h = e.dxf.char_height
+        is_m = e.dxftype() == 'MTEXT'
+        w = (e.dxf.get('width', 0) or 0) if is_m else 0
+        h = e.dxf.char_height if is_m else e.dxf.height
         try:
             b = bbox.extents([e], fast=False)
         except Exception:
             continue
         if not b.has_data:
             continue
-        paras = [p for p in e.plain_text().split('\n')]
+        paras = _plain(e).split('\n')
         n0 = len(paras)
         n = 0
         for para in paras:
@@ -161,7 +200,7 @@ def _wrapped_boxes():
         x0, y0, x1, y1 = b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y
         if n > n0:
             dh = (y1 - y0) * (n / n0 - 1)
-            ap = e.dxf.get('attachment_point', 1)
+            ap = e.dxf.get('attachment_point', 1) if is_m else 7
             if ap <= 3:
                 y0 -= dh
             elif ap <= 6:
@@ -170,11 +209,53 @@ def _wrapped_boxes():
                 y1 += dh
             cx = (x0 + x1) / 2
             x0, x1 = min(x0, cx - w / 2), max(x1, cx + w / 2)
-        out[(round(b.extmin.x, 3), round(b.extmin.y, 3))] = [x0, y0, x1, y1]
+        out.append([x0, y0, x1, y1])
     return out
 
 
-WRAPPED = _wrapped_boxes()
+def _fit_names_to_booths():
+    """Arial/Tahoma are wider than Cordia New: shrink a name that no longer fits across its booth."""
+    boxes = [v['box'] for v in B.values() if v.get('box')]
+    shrunk = []
+    for e in msp.query('TEXT MTEXT'):
+        if e.dxf.layer != NAME_LAYER:
+            continue
+        is_m = e.dxftype() == 'MTEXT'
+        p = e.dxf.insert
+        inside = [b for b in boxes if b[0] <= p.x <= b[2] and b[1] <= p.y <= b[3]]
+        if not inside:
+            continue
+        b = min(inside, key=lambda r: (r[2] - r[0]) * (r[3] - r[1]))
+        avail = (b[2] - b[0]) - 0.3
+        h = e.dxf.char_height if is_m else e.dxf.height
+        t = _plain(e)
+        thai = bool(THAI_RE.search(t))
+        wrap = is_m and (e.dxf.get('width', 0) or 0) > 0
+        need = 0.0
+        for para in t.split('\n'):
+            parts = para.split() if wrap else [para]
+            for part in parts:
+                need = max(need, (text_w_thai if thai else text_w)(part, h))
+        if need > avail > 0:
+            f = avail / need
+            if is_m:
+                e.dxf.char_height = h * f
+                if wrap:
+                    e.dxf.width = min(e.dxf.width, avail)
+            else:
+                e.dxf.height = h * f
+            shrunk.append([t.replace('\n', ' / '), round(f, 2)])
+    return shrunk
+
+
+NAMES_SHRUNK = _fit_names_to_booths()
+NAME_BOXES = _wrapped_boxes()
+
+
+def names_in(box):
+    """Name texts whose centre lies inside the booth box."""
+    return [t for t in NAME_BOXES
+            if box[0] <= (t[0] + t[2]) / 2 <= box[2] and box[1] <= (t[1] + t[3]) / 2 <= box[3]]
 
 
 def flow(tokens, rect, k, gap):
@@ -222,7 +303,7 @@ def layout_booth(box, textboxes, tokens, draw=True):
              (tx1, ty0, x1 - m, ty1),              # right of the name
              (x0 + m, ty0, tx0, ty1)]              # left of the name
     bands = sorted(bands, key=lambda r: -max(0, r[2] - r[0]) * max(0, r[3] - r[1]))
-    for k in [1.0, 0.85, 0.72, 0.6, 0.5, 0.42]:
+    for k in K_STEPS:
         gap = 0.08 * k
         rest, allp = list(tokens), []
         for r in bands:
@@ -299,13 +380,24 @@ def tokens_for(e):
             for hdr, q in sets:
                 txt, _ = breaker(hdr)
                 labels.append([('Set%s %s' % (txt, d or '?'), 1)])
-    one_row, split = [], []
+    one_row, split, narrow = [], [], []
     if labels:
         row = []
         for i, parts in enumerate(labels):
             row += ([('  ', parts[0][1])] if i else []) + parts
         one_row = [label_token(row)]
         split = [label_token(parts) for parts in labels]
+        # narrow booths: the construction part on its own line, "+Set 22,23" under the breaker,
+        # "Set15/s" over its dates
+        for parts in labels:
+            head = [p for p in parts if not p[0].startswith(' +Set')]
+            tail = [(p[0].strip(), p[1]) for p in parts if p[0].startswith(' +Set')]
+            if len(head) == 1 and head[0][0].startswith('Set') and ' ' in head[0][0]:
+                a, b = head[0][0].split(' ', 1)
+                head, tail = [(a, head[0][1])], [(b, head[0][1])]
+            narrow.append(label_token(head))
+            if tail:
+                narrow.append(label_token(tail))
     # symbols
     tone = colour_note(e['date'])
     for g, hdr, q in items:
@@ -328,7 +420,7 @@ def tokens_for(e):
             toks.append(sym_token(blk, q, q != 1))
         else:
             report['no_symbol'].append([e['booth'], g, hdr, q])
-    return (one_row + toks, split + toks), notes
+    return (one_row + toks, split + toks, narrow + toks), notes
 
 
 for e in E:
@@ -341,7 +433,7 @@ for e in E:
         report['not_on_plan'].append([e['sheet'], name, e['status'], e['company'], [i for i in e['items'] if i[0] != 'STD']])
         continue
     box = info['box']
-    tb = [WRAPPED.get((round(t[1], 3), round(t[2], 3)), t[1:]) for t in info.get('texts', []) if t[0] not in ('',)]
+    tb = names_in(box)
     # fill
     flu = std.get('FLU 14W', 0) or 0
     soc = (std.get('5A SOC KET', 0) or 0) + (std.get('15A SOC KET', 0) or 0)
@@ -352,13 +444,18 @@ for e in E:
             add_fill(box, BLUE); report['fill']['blue'].append(name)
         else:
             report['fill']['none_asked'].append([name, 'FLU %s / ปลั๊ก %s' % (flu, soc)])
-    (ta, tb_), notes = tokens_for(e)
+    variants, notes = tokens_for(e)
     if notes:
         report['notes'].append([name] + notes)
-    if ta:
-        ka, oka = layout_booth(box, tb, ta, draw=False)
-        kb, okb = layout_booth(box, tb, tb_, draw=False)
-        toks = ta if (oka, ka) >= (okb, kb) else tb_
+    if variants[0]:
+        # keep the first variant that fits at the largest size (one row > per breaker > narrow)
+        best = None
+        for i, v in enumerate(variants):
+            kv, okv = layout_booth(box, tb, v, draw=False)
+            score = (okv, kv, -i)
+            if best is None or score > best[0]:
+                best = (score, v)
+        toks = best[1]
         k, ok = layout_booth(box, tb, toks)
         report['drawn'].append([name, len(toks), round(k, 2), ok])
         if not ok:
@@ -372,5 +469,7 @@ msp.set_redraw_order(order)
 
 doc.saveas(out)
 json.dump(report, open(rjson, 'w'), ensure_ascii=False, indent=1)
+report['names_shrunk'] = NAMES_SHRUNK
+print('size texts removed', sizes_removed, 'name texts restyled', restyled, 'names shrunk to fit', NAMES_SHRUNK)
 print('drawn', len(report['drawn']), 'fills', len(fills), 'not on plan', len(report['not_on_plan']),
       'no symbol', report['no_symbol'], 'tight', [d for d in report['drawn'] if not d[3] or d[2] < 1])
