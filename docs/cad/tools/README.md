@@ -17,9 +17,10 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
   one symbol + number, breaker labels in blue/red, `+Set` / `Set15/s`, STD fills yellow / light blue, no fill for R.
 - `draw_ele.py` also deletes the booth-size texts ("2x2", "6X6 m / 36 sq.m") on layer `เลขบูธ` and sets the
   booth names to Arial (Tahoma for Thai). Sizes are set for printing at 1:200 on A3: see `S`, `TH`, `LH`.
-- Mains: one label per main (never "x2"), each with a circle on a sub-pit dot and a line to the label. `pits.py`
-  reads the sub-pits (layer `หลุ`, row and line labels) and names them like `4D2`. The pit choice is in
-  `draw_ele.py` after the booth loop; `report.json` → `mains` lists booth, label, pit, distance and where the pit is.
+- Mains: one label per main (never "x2"), stacked, with a blue comb line and one L-shaped line to a circle on a
+  sub-pit dot (layer `ELE-MAIN`). Pits may be shared. `pits.py` reads the sub-pits (layer `หลุ`) and names them
+  like `4D2`. `draw_ele.py` places the mains block and the symbols in free space in the booth, off the names and
+  the pit dots, and deletes the dimensions. `report.json` → `mains` lists booth, label, pit, distance, where.
 - `check_ele.py` reads only the finished DXF and must print `problems 0` before the plan is sent.
 - New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`. Symbol blocks come from
   `../make_symbol_blocks.py`.

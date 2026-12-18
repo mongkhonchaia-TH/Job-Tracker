@@ -20,9 +20,16 @@ B = json.load(open(bjson))
 E = json.load(open(ejson))
 
 # ---------------- layers, style, colours ----------------
-for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', 3), ('ELE-POWER', 5), ('ELE-LIGHTING', 1)]:
+for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', 3), ('ELE-POWER', 5), ('ELE-LIGHTING', 1), ('ELE-MAIN', 5)]:
     if name not in doc.layers:
         doc.layers.add(name, color=aci)
+doc.layers.get('ELE-MAIN').dxf.lineweight = 35      # main lines: blue, 0.35 mm, as on the owner's plans
+
+# ---------------- no dimensions on the plan (owner, 2026-12-18: "เอาระยะที่วัดระยะห่างของบูธออก") ----------------
+dims_removed = 0
+for e in list(msp.query('DIMENSION ARC_DIMENSION')):
+    msp.delete_entity(e)
+    dims_removed += 1
 if 'ELE_ARIAL' not in doc.styles:
     doc.styles.add('ELE_ARIAL', font='arial.ttf')
 if 'ELE_TAHOMA' not in doc.styles:
@@ -136,7 +143,7 @@ def colour_note(note):
     return 'white'
 
 
-report = {'drawn': [], 'not_on_plan': [], 'no_symbol': [], 'notes': [], 'fill': {'yellow': [], 'blue': [], 'none_asked': []}}
+report = {'drawn': [], 'not_on_plan': [], 'no_symbol': [], 'notes': [], 'mains': [], 'fill': {'yellow': [], 'blue': [], 'none_asked': []}}
 fills = []
 
 
@@ -299,69 +306,6 @@ def names_in(box):
             if box[0] <= (t[0] + t[2]) / 2 <= box[2] and box[1] <= (t[1] + t[3]) / 2 <= box[3]]
 
 
-def flow(tokens, rect, k, gap):
-    """Fit as many tokens as possible into rect in centred rows. Returns (placements, rest)."""
-    rx0, ry0, rx1, ry1 = rect
-    avail_w, avail_h = rx1 - rx0, ry1 - ry0
-    rows, row, rw, used_h, rest = [], [], 0.0, 0.0, list(tokens)
-    while rest:
-        t = rest[0]
-        w, h = t['w'] * k, t['h'] * k
-        if w > avail_w or h > avail_h:
-            break
-        if row and not row[-1].get('own_row') and not t.get('own_row') and not t.get('row_start') \
-                and rw + gap + w <= avail_w:
-            row.append(t); rw += gap + w; rest.pop(0); continue
-        if row:
-            rows.append((row, rw)); used_h += max(q['h'] * k for q in row) + gap; row, rw = [], 0.0
-        if used_h + h > avail_h + 1e-9:
-            break
-        row, rw = [t], w; rest.pop(0)
-    if row:
-        rows.append((row, rw)); used_h += max(q['h'] * k for q in row)
-    placements = []
-    y = (ry0 + ry1) / 2 + used_h / 2
-    for row, rw in rows:
-        hgt = max(q['h'] * k for q in row)
-        x = (rx0 + rx1) / 2 - rw / 2
-        for t in row:
-            placements.append((t, x, y - hgt / 2))
-            x += t['w'] * k + gap
-        y -= hgt + gap
-    return placements, rest
-
-
-def layout_booth(box, textboxes, tokens, draw=True):
-    """Place tokens inside the booth, never over its name/size text: below it, then above, right, left."""
-    x0, y0, x1, y1 = box
-    m = 0.06
-    if textboxes:
-        tx0 = min(t[0] for t in textboxes) - 0.05; ty0 = min(t[1] for t in textboxes) - 0.05
-        tx1 = max(t[2] for t in textboxes) + 0.05; ty1 = max(t[3] for t in textboxes) + 0.05
-    else:
-        tx0 = tx1 = (x0 + x1) / 2; ty0 = ty1 = y1 - m
-    bands = [(x0 + m, y0 + m, x1 - m, ty0),        # below the name
-             (x0 + m, ty1, x1 - m, y1 - m),        # above the name
-             (tx1, ty0, x1 - m, ty1),              # right of the name
-             (x0 + m, ty0, tx0, ty1)]              # left of the name
-    bands = sorted(bands, key=lambda r: -max(0, r[2] - r[0]) * max(0, r[3] - r[1]))
-    for k in K_STEPS:
-        gap = 0.08 * k
-        rest, allp = list(tokens), []
-        for r in bands:
-            if r[2] - r[0] <= 0 or r[3] - r[1] <= 0:
-                continue
-            p, rest = flow(rest, r, k, gap)
-            allp += p
-            if not rest:
-                break
-        if not rest:
-            break
-    if draw:
-        for t, x, cy in allp:
-            t['draw'](x, cy, k)
-    return k, not rest
-
 
 def sym_token(block, qty, show_qty):
     ex = BEXT[block]
@@ -383,146 +327,23 @@ def sym_token(block, qty, show_qty):
     return {'w': w, 'h': max(bh, TH), 'draw': draw}
 
 
-PLACED = []         # boxes of every label and symbol drawn, so pit circles keep off them
 
 
-def label_token(parts, own_row=True, main=False):
-    """parts: list of (text, aci). One MTEXT with inline colours. A main (one breaker) gets a line to a pit."""
-    plain = ''.join(p[0] for p in parts)
-    w = text_w(plain, LH)
-    content = ''.join('\\C%d;%s' % (aci, txt) for txt, aci in parts)
-    layer = 'ELE-POWER' if parts[0][1] == 5 else 'ELE-LIGHTING'
-    # side-by-side mains need a clear gap, or "15/s 15/s" reads as "15/s15/s"
-    tok = {'w': w + (0.7 * LH if not own_row else 0), 'h': LH * 1.3, 'own_row': own_row, 'text': plain}
-    if main:
-        tok['main'] = {'aci': parts[0][1], 'layer': layer}
+PLACED = []         # boxes of every label and symbol drawn: later booths keep off them
 
-    def draw(x, cy, k):
-        t = msp.add_mtext(content, dxfattribs={'layer': layer, 'style': 'ELE_ARIAL', 'char_height': LH * k})
-        t.set_location((x, cy), attachment_point=MA.MIDDLE_LEFT)
-        tok['placed'] = (x, cy - LH * k * 0.6, x + w * k, cy + LH * k * 0.6)
-        PLACED.append(tok['placed'])
-    tok['draw'] = draw
-    return tok
-
-
-def tokens_for(e):
-    toks, notes = [], []
-    items = e['items']
-    has_breaker = any(g in ('PWR', 'LIG') for g, _, _ in items)
-    d = days(e['date'])
-    # breaker labels first
-    labels = []      # one entry per main (owner 2026-12-18: two 15/s mains are two labels, never "15/s x2")
-    for g, hdr, q in items:
-        if g in ('PWR', 'LIG'):
-            txt, h24 = breaker(hdr)
-            aci = 5 if g == 'PWR' else 1
-            parts = [(txt, aci)]
-            if h24:
-                parts.append(('[24]', 1))
-            for _ in range(max(1, int(q or 1))):
-                labels.append(list(parts))
-    sets = [(hdr, q) for g, hdr, q in items if g == 'SET']
-    if sets:
-        if d is None:
-            notes.append('ไฟก่อสร้างไม่มีวันที่: %r' % e['date'])
-        if has_breaker:
-            labels[-1] = labels[-1] + [(' +Set %s' % (d or '?'), 1)]
-        else:
-            for hdr, q in sets:
-                txt, _ = breaker(hdr)
-                for _ in range(max(1, int(q or 1))):
-                    labels.append([('Set%s %s' % (txt, d or '?'), 1)])
-    one_row, split, narrow = [], [], []
-    if labels:
-        one_row = [label_token(parts, own_row=False, main=True) for parts in labels]   # side by side
-        split = [label_token(parts, main=True) for parts in labels]                    # one per line
-        # narrow booths: the construction part on its own line, "+Set 22,23" under the breaker,
-        # "Set15/s" over its dates
-        for parts in labels:
-            head = [p for p in parts if not p[0].startswith(' +Set')]
-            tail = [(p[0].strip(), p[1]) for p in parts if p[0].startswith(' +Set')]
-            if len(head) == 1 and head[0][0].startswith('Set') and ' ' in head[0][0]:
-                a, b = head[0][0].split(' ', 1)
-                head, tail = [(a, head[0][1])], [(b, head[0][1])]
-            narrow.append(label_token(head, main=True))
-            if tail:
-                narrow.append(label_token(tail))
-    # symbols
-    tone = colour_note(e['date'])
-    for g, hdr, q in items:
-        q = int(q) if isinstance(q, (int, float)) else q
-        if g in ('STD', 'PWR', 'LIG', 'SET'):
-            continue
-        if g == 'CE':
-            toks.append(sym_token('CE', q, True)); continue
-        if g == 'CN':
-            toks.append(sym_token('CN', q, True)); continue
-        if g == 'LIGHT' and hdr.startswith('S.P. 9W'):
-            arm = '(A)' in hdr
-            blk = {(False, 'white'): 'SPOTLIGHT_STD', (True, 'white'): 'SPOTLIGHT_ARM',
-                   (False, 'warm'): 'SPOTLIGHT_WARM', (True, 'warm'): 'SPOTLIGHT_WARM_TAIL'}[(arm, tone)]
-            toks.append(sym_token(blk, q, q != 1)); continue
-        if g == 'AIR':
-            toks.append(sym_token('COMPRESSED_AIR', q, q != 1)); continue
-        blk = BLOCK_OF.get((g, hdr))
-        if blk:
-            toks.append(sym_token(blk, q, q != 1))
-        else:
-            report['no_symbol'].append([e['booth'], g, hdr, q])
-    if toks:
-        toks[0]['row_start'] = True
-    return (one_row + toks, split + toks, narrow + toks), notes
-
-
-MAINS = []          # (booth, box, label token) for every main drawn
-for e in E:
-    name = e['booth']
-    pname = ALIAS.get(name, name)
-    std = {h: q for g, h, q in e['items'] if g == 'STD'}
-    if True:
-        info = B.get(pname)
-    if not info or not info.get('box'):
-        report['not_on_plan'].append([e['sheet'], name, e['status'], e['company'], [i for i in e['items'] if i[0] != 'STD']])
-        continue
-    box = info['box']
-    tb = names_in(box)
-    # fill
-    flu = std.get('FLU 14W', 0) or 0
-    soc = (std.get('5A SOC KET', 0) or 0) + (std.get('15A SOC KET', 0) or 0)
-    if e['status'] != 'R' and std:
-        if flu == 2 and soc == 1:
-            add_fill(box, YELLOW); report['fill']['yellow'].append(name)
-        elif flu == 1 and soc == 1:
-            add_fill(box, BLUE); report['fill']['blue'].append(name)
-        else:
-            report['fill']['none_asked'].append([name, 'FLU %s / ปลั๊ก %s' % (flu, soc)])
-    variants, notes = tokens_for(e)
-    if notes:
-        report['notes'].append([name] + notes)
-    if variants[0]:
-        # keep the first variant that fits at the largest size (one row > per breaker > narrow)
-        best = None
-        for i, v in enumerate(variants):
-            kv, okv = layout_booth(box, tb, v, draw=False)
-            score = (okv, kv, -i)
-            if best is None or score > best[0]:
-                best = (score, v)
-        toks = best[1]
-        k, ok = layout_booth(box, tb, toks)
-        report['drawn'].append([name, len(toks), round(k, 2), ok])
-        if not ok:
-            report['notes'].append([name, 'ที่ในบูธไม่พอ วางไม่ครบ'])
-        MAINS.extend((name, box, t) for t in toks if t.get('main'))
-
-# ---------------- a pit for every main (owner, 2026-12-18) ----------------
-# The ELE Summary gives no pit, so choose one: a pit inside the booth first; otherwise the nearest pit in the
-# aisle beside it (that is in front of the booth, used only when needed); a pit under another booth last,
-# because the cable would cross that booth. One main per sub-pit. A circle on the sub-pit dot and a line to
-# the main's label, in the label's colour.
+# ---------------- pits, dots and booth geometry ----------------
 SUBPITS, _, _ = PITS.read_pits(msp)
+DOTS = sorted({(round(c.dxf.center.x, 3), round(c.dxf.center.y, 3)) for c in msp.query('CIRCLE')
+               if c.dxf.layer == PITS.PIT_LAYER and c.dxf.radius < 0.2})
 ALL_BOXES = [v['box'] for v in B.values() if v.get('box')]
 AISLE, OTHER = 3.0, 4.5     # extra cost (m) of a pit in the aisle / under another booth
+PIT_R = 0.22                # the circle drawn on the sub-pit dot used
+DOT_CLEAR = 0.3             # no label or symbol closer than this to any pit dot ("ต้องไม่บังหลุม")
+TICK, BUSGAP, BUSPAD = 0.2, 0.05, 0.03    # the comb: tick from the bus line to each main label
+SIDE = BUSPAD + TICK + BUSGAP
+SH = 0.8 * LH               # "+Set 22,23" and split dates: a little smaller, as on the owner's plans
+LINES = []                  # every main line drawn: ((x0, y0), (x1, y1))
+PIT_USED = {}               # sub-pit name -> booths fed from it (a pit may feed several mains and booths)
 
 
 def _seg_hits(ax, ay, bx, by, r):
@@ -544,32 +365,8 @@ def _seg_hits(ax, ay, bx, by, r):
     return t1 - t0 > 1e-6
 
 
-def _end_point(px, py, placed):
-    x0, y0, x1, y1 = placed
-    ex, ey = min(max(px, x0), x1), min(max(py, y0), y1)
-    if x0 < px < x1 and y0 < py < y1:
-        ex, ey = x0, (y0 + y1) / 2
-    return ex, ey
-
-
-def _crossings(px, py, ex, ey, box):
-    """Extra cost for a line that crosses another booth (the cable would run through it) or a booth name."""
-    cost = 0.0
-    lo_x, hi_x, lo_y, hi_y = min(px, ex), max(px, ex), min(py, ey), max(py, ey)
-    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    for b in ALL_BOXES:
-        if b is box or b[2] < lo_x or b[0] > hi_x or b[3] < lo_y or b[1] > hi_y:
-            continue
-        if b[0] <= cx <= b[2] and b[1] <= cy <= b[3]:
-            continue          # a big area that contains this booth
-        if b[0] <= px <= b[2] and b[1] <= py <= b[3]:
-            continue          # the pit's own booth: already costed in _where
-        if _seg_hits(px, py, ex, ey, (b[0] + 0.05, b[1] + 0.05, b[2] - 0.05, b[3] - 0.05)):
-            cost += OTHER
-    for t in NAME_BOXES:
-        if not (t[2] < lo_x or t[0] > hi_x or t[3] < lo_y or t[1] > hi_y) and _seg_hits(px, py, ex, ey, t):
-            cost += 1.0
-    return cost
+def _contains(b, x, y):
+    return b[0] <= x <= b[2] and b[1] <= y <= b[3]
 
 
 def _where(px, py, box):
@@ -580,88 +377,473 @@ def _where(px, py, box):
         return d, 'in the booth', 0.0
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     for b in ALL_BOXES:
-        if b is box or (b[0] <= cx <= b[2] and b[1] <= cy <= b[3]):
+        if b is box or _contains(b, cx, cy):
             continue          # the booth itself, or a big area that contains it
-        if b[0] <= px <= b[2] and b[1] <= py <= b[3]:
+        if _contains(b, px, py):
             return d, 'under another booth', OTHER
     return d, 'aisle', AISLE
 
 
-pairs = []
-for i, (bname, box, tok) in enumerate(MAINS):
-    if 'placed' not in tok:
-        continue
-    for j, sp in enumerate(SUBPITS):
-        d, kind, extra = _where(sp[1], sp[2], box)
-        if d < 20:
-            ex, ey = _end_point(sp[1], sp[2], tok['placed'])
-            extra += _crossings(sp[1], sp[2], ex, ey, box)
-            extra += 0.25 * math.hypot(ex - sp[1], ey - sp[2])     # shorter lines first
-            if any(r[0] - 0.25 < sp[1] < r[2] + 0.25 and r[1] - 0.25 < sp[2] < r[3] + 0.25 for r in PLACED):
-                extra += 2.0                                 # the pit circle would sit on a label or symbol
-            pairs.append((d + extra, i, j, d, kind))
-pairs.sort()
-taken_m, taken_p, chosen = set(), set(), {}
-for cost, i, j, d, kind in pairs:
-    if i in taken_m or j in taken_p:
-        continue
-    taken_m.add(i); taken_p.add(j); chosen[i] = (j, d, kind)
+def _crossings(px, py, ex, ey, box):
+    """Extra cost for a cable that would run through another booth on its way to this one."""
+    cost = 0.0
+    lo_x, hi_x, lo_y, hi_y = min(px, ex), max(px, ex), min(py, ey), max(py, ey)
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    for b in ALL_BOXES:
+        if b is box or b[2] < lo_x or b[0] > hi_x or b[3] < lo_y or b[1] > hi_y:
+            continue
+        if _contains(b, cx, cy) or _contains(b, px, py):
+            continue
+        if _seg_hits(px, py, ex, ey, (b[0] + 0.05, b[1] + 0.05, b[2] - 0.05, b[3] - 0.05)):
+            cost += OTHER
+    return cost
 
 
-def _cross(a, b, c, d):
-    """True if segment a-b crosses segment c-d."""
-    def o(p, q, r):
-        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
-    return o(a, b, c) * o(a, b, d) < 0 and o(c, d, a) * o(c, d, b) < 0
+def pit_choices(box):
+    """Sub-pits for a booth, best first: inside the booth, then the nearest just outside (the aisle), then under
+    a neighbouring booth.  Pits may be shared (owner, 2026-12-18)."""
+    out = []
+    for name_, px, py, _ in SUBPITS:
+        d, kind, extra = _where(px, py, box)
+        if d > 20:
+            continue
+        nx, ny = min(max(px, box[0]), box[2]), min(max(py, box[1]), box[3])
+        out.append((d + extra + _crossings(px, py, nx, ny, box), name_, px, py, d, kind))
+    out.sort()
+    return out
 
 
-# Within one booth, give its pits to its labels in the order that keeps lines short, apart and off the other
-# labels (C09, F05 had lines crossing each other and running through the next label).
-by_booth = {}
-for i in chosen:
-    by_booth.setdefault(MAINS[i][0], []).append(i)
-for bname, idx in by_booth.items():
-    if not 2 <= len(idx) <= 6:
-        continue
-    pits_ = [chosen[i][0] for i in idx]
+def _overlaps(r, obst):
+    for o in obst:
+        if r[0] < o[2] and o[0] < r[2] and r[1] < o[3] and o[1] < r[3]:
+            return True
+    return False
+
+
+def obstacles_near(region, own_box, outside):
+    """Things equipment must keep off: booth names, pit dots, other booths' labels/symbols/lines, and (outside
+    the booth) other booths."""
+    def near(r):
+        return r[0] < region[2] and region[0] < r[2] and r[1] < region[3] and region[1] < r[3]
+    obst = [(t[0] - 0.05, t[1] - 0.05, t[2] + 0.05, t[3] + 0.05) for t in NAME_BOXES]
+    obst += [(x - DOT_CLEAR, y - DOT_CLEAR, x + DOT_CLEAR, y + DOT_CLEAR) for x, y in DOTS]
+    obst += list(PLACED)
+    for (ax, ay), (bx, by) in LINES:
+        obst.append((min(ax, bx) - 0.06, min(ay, by) - 0.06, max(ax, bx) + 0.06, max(ay, by) + 0.06))
+    cx, cy = (own_box[0] + own_box[2]) / 2, (own_box[1] + own_box[3]) / 2
+    for b in ALL_BOXES:
+        if b is own_box or _contains(b, cx, cy):
+            continue                                   # the booth itself, or a big area around it
+        if _contains(own_box, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2) or outside:
+            obst.append(b)                             # a booth inside this area, or (outside) any other booth
+    return [o for o in obst if near(o)]
+
+
+# ---------------- the mains block: labels stacked, a comb line, one line to a pit ----------------
+def block_spec(mains, set_row, split_dates):
+    """Rows of the mains block, top to bottom: (parts, height, is_main, indent)."""
+    rows = []
+    for parts in mains:
+        if split_dates and len(parts) == 1 and parts[0][0].startswith('Set') and ' ' in parts[0][0]:
+            a, b = parts[0][0].split(' ', 1)
+            rows.append(([(a, parts[0][1])], LH, True, 0.0))
+            rows.append(([(b, parts[0][1])], SH, False, 0.4 * LH))
+        else:
+            rows.append((parts, LH, True, 0.0))
+    if set_row:
+        rows.append(([(set_row, 1)], SH, False, 0.4 * LH))
+    widths = [ind + text_w(''.join(p[0] for p in parts), h) for parts, h, _, ind in rows]
+    return {'rows': rows, 'widths': widths, 'w': max(widths), 'h': sum(h * 1.25 for _, h, _, _ in rows)}
+
+
+def block_geom(spec, bx, top, k, side):
+    """Where everything of the block goes.  side 'L': bus line left of the labels, 'R': right of them."""
+    bw = (spec['w'] + SIDE) * k
+    lx0 = bx + SIDE * k if side == 'L' else bx
+    busx = bx + BUSPAD * k if side == 'L' else bx + bw - BUSPAD * k
+    y, rows = top, []
+    for (parts, h, is_main, ind), w in zip(spec['rows'], spec['widths']):
+        rh = h * 1.25 * k
+        cy = y - rh / 2
+        if side == 'L':
+            x = lx0 + ind * k
+        else:
+            x = lx0 + (spec['w'] - w) * k + ind * k     # right-aligned against the bus
+        rows.append((parts, h * k, is_main, x, cy, (w - ind) * k))
+        y -= rh
+    rect = (bx, top - spec['h'] * k, bx + bw, top)
+    labels = (lx0, rect[1], lx0 + spec['w'] * k, top)
+    return rows, busx, rect, labels
+
+
+def route(rows, busx, px, py):
+    """The comb and the L-shaped line from the pit: along the pit's row, then up/down the bus line."""
+    ticks = []
+    for parts, h, is_main, x, cy, w in rows:
+        if is_main:
+            end = x - BUSGAP * 0.5 if busx < x else x + w + BUSGAP * 0.5
+            ticks.append(((busx, cy), (end, cy)))
+    ys = [t[0][1] for t in ticks]
+    segs = list(ticks)
+    if abs(px - busx) > PIT_R:
+        sx = px + PIT_R * (1 if busx > px else -1)
+        segs.append(((sx, py), (busx, py)))
+        lo, hi = min(ys + [py]), max(ys + [py])
+    else:                                            # the bus line runs into the pit's circle: end on it
+        lo, hi = min(ys), max(ys)
+        dy = math.sqrt(max(PIT_R ** 2 - (px - busx) ** 2, 0.0))
+        if py < lo:
+            lo = py + dy
+        elif py > hi:
+            hi = py - dy
+        else:                                        # between the ticks: stop at the circle on both sides
+            if py - dy - lo > 1e-6:
+                segs.append(((busx, lo), (busx, py - dy)))
+            if hi - (py + dy) > 1e-6:
+                segs.append(((busx, py + dy), (busx, hi)))
+            return segs
+    if hi - lo > 1e-6:
+        segs.append(((busx, lo), (busx, hi)))
+    return segs
+
+
+def _seg_len(segs):
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in segs)
+
+
+def _grid(lo, hi, n=40):
+    if hi < lo:
+        return []
+    step = max(0.05, (hi - lo) / n)
+    v, out = lo, []
+    while v <= hi + 1e-9:
+        out.append(v); v += step
+    return out
+
+
+def _straddles(r, box):
+    """Part inside the booth, part outside: a label across the booth's own wall."""
+    inter = r[0] < box[2] and box[0] < r[2] and r[1] < box[3] and box[1] < r[3]
+    inside = box[0] <= r[0] and r[2] <= box[2] and box[1] <= r[1] and r[3] <= box[3]
+    return inter and not inside
+
+
+def walls_near(region):
+    """Booth walls around the region: ('v', x, y0, y1) and ('h', y, x0, x1)."""
+    out = []
+    for b in ALL_BOXES:
+        if b[0] > region[2] + 3 or b[2] < region[0] - 3 or b[1] > region[3] + 3 or b[3] < region[1] - 3:
+            continue
+        out += [('v', b[0], b[1], b[3]), ('v', b[2], b[1], b[3]), ('h', b[1], b[0], b[2]), ('h', b[3], b[0], b[2])]
+    return out
+
+
+def _along_walls(a, b, walls):
+    """Length of a line that runs on top of a booth wall (it would hide the wall and read as one)."""
+    run = 0.0
+    if abs(a[0] - b[0]) < 1e-9:
+        lo, hi = sorted((a[1], b[1]))
+        for kind, c, w0, w1 in walls:
+            if kind == 'v' and abs(c - a[0]) < 0.1:
+                run += max(0.0, min(hi, w1) - max(lo, w0))
+    elif abs(a[1] - b[1]) < 1e-9:
+        lo, hi = sorted((a[0], b[0]))
+        for kind, c, w0, w1 in walls:
+            if kind == 'h' and abs(c - a[1]) < 0.1:
+                run += max(0.0, min(hi, w1) - max(lo, w0))
+    return run
+
+
+def _inside_len(a, b, r):
+    """Length of segment a-b inside rectangle r."""
+    t0, t1 = 0.0, 1.0
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    for p, q in ((-dx, a[0] - r[0]), (dx, r[2] - a[0]), (-dy, a[1] - r[1]), (dy, r[3] - a[1])):
+        if p == 0:
+            if q < 0:
+                return 0.0
+        else:
+            t = q / p
+            if p < 0:
+                t0 = max(t0, t)
+            else:
+                t1 = min(t1, t)
+            if t0 > t1:
+                return 0.0
+    return (t1 - t0) * math.hypot(dx, dy)
+
+
+def block_candidates(spec, region, box, obst, pit, k, out_pen):
+    px, py = pit
+    res = []
+    walls = walls_near(region)
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    others = [(b[0] + 0.05, b[1] + 0.05, b[2] - 0.05, b[3] - 0.05) for b in ALL_BOXES
+              if b is not box and not _contains(b, cx, cy) and not _contains(b, px, py)
+              and b[0] < max(region[2], px) + 1 and b[2] > min(region[0], px) - 1
+              and b[1] < max(region[3], py) + 1 and b[3] > min(region[1], py) - 1]
+    for side in ('L', 'R'):
+        bw, bh = (spec['w'] + SIDE) * k, spec['h'] * k
+        for bx in _grid(region[0], region[2] - bw):
+            for top in _grid(region[1] + bh, region[3]):
+                rows, busx, rect, labels = block_geom(spec, bx, top, k, side)
+                if _overlaps(rect, obst) or (out_pen and _straddles(rect, box)):
+                    continue
+                segs = route(rows, busx, px, py)
+                main_line = segs[-2:] if len(segs) > 1 else segs
+                bad = False
+                for a, b in main_line:                 # the line must not run through its own labels
+                    if _seg_hits(a[0], a[1], b[0], b[1], (labels[0] + 0.01, labels[1] + 0.01, labels[2] - 0.01, labels[3] - 0.01)):
+                        bad = True
+                        break
+                if bad:
+                    continue
+                cost = _seg_len(segs)
+                for a, b in segs:
+                    cost += 3.0 * _along_walls(a, b, walls)
+                    cost += 2.0 * sum(_inside_len(a, b, o) for o in others)   # through another booth
+                    for o in obst:                     # crossing a name, a symbol or another dot costs extra
+                        if _seg_hits(a[0], a[1], b[0], b[1], o):
+                            cost += 1.5
+                if not (box[0] <= rect[0] and rect[2] <= box[2] and box[1] <= rect[1] and rect[3] <= box[3]):
+                    cost += out_pen
+                res.append((cost, bx, top, side, rows, busx, rect, segs))
+    res.sort(key=lambda r: r[0])
+    return res
+
+
+# ---------------- symbols: packed in rows, placed in free space ----------------
+def pack(tokens, maxw, k, gap):
+    rows, row, rw = [], [], 0.0
+    for t in tokens:
+        w = t['w'] * k
+        if w > maxw + 1e-9:
+            return None
+        if row and rw + gap + w <= maxw:
+            row.append(t); rw += gap + w
+        else:
+            if row:
+                rows.append((row, rw))
+            row, rw = [t], w
+    if row:
+        rows.append((row, rw))
+    h = sum(max(q['h'] for q in r) * k for r, _ in rows) + gap * (len(rows) - 1)
+    return rows, max(rw for _, rw in rows), h
+
+
+def place_cluster(tokens, region, box, obst, target, k, out_pen):
+    """Best spot for tokens packed in rows (tried at several widths), or None."""
+    gap = 0.08 * k
     best = None
-    for perm in __import__('itertools').permutations(pits_):
-        segs, cost = [], 0.0
-        for i, j in zip(idx, perm):
-            px, py = SUBPITS[j][1], SUBPITS[j][2]
-            ex, ey = _end_point(px, py, MAINS[i][2]['placed'])
-            segs.append(((px, py), (ex, ey)))
-            cost += math.hypot(ex - px, ey - py)
-            if math.hypot(ex - px, ey - py) < 0.5:
-                cost += 10.0                                 # the circle would touch its label: no line to see
-            if any(r[0] - 0.25 < px < r[2] + 0.25 and r[1] - 0.25 < py < r[3] + 0.25 for r in PLACED):
-                cost += 2.0                                  # the circle would sit on a label or symbol
-            for r in PLACED:
-                if r is not MAINS[i][2]['placed'] and _seg_hits(px, py, ex, ey, r):
-                    cost += 1.5
-        cost += sum(5.0 for a in range(len(segs)) for b in range(a + 1, len(segs)) if _cross(*segs[a], *segs[b]))
-        if best is None or cost < best[0] - 1e-9:
-            best = (cost, perm)
-    for i, j in zip(idx, best[1]):
-        d, kind, _ = _where(SUBPITS[j][1], SUBPITS[j][2], MAINS[i][1])
-        chosen[i] = (j, d, kind)
+    full = region[2] - region[0]
+    for frac in (1.0, 0.75, 0.5, 0.35):
+        p = pack(tokens, full * frac, k, gap)
+        if not p:
+            continue
+        rows, w, h = p
+        for x in _grid(region[0], region[2] - w):
+            for y in _grid(region[1], region[3] - h):
+                r = (x, y, x + w, y + h)
+                if _overlaps(r, obst) or (out_pen and _straddles(r, box)):
+                    continue
+                cost = math.hypot((x + w / 2) - target[0], (y + h / 2) - target[1])
+                if not (box[0] <= r[0] and r[2] <= box[2] and box[1] <= r[1] and r[3] <= box[3]):
+                    cost += out_pen
+                if best is None or cost < best[0]:
+                    best = (cost, x, y, w, h, rows)
+    return best
 
-report['mains'] = []
-for i, (bname, box, tok) in enumerate(MAINS):
-    if i not in chosen:
-        report['mains'].append([bname, tok['text'], None, None, 'no pit found'])
+
+def place_symbols(tokens, region, box, obst, target, k, out_pen, depth=0):
+    """[(x, y_top, rows)] for all tokens, splitting them into groups when one group has no room."""
+    if not tokens:
+        return []
+    c = place_cluster(tokens, region, box, obst, target, k, out_pen)
+    if c:
+        _, x, y, w, h, rows = c
+        return [(x, y + h, rows, (x, y, x + w, y + h))]
+    if depth >= 2 or len(tokens) < 2:
+        return None
+    half = len(tokens) // 2
+    a = place_symbols(tokens[:half], region, box, obst, target, k, out_pen, depth + 1)
+    if a is None:
+        return None
+    b = place_symbols(tokens[half:], region, box, obst + [g[3] for g in a], target, k, out_pen, depth + 1)
+    return None if b is None else a + b
+
+
+def draw_symbols(groups, k):
+    gap = 0.08 * k
+    for x, top, rows, _ in groups:
+        y = top
+        for row, rw in rows:
+            hgt = max(q['h'] for q in row) * k
+            cx = x
+            for t in row:
+                t['draw'](cx, y - hgt / 2, k)
+                cx += t['w'] * k + gap
+            y -= hgt + gap
+
+
+def draw_block(spec, cand, k, pit):
+    _, bx, top, side, rows, busx, rect, segs = cand
+    for parts, h, is_main, x, cy, w in rows:
+        content = ''.join('\\C%d;%s' % (aci, txt) for txt, aci in parts)
+        layer = 'ELE-POWER' if parts[0][1] == 5 else 'ELE-LIGHTING'
+        t = msp.add_mtext(content, dxfattribs={'layer': layer, 'style': 'ELE_ARIAL', 'char_height': h})
+        t.set_location((x, cy), attachment_point=MA.MIDDLE_LEFT)
+    PLACED.append(rect)
+    for a, b in segs:
+        msp.add_line(a, b, dxfattribs={'layer': 'ELE-MAIN'})
+        LINES.append((a, b))
+    name_, px, py = pit
+    if name_ not in PIT_USED:
+        msp.add_circle((px, py), PIT_R, dxfattribs={'layer': 'ELE-MAIN'})
+    PIT_USED.setdefault(name_, [])
+
+
+def layout_booth(box, tb, spec_variants, sym_toks, pits):
+    """Place the mains block and the symbols in the booth, off the names and the pit dots.  Booth first; if it
+    has no room, just outside it (owner: in front of the booth is allowed then).  Returns what was drawn."""
+    if tb:
+        tx = (min(t[0] for t in tb) + max(t[2] for t in tb)) / 2
+        ty = min(t[1] for t in tb)
+    else:
+        tx, ty = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    m = 0.06
+    inner = (box[0] + m, box[1] + m, box[2] - m, box[3] - m)
+    outer = (box[0] - 1.5, box[1] - 1.5, box[2] + 1.5, box[3] + 1.5)
+    for region, out_pen in ((inner, 0.0), (outer, 6.0)):
+        obst = obstacles_near(region, box, region is outer)
+        for k in K_STEPS:
+            target = (tx, ty - 0.45 * k)                # symbols: just under the booth name
+            if not spec_variants:
+                g = place_symbols(sym_toks, region, box, obst, target, k, out_pen)
+                if g is not None:
+                    draw_symbols(g, k)
+                    return k, True, None, region is outer
+                continue
+            cands = []
+            for spec in spec_variants:
+                for name_, px, py in pits:
+                    for c in block_candidates(spec, region, box, obst, (px, py), k, out_pen)[:6]:
+                        cands.append((c[0], c, spec, (name_, px, py)))
+            cands.sort(key=lambda c: c[0])
+            for _, c, spec, pit in cands[:12]:
+                seg_obst = [(min(a[0], b[0]) - 0.06, min(a[1], b[1]) - 0.06, max(a[0], b[0]) + 0.06,
+                             max(a[1], b[1]) + 0.06) for a, b in c[7]]
+                g = place_symbols(sym_toks, region, box, obst + [c[6]] + seg_obst, target, k, out_pen)
+                if g is not None:
+                    draw_block(spec, c, k, pit)
+                    draw_symbols(g, k)
+                    return k, True, pit, region is outer
+    return None, False, None, False
+
+
+def tokens_for(e):
+    """The booth's mains (one per breaker, owner 2026-12-18: two 15/s are two labels, never "15/s x2"), the
+    +Set row, and the symbol tokens."""
+    toks, notes = [], []
+    items = e['items']
+    has_breaker = any(g in ('PWR', 'LIG') for g, _, _ in items)
+    d = days(e['date'])
+    mains, set_row = [], None
+    for g, hdr, q in items:
+        if g in ('PWR', 'LIG'):
+            txt, h24 = breaker(hdr)
+            parts = [(txt, 5 if g == 'PWR' else 1)]
+            if h24:
+                parts.append(('[24]', 1))
+            for _ in range(max(1, int(q or 1))):
+                mains.append(list(parts))
+    sets = [(hdr, q) for g, hdr, q in items if g == 'SET']
+    if sets:
+        if d is None:
+            notes.append('ไฟก่อสร้างไม่มีวันที่: %r' % e['date'])
+        if has_breaker:
+            set_row = '+Set %s' % (d or '?')
+        else:
+            for hdr, q in sets:
+                txt, _ = breaker(hdr)
+                for _ in range(max(1, int(q or 1))):
+                    mains.append([('Set%s %s' % (txt, d or '?'), 1)])
+    specs = []
+    if mains:
+        specs = [block_spec(mains, set_row, False)]
+        if not has_breaker:
+            specs.append(block_spec(mains, set_row, True))   # "Set15/s" over its dates, for narrow booths
+    tone = colour_note(e['date'])
+    for g, hdr, q in items:
+        q = int(q) if isinstance(q, (int, float)) else q
+        if g in ('STD', 'PWR', 'LIG', 'SET'):
+            continue
+        if g == 'CE':
+            toks.append(sym_token('CE', q, True)); continue
+        if g == 'CN':
+            toks.append(sym_token('CN', q, True)); continue
+        if g == 'LIGHT' and hdr.startswith('S.P. 9W'):
+            arm = '(A)' in hdr
+            blk = {(False, 'white'): 'SPOTLIGHT_STD', (True, 'white'): 'SPOTLIGHT_ARM',
+                   (False, 'warm'): 'SPOTLIGHT_WARM', (True, 'warm'): 'SPOTLIGHT_WARM_TAIL'}[(arm, tone)]
+            toks.append(sym_token(blk, q, q != 1)); continue
+        if g == 'AIR':
+            toks.append(sym_token('COMPRESSED_AIR', q, q != 1)); continue
+        blk = BLOCK_OF.get((g, hdr))
+        if blk:
+            toks.append(sym_token(blk, q, q != 1))
+        else:
+            report['no_symbol'].append([e['booth'], g, hdr, q])
+    return mains, specs, toks, notes
+
+
+MAINS = []          # (booth, label text) for every main drawn
+for e in E:
+    name = e['booth']
+    pname = ALIAS.get(name, name)
+    std = {h: q for g, h, q in e['items'] if g == 'STD'}
+    info = B.get(pname)
+    if not info or not info.get('box'):
+        report['not_on_plan'].append([e['sheet'], name, e['status'], e['company'], [i for i in e['items'] if i[0] != 'STD']])
         continue
-    j, d, kind = chosen[i]
-    name_, px, py = SUBPITS[j][:3]
-    lay = tok['main']['layer']
-    R = 0.22
-    msp.add_circle((px, py), R, dxfattribs={'layer': lay})
-    ex, ey = _end_point(px, py, tok['placed'])      # the nearest point of the label's box
-    L = math.hypot(ex - px, ey - py)
-    if L > R:
-        sx, sy = px + (ex - px) * R / L, py + (ey - py) * R / L
-        msp.add_line((sx, sy), (ex, ey), dxfattribs={'layer': lay})
-    report['mains'].append([bname, tok['text'], name_, round(d, 1), kind])
+    box = info['box']
+    tb = names_in(box)
+    # fill
+    flu = std.get('FLU 14W', 0) or 0
+    soc = (std.get('5A SOC KET', 0) or 0) + (std.get('15A SOC KET', 0) or 0)
+    if e['status'] != 'R' and std:
+        if flu == 2 and soc == 1:
+            add_fill(box, YELLOW); report['fill']['yellow'].append(name)
+        elif flu == 1 and soc == 1:
+            add_fill(box, BLUE); report['fill']['blue'].append(name)
+        else:
+            report['fill']['none_asked'].append([name, 'FLU %s / ปลั๊ก %s' % (flu, soc)])
+    mains, specs, toks, notes = tokens_for(e)
+    if notes:
+        report['notes'].append([name] + notes)
+    if not specs and not toks:
+        continue
+    pits = []
+    if specs:
+        ch = pit_choices(box)
+        if not ch:
+            report['notes'].append([name, 'ไม่มีหลุมใกล้บูธ'])
+        else:                       # the best pit, and any pit nearly as good: the layout picks between them
+            pits = [(c[1], c[2], c[3]) for c in ch if c[0] <= ch[0][0] + 0.5][:4]
+            info_pit = {c[1]: c for c in ch}
+    k, ok, pit, outside = layout_booth(box, tb, specs, toks, pits)
+    report['drawn'].append([name, len(toks) + len(mains), round(k, 2) if k else None, ok])
+    if not ok:
+        report['notes'].append([name, 'ที่ในบูธไม่พอ วางไม่ครบ'])
+        continue
+    if outside:
+        report['notes'].append([name, 'วางบางส่วนไว้นอกบูธ (หน้าบูธ)'])
+    if pit:
+        c = info_pit[pit[0]]
+        PIT_USED[pit[0]].append(name)
+        for parts in mains:
+            MAINS.append((name, ''.join(p[0] for p in parts)))
+            report['mains'].append([name, ''.join(p[0] for p in parts), pit[0], round(c[4], 1), c[5]])
+
 
 # fills go to the back
 order = dict(msp.get_redraw_order())
@@ -672,6 +854,7 @@ msp.set_redraw_order(order)
 doc.saveas(out)
 json.dump(report, open(rjson, 'w'), ensure_ascii=False, indent=1)
 report['names_shrunk'] = NAMES_SHRUNK
+print('dimensions removed', dims_removed)
 print('mains', len(MAINS), 'pits by kind', dict(__import__('collections').Counter(m[4] for m in report['mains'])))
 print('size texts removed', sizes_removed, 'name texts restyled', restyled, 'names shrunk to fit', NAMES_SHRUNK)
 print('drawn', len(report['drawn']), 'fills', len(fills), 'not on plan', len(report['not_on_plan']),

@@ -103,8 +103,9 @@ def first_colour(t):
 
 LAY = ('ELE-POWER', 'ELE-LIGHTING')
 texts = [t for t in msp.query('MTEXT TEXT') if t.dxf.layer in LAY]
-circles = [c for c in msp.query('CIRCLE') if c.dxf.layer in LAY]
-lines = [ln for ln in msp.query('LINE') if ln.dxf.layer in LAY]
+circles = [c for c in msp.query('CIRCLE') if c.dxf.layer == 'ELE-MAIN']
+lines = [((ln.dxf.start.x, ln.dxf.start.y), (ln.dxf.end.x, ln.dxf.end.y)) for ln in msp.query('LINE')
+         if ln.dxf.layer == 'ELE-MAIN']
 
 
 from ezdxf.fonts import fonts as _fonts  # noqa: E402
@@ -156,34 +157,94 @@ for t, b in TB:
     if not inside:
         got[n]['outside'].append(s)
 
-used = Counter()
+# ---- the main lines: a comb tick at each main label, joined to one circle on a sub-pit dot ----
+def on_seg(p, seg, tol=0.01):
+    (ax, ay), (bx, by) = seg
+    L2 = (bx - ax) ** 2 + (by - ay) ** 2
+    t = 0 if L2 == 0 else max(0, min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / L2))
+    return math.hypot(ax + t * (bx - ax) - p[0], ay + t * (by - ay) - p[1]) < tol
+
+
+parent = list(range(len(lines)))
+
+
+def find(i):
+    while parent[i] != i:
+        parent[i] = parent[parent[i]]
+        i = parent[i]
+    return i
+
+
+for i, si in enumerate(lines):
+    for j, sj in enumerate(lines):
+        if i < j and (on_seg(si[0], sj) or on_seg(si[1], sj) or on_seg(sj[0], si) or on_seg(sj[1], si)):
+            parent[find(i)] = find(j)
+
+comp_pit = {}
 for c in circles:
     key = (round(c.dxf.center.x, 2), round(c.dxf.center.y, 2))
     pit = SUB.get(key)
     if not pit:
         problems.append(['?', 'circle not on a sub-pit dot', key])
         continue
-    used[pit] += 1
-    ln = [ln for ln in lines if math.hypot(ln.dxf.start.x - c.dxf.center.x, ln.dxf.start.y - c.dxf.center.y) < 0.3]
-    if len(ln) != 1:
-        problems.append([pit, 'circle has %d lines' % len(ln), key])
-        continue
-    ln = ln[0]
-    ex, ey = ln.dxf.end.x, ln.dxf.end.y
-    t, b = min(TB, key=lambda tb: dist_box(ex, ey, tb[1]))
-    if dist_box(ex, ey, b) > 0.15:
-        problems.append([pit, 'line does not reach a label', (round(ex, 2), round(ey, 2)), round(dist_box(ex, ey, b), 2), plain(t)])
-        continue
-    n, _ = owner((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
-    head = plain(t).split()[0]
-    col = first_colour(t)
-    if c.dxf.layer != ln.dxf.layer or c.dxf.layer != t.dxf.layer:
-        problems.append([n, 'pit circle/line colour differs from label', head])
-    got[n]['mains'].append((head, col, pit, round(dist_box(c.dxf.center.x, c.dxf.center.y, expect[n]['box']), 2)))
+    r = c.dxf.radius
+    for i, (a_, b_) in enumerate(lines):
+        if any(abs(math.hypot(q[0] - c.dxf.center.x, q[1] - c.dxf.center.y) - r) < 0.02 for q in (a_, b_)):
+            comp_pit.setdefault(find(i), set()).add(pit)
 
-for pit, k in used.items():
-    if k > 1:
-        problems.append([pit, 'sub-pit used %d times' % k, ''])
+pit_booths = {}
+for t, b in TB:
+    cy = (b[1] + b[3]) / 2
+    ticks = [i for i, (a_, b_) in enumerate(lines) if abs(a_[1] - b_[1]) < 1e-6 and abs(a_[1] - cy) < 0.08
+             and any(abs(q[0] - b[0]) < 0.12 or abs(q[0] - b[2]) < 0.12 for q in (a_, b_))]
+    if not ticks:
+        continue                      # "+Set 22,23" or a dates row: not a main
+    n, _ = owner((b[0] + b[2]) / 2, cy)
+    pits_ = comp_pit.get(find(ticks[0]), set())
+    if len(pits_) != 1:
+        problems.append([n, 'main label not joined to exactly one pit', plain(t), sorted(pits_)])
+        continue
+    pit = next(iter(pits_))
+    pit_booths.setdefault(pit, set()).add(n)
+    head = plain(t).split()[0]
+    got[n]['mains'].append((head, first_colour(t), pit, 0))
+
+# ---- nothing may cover a pit dot or a booth name (owner, 2026-12-18) ----
+from ezdxf import bbox as _bbox  # noqa: E402
+DOTS = {(round(c.dxf.center.x, 3), round(c.dxf.center.y, 3)) for c in msp.query('CIRCLE')
+        if c.dxf.layer == PITS.PIT_LAYER and c.dxf.radius < 0.2}
+ele_boxes = [(plain(t), b) for t, b in TB]
+for e in msp.query('INSERT MTEXT'):
+    if e.dxf.layer == 'ELE-SYMBOL':
+        bb = _bbox.extents([e], fast=True) if e.dxftype() == 'INSERT' else None
+        if e.dxftype() == 'MTEXT':
+            ele_boxes.append((plain(e), tbox(e)))
+        elif bb.has_data:
+            ele_boxes.append((e.dxf.name, (bb.extmin.x, bb.extmin.y, bb.extmax.x, bb.extmax.y)))
+names = []
+for t in msp.query('TEXT MTEXT'):
+    if t.dxf.layer != 'เลขบูธ':
+        continue
+    bb = _bbox.extents([t], fast=False)
+    if not bb.has_data:
+        continue
+    x0, x1 = bb.extmin.x, bb.extmax.x
+    if t.dxftype() == 'MTEXT' and (t.dxf.get('width', 0) or 0) > 0 and re.search(r'\\pxqc;|\\pqc;', t.text):
+        w, ap = t.dxf.width, t.dxf.get('attachment_point', 1)
+        cx = t.dxf.insert.x + (w / 2 if ap % 3 == 1 else (0 if ap % 3 == 2 else -w / 2))
+        mw = min(x1 - x0, w)
+        x0, x1 = cx - mw / 2, cx + mw / 2
+    names.append((t.plain_text() if t.dxftype() == 'MTEXT' else t.dxf.text, (x0, bb.extmin.y, x1, bb.extmax.y)))
+for what, b in ele_boxes:
+    for x, y in DOTS:
+        if dist_box(x, y, b) < 0.1:
+            problems.append(['?', 'equipment on a pit dot', what, (round(x, 2), round(y, 2))])
+    for nm, nb in names:
+        if b[0] < nb[2] - 0.02 and nb[0] + 0.02 < b[2] and b[1] < nb[3] - 0.02 and nb[1] + 0.02 < b[3]:
+            problems.append(['?', 'equipment on a booth name', what, nm])
+dims = len(msp.query('DIMENSION'))
+if dims:
+    problems.append(['?', 'dimensions left on the plan', dims])
 
 rows = []
 for n, x in sorted(expect.items()):
@@ -200,6 +261,7 @@ for n, x in sorted(expect.items()):
 
 json.dump({'problems': problems, 'booths': rows}, open(out_p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print('booths with mains', len(rows), 'ok', sum(r['ok'] for r in rows), 'mains', sum(len(r['mains']) for r in rows),
-      'circles', len(circles), 'lines', len(lines), 'problems', len(problems))
+      'pits used', len(circles), 'shared by several booths', {p: sorted(b) for p, b in pit_booths.items() if len(b) > 1},
+      'dimensions', dims, 'problems', len(problems))
 for p in problems:
     print(p)

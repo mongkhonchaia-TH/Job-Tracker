@@ -262,19 +262,26 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   circle 2.6 mm across. A crowded booth may shrink its equipment to 80 %, never less. When a red label is too wide,
   `+Set 22,23` goes on its own line under the breaker label.
 
-**Mains: one label per main, each with a line from a pit (owner, 2026-12-18).**
+**Mains: one label per main, drawn like the owner's Hall 5–6 plan (owner, 2026-12-18).**
 
-- Write every main on its own: two 15/s Power mains are `15/s` and `15/s`, **never `15/s x2`**, for every kind of
-  main (Power, Lighting, `Set15/s`, 380 V, 24 h). `+Set dd` stays on the booth's last breaker label.
-- If the booth has no room, a label may go just in front of the booth.
-- Draw a line from a pit to each main's label, with a small circle on the sub-pit dot used, in the main's colour
-  (Power blue, Lighting / Set red). One sub-pit feeds one main.
-- The ELE sheet gives no pit positions, so I choose them. The pit must be near the booth, and **not in front of the
-  booth unless there is no other choice**. The order I use: a pit inside the booth; then the nearest pit just
-  outside it in the aisle; a pit under a neighbouring booth only when that is much closer. Lines that cross other
-  booths or other names cost extra, and so does a long line.
-- Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: the labels, colours, Set
-  dates, one circle and one line per main, circles on real sub-pit dots, no sub-pit used twice.
+- Write every main on its own line: two 15/s Power mains are `15/s` and `15/s`, **never `15/s x2`**, for every
+  kind of main (Power, Lighting, `Set15/s`, 380 V, 24 h).
+- As on the owner's plan (`docs/cad`, the THAIWATSADU Hall 5–6 PDF): a booth's mains are stacked one under
+  another; `+Set 22,23` goes under them in smaller red text. A blue line runs beside the stack with a short tick
+  to each main (a comb), and one blue L-shaped line runs from the comb to a blue circle on the sub-pit dot used.
+  All main lines are blue, also for red Lighting mains.
+- **Mains may come up from the same pit**, even mains of different booths.
+- The ELE sheet gives no pit positions, so I choose them. The pit must be near the booth and **not in front of the
+  booth unless there is no other choice**: a pit inside the booth first; then the nearest pit just outside it; a
+  pit under a neighbouring booth only when that is much closer. Lines that run through other booths, along booth
+  walls or over names cost extra.
+- **No label or symbol may cover a pit dot or a booth name.**
+- If the booth has no room, labels or symbols may go just outside the booth, in front of it.
+- **Delete the dimensions** (the booth-distance measurements such as `9.09`, `5.5`, `3`): all DIMENSION
+  entities.
+- Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: labels, colours, Set
+  dates, every main joined to exactly one circle on a real sub-pit dot, nothing on a pit dot or a booth name, no
+  dimensions left.
 
 **Done (2026-12-18):** the owner sent "TCF x R_Floor plan-261211.dxf" and the ELE Summary again and said to do
 the whole event. The scripts are in `docs/cad/tools/` (see the README there); the ELE file is not kept in the repo
