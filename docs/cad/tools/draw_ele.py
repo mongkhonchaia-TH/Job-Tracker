@@ -78,7 +78,7 @@ ALIAS = {
 # Sizes for printing at 1:200 on A3 (1 m = 5 mm on paper), owner 2026-12-18: "not too small, not too big".
 S = 0.085           # block scale: CE circle radius 3.0 on the legend -> 0.26 m (circle 2.6 mm on paper)
 TH = 0.28           # quantity numbers: 1.4 mm capitals on paper
-LH = 0.32           # breaker labels: 1.6 mm capitals on paper (booth names are 0.5 m = 2.5 mm)
+LH = 0.38           # breaker labels: 1.9 mm on paper (owner 2026-12-18: "a little bigger" than 1.6 mm)
 K_STEPS = [1.0, 0.92, 0.85, 0.8]   # allowed shrink when a booth is crowded; never below 0.8
 
 BLOCK_OF = {
@@ -307,24 +307,32 @@ def names_in(box):
 
 
 
-def sym_token(block, qty, show_qty):
+def sym_token(block, qty, show_qty, prefix=None):
+    """A symbol with its quantity.  prefix: blue breaker text written before it (Socket 15Amp -> "15/s" + symbol,
+    owner 2026-12-18)."""
     ex = BEXT[block]
     bw, bh = (ex[2] - ex[0]) * S, (ex[3] - ex[1]) * S
     label = str(qty) if show_qty else ''
     tw = text_w(label, TH) if label else 0
-    w = bw + (0.05 + tw if label else 0)
+    pw = text_w(prefix, LH) + 0.05 if prefix else 0
+    w = pw + bw + (0.05 + tw if label else 0)
 
-    def draw(x, cy, k, block=block, ex=ex, label=label):
+    def draw(x0, cy, k, block=block, ex=ex, label=label):
         s = S * k
+        if prefix:
+            t = msp.add_mtext(prefix, dxfattribs={'layer': 'ELE-SYMBOL', 'style': 'ELE_ARIAL', 'char_height': LH * k,
+                                                   'color': 5})
+            t.set_location((x0, cy), attachment_point=MA.MIDDLE_LEFT)
+        x = x0 + pw * k
         bx = x - ex[0] * s
         by = cy - (ex[1] + ex[3]) / 2 * s
         msp.add_blockref(block, (bx, by), dxfattribs={'layer': 'ELE-SYMBOL', 'xscale': s, 'yscale': s})
-        PLACED.append((x, cy - bh * k / 2, x + w * k, cy + bh * k / 2))
+        PLACED.append((x0, cy - max(bh, LH if prefix else 0) * k / 2, x0 + w * k, cy + max(bh, LH if prefix else 0) * k / 2))
         if label:
             t = msp.add_mtext(label, dxfattribs={'layer': 'ELE-SYMBOL', 'style': 'ELE_ARIAL', 'char_height': TH * k,
                                                   'color': NUM_ACI.get(block, 3)})
             t.set_location((x + (ex[2] - ex[0]) * s + 0.05 * k, cy), attachment_point=MA.MIDDLE_LEFT)
-    return {'w': w, 'h': max(bh, TH), 'draw': draw}
+    return {'w': w, 'h': max(bh, TH, LH * 1.1 if prefix else 0), 'draw': draw}
 
 
 
@@ -338,7 +346,7 @@ DOTS = sorted({(round(c.dxf.center.x, 3), round(c.dxf.center.y, 3)) for c in msp
 ALL_BOXES = [v['box'] for v in B.values() if v.get('box')]
 AISLE, OTHER = 3.0, 4.5     # extra cost (m) of a pit in the aisle / under another booth
 PIT_R = 0.22                # the circle drawn on the sub-pit dot used
-DOT_CLEAR = 0.3             # no label or symbol closer than this to any pit dot ("ต้องไม่บังหลุม")
+DOT_CLEAR = 0.22            # no label or symbol closer than this to a pit dot centre ("ต้องไม่บังหลุม"; dot r 0.1)
 TICK, BUSGAP, BUSPAD = 0.2, 0.05, 0.03    # the comb: tick from the bus line to each main label
 SIDE = BUSPAD + TICK + BUSGAP
 SH = 0.8 * LH               # "+Set 22,23" and split dates: a little smaller, as on the owner's plans
@@ -577,6 +585,8 @@ def block_candidates(spec, region, box, obst, pit, k, out_pen):
     px, py = pit
     res = []
     walls = walls_near(region)
+    names = [(t[0] - 0.12, t[1] - 0.06, t[2] + 0.12, t[3] + 0.06) for t in NAME_BOXES      # lines keep clear of names
+             if t[0] < region[2] + 3 and t[2] > region[0] - 3 and t[1] < region[3] + 3 and t[3] > region[1] - 3]
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     others = [(b[0] + 0.05, b[1] + 0.05, b[2] - 0.05, b[3] - 0.05) for b in ALL_BOXES
               if b is not box and not _contains(b, cx, cy) and not _contains(b, px, py)
@@ -602,6 +612,7 @@ def block_candidates(spec, region, box, obst, pit, k, out_pen):
                 for a, b in segs:
                     cost += 3.0 * _along_walls(a, b, walls)
                     cost += 2.0 * sum(_inside_len(a, b, o) for o in others)   # through another booth
+                    cost += 10.0 * sum(1 for t in names if _seg_hits(a[0], a[1], b[0], b[1], t))  # over a name
                     for o in obst:                     # crossing a name, a symbol or another dot costs extra
                         if _seg_hits(a[0], a[1], b[0], b[1], o):
                             cost += 1.5
@@ -725,18 +736,21 @@ def layout_booth(box, tb, spec_variants, sym_toks, pits):
                 continue
             cands = []
             for spec in spec_variants:
-                for name_, px, py in pits:
+                for name_, px, py, pcost in pits:      # pit cost: inside the booth 0, outside more
                     for c in block_candidates(spec, region, box, obst, (px, py), k, out_pen)[:6]:
-                        cands.append((c[0], c, spec, (name_, px, py)))
+                        cands.append((c[0] + pcost, c, spec, (name_, px, py)))
             cands.sort(key=lambda c: c[0])
-            for _, c, spec, pit in cands[:12]:
-                seg_obst = [(min(a[0], b[0]) - 0.06, min(a[1], b[1]) - 0.06, max(a[0], b[0]) + 0.06,
-                             max(a[1], b[1]) + 0.06) for a, b in c[7]]
-                g = place_symbols(sym_toks, region, box, obst + [c[6]] + seg_obst, target, k, out_pen)
-                if g is not None:
-                    draw_block(spec, c, k, pit)
-                    draw_symbols(g, k)
-                    return k, True, pit, region is outer
+            # the main labels keep their size as long as possible: shrink the symbols first
+            for ks in [v for v in K_STEPS if v <= k]:
+                ts = (tx, ty - 0.45 * ks)
+                for _, c, spec, pit in cands[:12]:
+                    seg_obst = [(min(a[0], b[0]) - 0.06, min(a[1], b[1]) - 0.06, max(a[0], b[0]) + 0.06,
+                                 max(a[1], b[1]) + 0.06) for a, b in c[7]]
+                    g = place_symbols(sym_toks, region, box, obst + [c[6]] + seg_obst, ts, ks, out_pen)
+                    if g is not None:
+                        draw_block(spec, c, k, pit)
+                        draw_symbols(g, ks)
+                        return min(k, ks), True, pit, region is outer
     return None, False, None, False
 
 
@@ -790,7 +804,7 @@ def tokens_for(e):
             toks.append(sym_token('COMPRESSED_AIR', q, q != 1)); continue
         blk = BLOCK_OF.get((g, hdr))
         if blk:
-            toks.append(sym_token(blk, q, q != 1))
+            toks.append(sym_token(blk, q, q != 1, '15/s' if blk == 'SOCKET_15A' else None))
         else:
             report['no_symbol'].append([e['booth'], g, hdr, q])
     return mains, specs, toks, notes
@@ -828,7 +842,7 @@ for e in E:
         if not ch:
             report['notes'].append([name, 'ไม่มีหลุมใกล้บูธ'])
         else:                       # the best pit, and any pit nearly as good: the layout picks between them
-            pits = [(c[1], c[2], c[3]) for c in ch if c[0] <= ch[0][0] + 0.5][:4]
+            pits = [(c[1], c[2], c[3], c[0]) for c in ch if c[0] <= ch[0][0] + 4.5][:6]
             info_pit = {c[1]: c for c in ch}
     k, ok, pit, outside = layout_booth(box, tb, specs, toks, pits)
     report['drawn'].append([name, len(toks) + len(mains), round(k, 2) if k else None, ok])

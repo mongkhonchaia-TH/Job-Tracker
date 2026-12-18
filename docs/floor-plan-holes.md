@@ -264,6 +264,11 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
 
 **Mains: one label per main, drawn like the owner's Hall 5–6 plan (owner, 2026-12-18).**
 
+- **Main labels a little bigger** (owner, 2026-12-18): 0.38 m on the plan = 1.9 mm on A3 at 1:200 (was 1.6 mm).
+  In a crowded booth the symbols shrink first; the main labels keep their size as long as possible.
+- **Socket 15Amp ("Socket 15A 2 ช่อง") is written `15/s` + the Socket 15Amp symbol** (owner, 2026-12-18), with
+  the quantity after it as before (`15/s ⓶ 2`). This is a label on the symbol, not a main: no pit line.
+
 - Write every main on its own line: two 15/s Power mains are `15/s` and `15/s`, **never `15/s x2`**, for every
   kind of main (Power, Lighting, `Set15/s`, 380 V, 24 h).
 - As on the owner's plan (`docs/cad`, the THAIWATSADU Hall 5–6 PDF): a booth's mains are stacked one under

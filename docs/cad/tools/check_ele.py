@@ -129,6 +129,10 @@ def tbox(t):
 TB = [(t, tbox(t)) for t in texts]
 
 
+def _contains_pt(b, x, y):
+    return b[0] <= x <= b[2] and b[1] <= y <= b[3]
+
+
 def dist_box(px, py, b):
     dx = max(b[0] - px, 0, px - b[2])
     dy = max(b[1] - py, 0, py - b[3])
@@ -242,6 +246,34 @@ for what, b in ele_boxes:
     for nm, nb in names:
         if b[0] < nb[2] - 0.02 and nb[0] + 0.02 < b[2] and b[1] < nb[3] - 0.02 and nb[1] + 0.02 < b[3]:
             problems.append(['?', 'equipment on a booth name', what, nm])
+# ---- Socket 15Amp is written "15/s" + its symbol (owner, 2026-12-18) ----
+want_soc = Counter()
+for e in E:
+    pname = ALIAS.get(e['booth'], e['booth'])
+    if pname in B and B[pname].get('box'):
+        want_soc[pname] += sum(1 for g, h, q in e['items'] if g == 'SOC' and h == 'Socket 15A 2 ช่อง')
+soc_txt = [tbox(t) for t in msp.query('MTEXT') if t.dxf.layer == 'ELE-SYMBOL' and plain(t) == '15/s']
+got_soc = Counter()
+for ins in msp.query('INSERT'):
+    if ins.dxf.layer != 'ELE-SYMBOL' or ins.dxf.name != 'SOCKET_15A':
+        continue
+    bb = _bbox.extents([ins], fast=True)
+    x0, cy = bb.extmin.x, (bb.extmin.y + bb.extmax.y) / 2
+    cx_ = (bb.extmin.x + bb.extmax.x) / 2
+    hit = [b for b in soc_txt if abs(b[2] - x0) < 0.2 and abs((b[1] + b[3]) / 2 - cy) < 0.12]
+    bn = [n for n, v in B.items() if v.get('box') and _contains_pt(v['box'], cx_, cy)]
+    if bn:
+        bn = min(bn, key=lambda n: (B[n]['box'][2] - B[n]['box'][0]) * (B[n]['box'][3] - B[n]['box'][1]))
+    else:                             # put just outside its booth (no room inside): the nearest booth with sockets
+        bn = min(want_soc, key=lambda n: dist_box(cx_, cy, B[n]['box']) if want_soc[n] else 1e9)
+        if dist_box(cx_, cy, B[bn]['box']) > 1.5:
+            bn = '?'
+    got_soc[bn] += 1
+    if not hit:
+        problems.append([bn, 'Socket 15Amp without "15/s" before it', (round(x0, 2), round(cy, 2))])
+for n in set(want_soc) | set(got_soc):
+    if want_soc[n] != got_soc[n]:
+        problems.append([n, 'Socket 15Amp count', want_soc[n], got_soc[n]])
 dims = len(msp.query('DIMENSION'))
 if dims:
     problems.append(['?', 'dimensions left on the plan', dims])
@@ -262,6 +294,6 @@ for n, x in sorted(expect.items()):
 json.dump({'problems': problems, 'booths': rows}, open(out_p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print('booths with mains', len(rows), 'ok', sum(r['ok'] for r in rows), 'mains', sum(len(r['mains']) for r in rows),
       'pits used', len(circles), 'shared by several booths', {p: sorted(b) for p, b in pit_booths.items() if len(b) > 1},
-      'dimensions', dims, 'problems', len(problems))
+      'dimensions', dims, 'socket 15A with 15/s', sum(got_soc.values()), 'problems', len(problems))
 for p in problems:
     print(p)
