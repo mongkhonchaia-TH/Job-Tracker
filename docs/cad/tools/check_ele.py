@@ -10,7 +10,8 @@ booth by booth with what the ELE sheet asks for:
   * "+Set dd" when the booth has its own breaker, else "Set15/s dd" once per Set
   * every main has a circle on a real sub-pit dot and a line from that circle to its label
   * Socket 15Amp is a main too: "15/s" + its symbol, with a line from a pit
-  * our own green mains (NCC) per group of touching STD booths: up to 3 booths one 30/s, more a 30/s and a 15/s
+  * a booth with a 24 h socket has one blue 15/s[24] main of its own
+  * our own green mains (NCC, dark green ACI 94) per group of touching STD booths: up to 3 booths one 30/s, more a 30/s and a 15/s
 """
 import json
 import math
@@ -79,6 +80,9 @@ for e in E:
             toks.append(brk(h))
     sets = [(h, q) for g, h, q in it if g == 'SET']
     d = day_list(e['date'])
+    if any(g == 'SOC' and h in ('24Hr. SOC KET', 'Socket 15A 24 Hr') for g, h, q in it):
+        mains.append(('15/s[24]', 5))
+        toks.append('15/s[24]')
     for g, h, q in it:
         if g == 'SOC' and h == 'Socket 15A 2 ช่อง':
             for _ in range(int(q or 1)):
@@ -179,7 +183,9 @@ GREEN = []          # (text, box) of our own green mains: checked per STD group 
 for t, b in TB:
     cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
     s = plain(t)
-    if t.dxf.layer == 'ELE-NCC' or first_colour(t) == 3:
+    if t.dxf.layer == 'ELE-NCC' or first_colour(t) in (3, 94):
+        if first_colour(t) != 94:
+            problems.append(['?', 'green main not in the dark green (ACI 94)', s, first_colour(t)])
         GREEN.append((t, b))
         continue
     n, inside = owner(cx, cy)
@@ -235,7 +241,7 @@ for t, b in TB:
         continue                      # "+Set 22,23" or a dates row: not a main
     n, _ = owner((b[0] + b[2]) / 2, cy)
     pits_ = comp_pit.get(find(ticks[0]), set())
-    if t.dxf.layer == 'ELE-NCC' or first_colour(t) == 3:
+    if t.dxf.layer == 'ELE-NCC' or first_colour(t) in (3, 94):
         if len(pits_) == 1:
             green_got.append((plain(t), (b[0] + b[2]) / 2, cy, next(iter(pits_))))
         else:

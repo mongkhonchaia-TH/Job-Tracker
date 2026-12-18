@@ -15,13 +15,20 @@ import pits as PITS
 src, bjson, ejson, out, rjson = sys.argv[1:6]
 doc = ezdxf.readfile(src)
 msp = doc.modelspace()
+# small things already on the plan (pillars, fire-hose cabinets): labels put in the aisle keep off them
+PLAN_SMALL = []
+for _ins in msp.query('INSERT'):
+    _bb = bbox.extents([_ins], fast=True)
+    if _bb.has_data and math.hypot(_bb.extmax.x - _bb.extmin.x, _bb.extmax.y - _bb.extmin.y) < 3.0:
+        PLAN_SMALL.append((_bb.extmin.x, _bb.extmin.y, _bb.extmax.x, _bb.extmax.y))
 SB.add_blocks(doc)
 B = json.load(open(bjson))
 E = json.load(open(ejson))
 
 # ---------------- layers, style, colours ----------------
+NCC_ACI = 94        # our own mains: dark green (0,127,0), easy to read on white and on the fills (owner 2026-12-18)
 for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', 3), ('ELE-POWER', 5), ('ELE-LIGHTING', 1), ('ELE-MAIN', 5),
-                  ('ELE-NCC', 3)]:
+                  ('ELE-NCC', NCC_ACI)]:
     if name not in doc.layers:
         doc.layers.add(name, color=aci)
 doc.layers.get('ELE-MAIN').dxf.lineweight = 35      # main lines: blue, 0.35 mm, as on the owner's plans
@@ -431,7 +438,7 @@ def _overlaps(r, obst):
 
 def obstacles_near(region, own_box, outside):
     """Things equipment must keep off: booth names, pit dots, other booths' labels/symbols/lines, and (outside
-    the booth) other booths."""
+    the booth) other booths and the pillars / cabinets in the aisle."""
     def near(r):
         return r[0] < region[2] and region[0] < r[2] and r[1] < region[3] and region[1] < r[3]
     obst = [(t[0] - 0.05, t[1] - 0.05, t[2] + 0.05, t[3] + 0.05) for t in NAME_BOXES]
@@ -445,6 +452,8 @@ def obstacles_near(region, own_box, outside):
             continue                                   # the booth itself, or a big area around it
         if _contains(own_box, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2) or outside:
             obst.append(b)                             # a booth inside this area, or (outside) any other booth
+    if outside:
+        obst += PLAN_SMALL
     return [o for o in obst if near(o)]
 
 
@@ -538,6 +547,33 @@ def _grid(lo, hi, n=40):
     return out
 
 
+def front_boxes(box, region):
+    """Other booths near the region (not big areas around the booth): an aisle label must be nearer its own booth."""
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    return [b for b in ALL_BOXES if b is not box and not _contains(b, cx, cy)
+            and b[0] < region[2] + 1 and region[0] - 1 < b[2] and b[1] < region[3] + 1 and region[1] - 1 < b[3]]
+
+
+def _box_gap(a, b):
+    return math.hypot(max(a[0] - b[2], 0, b[0] - a[2]), max(a[1] - b[3], 0, b[1] - a[3]))
+
+
+def front_cost(r, box, others):
+    """Outside the booth (owner 2026-12-18: if the booth has no room, always in front of it, in the aisle): right
+    by its own booth and clearly nearer it than any other booth.  None if not allowed, else the extra cost."""
+    d = _box_gap(r, box)
+    if d > 0.6:
+        return None
+    cost = 3.0 * d
+    for b in others:
+        g = _box_gap(r, b)
+        if g < d + 0.1:                                # must be clearly nearer its own booth
+            return None
+        if g < 0.3:
+            cost += 2.0                                # also touching a neighbour: less clear whose it is
+    return cost
+
+
 def _straddles(r, box):
     """Part inside the booth, part outside: a label across the booth's own wall."""
     inter = r[0] < box[2] and box[0] < r[2] and r[1] < box[3] and box[1] < r[3]
@@ -601,6 +637,7 @@ def block_candidates(spec, region, box, obst, pit, k, out_pen):
               if b is not box and not _contains(b, cx, cy) and not _contains(b, px, py)
               and b[0] < max(region[2], px) + 1 and b[2] > min(region[0], px) - 1
               and b[1] < max(region[3], py) + 1 and b[3] > min(region[1], py) - 1]
+    fronts = front_boxes(box, region) if out_pen else []
     for side in ('L', 'R'):
         bw, bh = (spec['w'] + SIDE) * k, spec['h'] * k
         for bx in _grid(region[0], region[2] - bw):
@@ -626,7 +663,10 @@ def block_candidates(spec, region, box, obst, pit, k, out_pen):
                         if _seg_hits(a[0], a[1], b[0], b[1], o):
                             cost += 1.5
                 if not (box[0] <= rect[0] and rect[2] <= box[2] and box[1] <= rect[1] and rect[3] <= box[3]):
-                    cost += out_pen
+                    fc = front_cost(rect, box, fronts)
+                    if fc is None:
+                        continue
+                    cost += out_pen + fc
                 res.append((cost, bx, top, side, rows, busx, rect, segs))
     res.sort(key=lambda r: r[0])
     return res
@@ -656,6 +696,7 @@ def place_cluster(tokens, region, box, obst, target, k, out_pen):
     gap = 0.08 * k
     best = None
     full = region[2] - region[0]
+    fronts = front_boxes(box, region) if out_pen else []
     for frac in (1.0, 0.75, 0.5, 0.35):
         p = pack(tokens, full * frac, k, gap)
         if not p:
@@ -668,7 +709,10 @@ def place_cluster(tokens, region, box, obst, target, k, out_pen):
                     continue
                 cost = math.hypot((x + w / 2) - target[0], (y + h / 2) - target[1])
                 if not (box[0] <= r[0] and r[2] <= box[2] and box[1] <= r[1] and r[3] <= box[3]):
-                    cost += out_pen
+                    fc = front_cost(r, box, fronts)
+                    if fc is None:
+                        continue
+                    cost += out_pen + fc
                 if best is None or cost < best[0]:
                     best = (cost, x, y, w, h, rows)
     return best
@@ -709,7 +753,7 @@ def draw_block(spec, cand, k, pit):
     _, bx, top, side, rows, busx, rect, segs = cand
     for parts, h, is_main, x, cy, w, sym in rows:
         content = ''.join('\\C%d;%s' % (aci, txt) for txt, aci in parts)
-        layer = {5: 'ELE-POWER', 3: 'ELE-NCC'}.get(parts[0][1], 'ELE-LIGHTING')
+        layer = {5: 'ELE-POWER', NCC_ACI: 'ELE-NCC'}.get(parts[0][1], 'ELE-LIGHTING')
         t = msp.add_mtext(content, dxfattribs={'layer': layer, 'style': 'ELE_ARIAL', 'char_height': h})
         t.set_location((x, cy), attachment_point=MA.MIDDLE_LEFT)
         if sym:                                         # "15/s" + the Socket 15Amp symbol
@@ -784,6 +828,8 @@ def tokens_for(e, ncc=()):
                 parts.append(('[24]', 1))
             for _ in range(max(1, int(q or 1))):
                 mains.append((list(parts), None))
+    if any(BLOCK_OF.get((g, hdr)) in ('SOCKET_24H', 'SOCKET_15A_24H_2P') for g, hdr, _ in items):
+        mains.append(([('15/s', 5), ('[24]', 1)], None))   # a 24 h socket: one 15/s[24] main in this booth
     for g, hdr, q in items:            # Socket 15Amp: "15/s" + its symbol, a main with a line from a pit too
         if BLOCK_OF.get((g, hdr)) == 'SOCKET_15A':
             for _ in range(max(1, int(q or 1))):
@@ -877,7 +923,7 @@ for grp in sorted(STD_GROUPS.values(), key=lambda g: g[0]):
     def _host_key(n):
         ch = pit_choices(B[n]['box'])
         return ((ch[0][0] if ch else 1e9) + 1.5 * STD_BOOTH[n], STD_BOOTH[n], n)
-    green = [[('30/s', 3)]] + ([[('15/s', 3)]] if len(grp) > 3 else [])
+    green = [[('30/s', NCC_ACI)]] + ([[('15/s', NCC_ACI)]] if len(grp) > 3 else [])
 
     order_ = sorted(grp, key=_host_key)
     idle = [n for n in order_ if STD_BOOTH[n] == 0]

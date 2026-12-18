@@ -275,7 +275,8 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   - A group of **up to 3 booths**: one green `30/s`.
   - A group of **4 or more**: a green `30/s` and a green `15/s`, always.
   - The group's green mains are drawn once, in one booth of the group, with a line from a pit like the other mains
-    (layer `ELE-NCC`, colour 3). A booth with nothing of its own where they fit inside is preferred; otherwise they
+    (layer `ELE-NCC`, **dark green ACI 94** = RGB 0,127,0; the bright green ACI 3 was hard to read, owner
+    2026-12-18). A booth with nothing of its own where they fit inside is preferred; otherwise they
     join the stack of the booth with the best pit.
   - Still to confirm with the owner: a long row of 12 or 18 booths also gets only one `30/s` + one `15/s`.
 
@@ -291,7 +292,14 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   pit under a neighbouring booth only when that is much closer. Lines that run through other booths, along booth
   walls or over names cost extra.
 - **No label or symbol may cover a pit dot or a booth name.**
-- If the booth has no room, labels or symbols may go just outside the booth, in front of it.
+- **A booth's mains go inside that booth. If there is no room, always in front of the booth, in the aisle**
+  (owner, 2026-12-18): right by its own booth (within 0.6 m), clearly nearer it than any other booth (by at
+  least 0.1 m) so it is plain whose they are, never across its own wall, never on another booth, and off the
+  pillars and fire-hose cabinets in the aisle. The same goes for symbols that have no room.
+- **24-hour socket → one blue `15/s[24]` main, with a line from a pit, in the booth that has the socket**
+  (owner, 2026-12-18). It applies to "24Hr. SOC KET" and "Socket 15A 24 Hr". One main per booth however many
+  24-hour sockets it has. The socket symbols stay as they were. A booth that also orders a 24 Hrs. Power breaker
+  (B04 at TCF x R) then has two `15/s[24]`: to confirm with the owner.
 - **Delete the dimensions** (the booth-distance measurements such as `9.09`, `5.5`, `3`): all DIMENSION
   entities.
 - Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: labels, colours, Set

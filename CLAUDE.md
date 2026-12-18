@@ -76,6 +76,9 @@ When the owner talks about pits (หลุม) such as `4D2`, about an event flo
 - the confirmed pit naming (lines A–W, rows 1–17, 4 sub-pits) and the Hall 5–6 table;
 - the owner's complete equipment-symbol list. The original sheet is `docs/cad/symbol-legend.pdf`.
 - how to read the ELE Summary order sheet (.xls) and which symbol each column becomes.
+- the owner's drawing rules for mains: one label per main, lines from pits, Socket 15Amp and 24-hour sockets,
+  green NCC mains per STD group, and mains inside the booth or else in the aisle in front of it. The tools are in
+  `docs/cad/tools/` (`draw_ele.py`, then `check_ele.py` must print `problems 0`).
 
 ## Talking with the owner
 
