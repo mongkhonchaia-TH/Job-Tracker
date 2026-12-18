@@ -11,6 +11,8 @@ booth by booth with what the ELE sheet asks for:
   * every main has a circle on a real sub-pit dot and a line from that circle to its label
   * Socket 15Amp is a main too: "15/s" + its symbol, with a line from a pit
   * Socket 24 Hrs. is a green 15/s[24] main each; Socket15A 24 Hrs. 2รู is a blue "15/s" + its symbol each
+  * a green 15/s[24] has its "[24]" in red; no bright green left in the symbols
+  * a booth with an installation drawing (Utility Service ✓) has a red frame and a red name
   * our own green mains (NCC, dark green ACI 94) per group of touching STD booths: up to 3 booths one 30/s, more a 30/s and a 15/s
 """
 import json
@@ -101,6 +103,10 @@ for e in E:
         x = expect.setdefault(pname, {'mains': [], 'toks': [], 'box': B[pname]['box']})
         x['mains'] += mains
         x['toks'] += toks
+
+
+def _plain_name(t):
+    return t.plain_text() if t.dxftype() == 'MTEXT' else t.dxf.text
 
 
 def plain(t):
@@ -194,6 +200,8 @@ for t, b in TB:
     s = plain(t)
     if (t.dxf.layer == 'ELE-NCC' or first_colour(t) in (3, 94)) and first_colour(t) != 94:
         problems.append(['?', 'green main not in the dark green (ACI 94)', s, first_colour(t)])
+    if s == '15/s[24]' and first_colour(t) == 94 and '\\C1;[24]' not in t.text:
+        problems.append(['?', 'green 15/s[24] without a red [24]', t.text])
     if group_green(t):
         GREEN.append((t, b))
         continue
@@ -361,6 +369,51 @@ for g in groups:
         problems.append([sorted(g)[0], 'green mains of STD group (%d booths)' % len(g), want, sorted(green_by_group[g])])
 if len(green_got) != len(GREEN):
     problems.append(['?', 'green labels that are not mains', len(GREEN) - len(green_got)])
+# ---- symbols: the bright green of the legend is drawn dark green (owner, 2026-12-18) ----
+from ezdxf import colors as _colors  # noqa: E402
+_bright = _colors.rgb2int((55, 221, 0))
+used = {i.dxf.name for i in msp.query('INSERT') if i.dxf.layer == 'ELE-SYMBOL'}
+bright_left = sorted(n for n in used if any(e.dxf.get('true_color') == _bright for e in doc.blocks[n]))
+if bright_left:
+    problems.append(['?', 'symbols still bright green', bright_left])
+
+# ---- booths with an installation drawing: red frame and red name (owner, 2026-12-18) ----
+design = sorted({ALIAS.get(e['booth'], e['booth']) for e in E if e.get('util') == 'ü'
+                 and ALIAS.get(e['booth'], e['booth']) in B and B[ALIAS.get(e['booth'], e['booth'])].get('box')})
+frames = [p_ for p_ in msp.query('LWPOLYLINE') if p_.dxf.layer == 'ELE-DESIGN']
+fboxes = []
+for p_ in frames:
+    pts = [(v[0], v[1]) for v in p_.get_points()]
+    fboxes.append((min(x for x, _ in pts), min(y for _, y in pts), max(x for x, _ in pts), max(y for _, y in pts)))
+if frames and any(doc.layers.get('ELE-DESIGN').dxf.color != 1 or p_.dxf.get('color', 256) not in (1, 256) for p_ in frames):
+    problems.append(['?', 'design frame not red'])
+for n in design:
+    bx = B[n]['box']
+    if not any(all(abs(f[i] - bx[i]) < 0.01 for i in range(4)) for f in fboxes):
+        problems.append([n, 'installation drawing but no red frame'])
+for f in fboxes:
+    if not any(all(abs(f[i] - B[n]['box'][i]) < 0.01 for i in range(4)) for n in design):
+        problems.append(['?', 'red frame on a booth without an installation drawing', [round(v, 2) for v in f]])
+red_names = 0
+for t in msp.query('TEXT MTEXT'):
+    if t.dxf.layer != 'เลขบูธ':
+        continue
+    bb = _bbox.extents([t], fast=True)
+    if not bb.has_data:
+        continue
+    cx, cy = (bb.extmin.x + bb.extmax.x) / 2, (bb.extmin.y + bb.extmax.y) / 2
+    if t.dxftype() == 'MTEXT' and (t.dxf.get('width', 0) or 0) > 0 and re.search(r'\\pxqc;|\\pqc;', t.text):
+        w, ap = t.dxf.width, t.dxf.get('attachment_point', 1)    # centred in its column: the column's middle
+        cx = t.dxf.insert.x + (w / 2 if ap % 3 == 1 else (0 if ap % 3 == 2 else -w / 2))
+    inside = [n for n, v in B.items() if v.get('box') and _contains_pt(v['box'], cx, cy)]
+    own = min(inside, key=lambda n: (B[n]['box'][2] - B[n]['box'][0]) * (B[n]['box'][3] - B[n]['box'][1])) if inside else None
+    is_red = t.dxf.get('color', 256) == 1
+    red_names += is_red
+    if own in design and not is_red:
+        problems.append([own, 'installation drawing but the name is not red', _plain_name(t)])
+    if is_red and own not in design:
+        problems.append([own, 'red name on a booth without an installation drawing', _plain_name(t)])
+
 dims = len(msp.query('DIMENSION'))
 if dims:
     problems.append(['?', 'dimensions left on the plan', dims])
@@ -382,6 +435,7 @@ json.dump({'problems': problems, 'booths': rows}, open(out_p, 'w', encoding='utf
 print('booths with mains', len(rows), 'ok', sum(r['ok'] for r in rows), 'mains', sum(len(r['mains']) for r in rows),
       'pits used', len(circles), 'shared by several booths', {p: sorted(b) for p, b in pit_booths.items() if len(b) > 1},
       'dimensions', dims, 'socket 15A with 15/s', sum(got_soc.values()),
+      'design frames', len(fboxes), 'of', len(design), 'red names', red_names,
       'STD groups', len(groups), 'green mains', len(green_got), 'problems', len(problems))
 for p in problems:
     print(p)

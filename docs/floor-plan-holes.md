@@ -298,13 +298,20 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   pillars and fire-hose cabinets in the aisle. The same goes for symbols that have no room.
 - **24-hour sockets are mains, by the colour of their symbol** (owner, 2026-12-18; replaces the earlier "one blue
   `15/s[24]` per booth"). Each one is drawn in its own booth, one label per socket, with a line from a pit:
-  - green symbol "Socket 24 Hrs." (ELE "24Hr. SOC KET") → a **green `15/s[24]`** main (dark green ACI 94, layer
-    `ELE-NCC`), **no symbol**;
+  - green symbol "Socket 24 Hrs." (ELE "24Hr. SOC KET") → a **green `15/s[24]`** main: `15/s` dark green ACI 94,
+    **`[24]` red** (owner, 2026-12-18), layer `ELE-NCC`, **no symbol**;
   - blue symbol "Socket15A 24 Hrs. 2รู" (ELE "Socket 15A 24 Hr") → a **blue `15/s` + the 24-hour socket symbol**,
     like Socket 15Amp.
   - A green `15/s[24]` belongs to its booth, not to the STD group's green `30/s` / `15/s`.
   - So B04 at TCF x R has a blue `15/s[24]` (the customer's 24 Hrs. breaker) and a green `15/s[24]` (our
     24-hour socket).
+- **Green symbols are dark green** (owner, 2026-12-18): the legend's bright green RGB 55,221,0 (CE, CN, Socket
+  5Amp, spotlights, floodlights, halogen, down light, fluorescent, track light, TV socket, outlines of the warm
+  lights) is drawn as RGB 0,127,0, the same as our green mains. The green quantity numbers too (ACI 94). Other
+  colours of the legend stay as they are.
+- **A booth with an installation drawing gets a red frame and a red name** (owner, 2026-12-18): ELE column
+  "Utility Service" ✓ (Wingdings `ü` in the sheet). The frame is a red rectangle on the booth outline (layer
+  `ELE-DESIGN`, 0.5 mm); every name text of that booth turns red. "รอ" (drawing still to come) is not marked.
 - **Delete the dimensions** (the booth-distance measurements such as `9.09`, `5.5`, `3`): all DIMENSION
   entities.
 - Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: labels, colours, Set

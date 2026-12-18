@@ -24,7 +24,7 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
   Socket 15Amp is a main too (`15/s` + its symbol). Touching STD booths with STD items form groups that get our
   own green mains (`30/s`, plus `15/s` for 4+ booths); `report.json` → `ncc_groups` lists them and the host booth.
 - `check_ele.py` reads only the finished DXF and must print `problems 0` before the plan is sent.
-- New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`, `ELE-MAIN`, `ELE-NCC` (green). Symbol blocks come from
+- New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`, `ELE-MAIN`, `ELE-NCC` (dark green), `ELE-DESIGN` (red frame of a booth with an installation drawing). Symbol blocks come from
   `../make_symbol_blocks.py`.
 - `ALIAS` in `draw_ele.py` maps ELE names to plan names for the central areas. It is per event: check it each time.
 - `report.json` lists booths not found on the plan, items with no symbol, and booths whose fill colour is unclear.

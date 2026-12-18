@@ -27,11 +27,23 @@ E = json.load(open(ejson))
 
 # ---------------- layers, style, colours ----------------
 NCC_ACI = 94        # our own mains: dark green (0,127,0), easy to read on white and on the fills (owner 2026-12-18)
-for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', 3), ('ELE-POWER', 5), ('ELE-LIGHTING', 1), ('ELE-MAIN', 5),
-                  ('ELE-NCC', NCC_ACI)]:
+for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', NCC_ACI), ('ELE-POWER', 5), ('ELE-LIGHTING', 1),
+                  ('ELE-MAIN', 5), ('ELE-NCC', NCC_ACI), ('ELE-DESIGN', 1)]:
     if name not in doc.layers:
         doc.layers.add(name, color=aci)
 doc.layers.get('ELE-MAIN').dxf.lineweight = 35      # main lines: blue, 0.35 mm, as on the owner's plans
+doc.layers.get('ELE-DESIGN').dxf.lineweight = 50    # red frame of a booth that has an installation drawing
+
+# the symbols' bright green (as on the owner's legend) becomes the same dark green as our mains, easier to read
+# when printed (owner 2026-12-18)
+from ezdxf import colors as _colors
+_BRIGHT, _DARK = _colors.rgb2int((55, 221, 0)), _colors.rgb2int((0, 127, 0))
+GREEN_RECOLOURED = 0
+for _name, *_ in SB.REGIONS:
+    for _e in doc.blocks[_name]:
+        if _e.dxf.get('true_color') == _BRIGHT:
+            _e.dxf.true_color = _DARK
+            GREEN_RECOLOURED += 1
 
 # ---------------- no dimensions on the plan (owner, 2026-12-18: "เอาระยะที่วัดระยะห่างของบูธออก") ----------------
 dims_removed = 0
@@ -338,7 +350,7 @@ def sym_token(block, qty, show_qty, prefix=None):
         PLACED.append((x0, cy - max(bh, LH if prefix else 0) * k / 2, x0 + w * k, cy + max(bh, LH if prefix else 0) * k / 2))
         if label:
             t = msp.add_mtext(label, dxfattribs={'layer': 'ELE-SYMBOL', 'style': 'ELE_ARIAL', 'char_height': TH * k,
-                                                  'color': NUM_ACI.get(block, 3)})
+                                                  'color': NUM_ACI.get(block, NCC_ACI)})
             t.set_location((x + (ex[2] - ex[0]) * s + 0.05 * k, cy), attachment_point=MA.MIDDLE_LEFT)
     return {'w': w, 'h': max(bh, TH, LH * 1.1 if prefix else 0), 'draw': draw}
 
@@ -835,7 +847,7 @@ def tokens_for(e, ncc=()):
     for g, hdr, q in items:
         if BLOCK_OF.get((g, hdr)) == 'SOCKET_24H':
             for _ in range(max(1, int(q or 1))):
-                mains.append(([('15/s[24]', NCC_ACI)], None))
+                mains.append(([('15/s', NCC_ACI), ('[24]', 1)], None))   # "[24]" in red (owner 2026-12-18)
     for g, hdr, q in items:
         blk = BLOCK_OF.get((g, hdr))
         if blk in ('SOCKET_15A_24H_2P', 'SOCKET_15A'):
@@ -1017,6 +1029,38 @@ for grp, green, idle in NCC_LATER:
     record_mains(n, mains, pit, info_pit)
 
 
+# ---- a booth with an installation drawing (Utility Service ✓, Wingdings "ü"): red frame and red name
+# (owner 2026-12-18).  "รอ" (drawing still to come) stays as it is. ----
+report['design'] = []
+DESIGN = sorted({ALIAS.get(e['booth'], e['booth']) for e in E if e.get('util') == 'ü'})
+
+
+def _smallest_box(x, y):
+    inside = [b for b in ALL_BOXES if _contains(b, x, y)]
+    return min(inside, key=lambda b: (b[2] - b[0]) * (b[3] - b[1])) if inside else None
+
+
+_NAME_ENTS = []
+for _t in msp.query('TEXT MTEXT'):
+    if _t.dxf.layer == NAME_LAYER:
+        _tb = _true_box(_t)
+        if _tb:
+            _NAME_ENTS.append((_t, (_tb[0] + _tb[2]) / 2, (_tb[1] + _tb[3]) / 2))
+for pname in DESIGN:
+    info = B.get(pname)
+    if not info or not info.get('box'):
+        continue                                          # not on the plan: listed in not_on_plan already
+    x0, y0, x1, y1 = box = info['box']
+    msp.add_lwpolyline([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], close=True, dxfattribs={'layer': 'ELE-DESIGN'})
+    named = 0
+    for t, cx, cy in _NAME_ENTS:
+        if _smallest_box(cx, cy) is box:
+            t.dxf.color = 1
+            if t.dxftype() == 'MTEXT':
+                t.text = re.sub(r'\\[Cc]\d+;', '', t.text)    # inline colours would override the red
+            named += 1
+    report['design'].append([pname, named])
+
 # fills go to the back
 order = dict(msp.get_redraw_order())
 for i, h in enumerate(fills):
@@ -1026,7 +1070,9 @@ msp.set_redraw_order(order)
 doc.saveas(out)
 json.dump(report, open(rjson, 'w'), ensure_ascii=False, indent=1)
 report['names_shrunk'] = NAMES_SHRUNK
-print('dimensions removed', dims_removed)
+print('dimensions removed', dims_removed, 'symbol parts made dark green', GREEN_RECOLOURED)
+print('booths with an installation drawing (red frame)', len(report['design']), 'without a red name',
+      [d[0] for d in report['design'] if not d[1]])
 print('STD groups', len(report['ncc_groups']), 'green mains', sum(len(g['mains']) for g in report['ncc_groups']),
       'by size', sorted(__import__('collections').Counter(len(g['booths']) for g in report['ncc_groups']).items()))
 print('mains', len(MAINS), 'pits by kind', dict(__import__('collections').Counter(m[4] for m in report['mains'])))
