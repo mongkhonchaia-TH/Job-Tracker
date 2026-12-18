@@ -607,6 +607,45 @@ for cost, i, j, d, kind in pairs:
         continue
     taken_m.add(i); taken_p.add(j); chosen[i] = (j, d, kind)
 
+
+def _cross(a, b, c, d):
+    """True if segment a-b crosses segment c-d."""
+    def o(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return o(a, b, c) * o(a, b, d) < 0 and o(c, d, a) * o(c, d, b) < 0
+
+
+# Within one booth, give its pits to its labels in the order that keeps lines short, apart and off the other
+# labels (C09, F05 had lines crossing each other and running through the next label).
+by_booth = {}
+for i in chosen:
+    by_booth.setdefault(MAINS[i][0], []).append(i)
+for bname, idx in by_booth.items():
+    if not 2 <= len(idx) <= 6:
+        continue
+    pits_ = [chosen[i][0] for i in idx]
+    best = None
+    for perm in __import__('itertools').permutations(pits_):
+        segs, cost = [], 0.0
+        for i, j in zip(idx, perm):
+            px, py = SUBPITS[j][1], SUBPITS[j][2]
+            ex, ey = _end_point(px, py, MAINS[i][2]['placed'])
+            segs.append(((px, py), (ex, ey)))
+            cost += math.hypot(ex - px, ey - py)
+            if math.hypot(ex - px, ey - py) < 0.5:
+                cost += 10.0                                 # the circle would touch its label: no line to see
+            if any(r[0] - 0.25 < px < r[2] + 0.25 and r[1] - 0.25 < py < r[3] + 0.25 for r in PLACED):
+                cost += 2.0                                  # the circle would sit on a label or symbol
+            for r in PLACED:
+                if r is not MAINS[i][2]['placed'] and _seg_hits(px, py, ex, ey, r):
+                    cost += 1.5
+        cost += sum(5.0 for a in range(len(segs)) for b in range(a + 1, len(segs)) if _cross(*segs[a], *segs[b]))
+        if best is None or cost < best[0] - 1e-9:
+            best = (cost, perm)
+    for i, j in zip(idx, best[1]):
+        d, kind, _ = _where(SUBPITS[j][1], SUBPITS[j][2], MAINS[i][1])
+        chosen[i] = (j, d, kind)
+
 report['mains'] = []
 for i, (bname, box, tok) in enumerate(MAINS):
     if i not in chosen:
