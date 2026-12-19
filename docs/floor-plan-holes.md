@@ -369,6 +369,10 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   six 1:200 pages, replaced by this.)
 - **Every event: the ELE Excel is the source of truth** (owner, 2026-12-18). Whenever a plan comes with its ELE
   file, draw everything by all the rules here and check it in detail before sending.
+- **The equipment drawn comes from the table sent with that plan, every time** (owner, 2026-12-19: "อุปกรณ์ที่จะลง
+  ให้ดูในตารางที่ส่งไปกับแปลนทุกครั้ง"): every symbol, quantity, main and Set date is read from the ELE table that came
+  with this plan, booth by booth. Never carry equipment over from another event, an example plan or memory. A booth
+  or item in the table that cannot be placed (not on the plan, no symbol) is listed to the owner, not guessed.
 - Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: labels, colours, Set
   dates, every main joined to exactly one circle on a real sub-pit dot, nothing on a pit dot or a booth name, no
   dimensions left.

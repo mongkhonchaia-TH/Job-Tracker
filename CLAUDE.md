@@ -81,7 +81,7 @@ When the owner talks about pits (หลุม) such as `4D2`, about an event flo
   installation drawing, and mains inside the booth or else in the aisle in front of it; green 24-hour sockets one main per island of up to 3,
   `+Set` only under a blue Power main of the same size (never Lighting; a Set with only a same-size Lighting main: ask the owner each new event), the PDF: one A3 page, filled, vector so it is sharp when zoomed, no red page frames, at most 5 mains and 200 A per sub-pit, main lines off the booth grid lines, bigger water symbols, a symbol for each 5A 24-hour socket,
   a main only up a pit inside its own booth (outside only if the booth has none), no pit behind a hall partition (line L at TCF x R: a 30/T main distribution cabinet instead), a green 15/s for a raw-space (R) booth with our equipment (30/s with more than 3 plugs).
-  Every plan that comes with an ELE Excel: the Excel is the source of truth, apply every rule, check in detail. The tools are in `docs/cad/tools/` (`draw_ele.py`, then `check_ele.py` must print `problems 0`).
+  Every plan that comes with an ELE Excel: the Excel is the source of truth (the equipment drawn comes only from the table sent with that plan, every time), apply every rule, check in detail. The tools are in `docs/cad/tools/` (`draw_ele.py`, then `check_ele.py` must print `problems 0`).
 
 ## Talking with the owner
 
