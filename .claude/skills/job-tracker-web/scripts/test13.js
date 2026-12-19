@@ -245,8 +245,9 @@ const lineBox = (page) => page.evaluate(() => {
   const sState = await S.page.evaluate(() => ({ redirect: localStorage.getItem('__fakeLoginRedirect'), logouts: localStorage.getItem('__fakeLogouts'), close: !!document.getElementById('lineHandoffBtn'), url: location.href }));
   record('Safari (no LINE app): signs in to LINE, comes back with the code kept, sends the name, signs out of LINE',
     sDone && token2.length >= 20 && sState.redirect === 'https://jt.local/?jt_handoff=' + token2 && sState.logouts === '1' && !sState.close && sState.url === 'https://jt.local/', JSON.stringify(sState));
-  const i2 = await until(I.page, () => document.getElementById('loginName').value === 'โอ๊ต Safari', null, 8000);
-  record('back in the app: name from Safari filled in, LINE picture link kept', i2 && await I.page.evaluate(() => document.getElementById('avatarPreview').src === 'https://profile.line-scdn.net/fake-nocors'));
+  // the name is filled in first; the picture follows once the app has tried to copy it (up to 8 s), so wait for both
+  const i2 = await until(I.page, () => document.getElementById('loginName').value === 'โอ๊ต Safari' && document.getElementById('avatarPreview').src === 'https://profile.line-scdn.net/fake-nocors', null, 15000);
+  record('back in the app: name from Safari filled in, LINE picture link kept', i2, await I.page.evaluate(() => document.getElementById('loginName').value + ' | ' + document.getElementById('avatarPreview').src.slice(0, 60)));
 
   // the database was not updated yet (functions missing): clear message, name login still works
   mock.setRpcAvailable(false);
