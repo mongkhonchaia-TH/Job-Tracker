@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="1afdb8a0087e" />
+  <meta name="jt-build" content="1c5057ffaef1" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -500,7 +500,7 @@
     /* คนที่จำไว้แตะ "เปลี่ยนกลุ่ม": แสดงเฉพาะปุ่มเลือกกลุ่มงาน */
     #loginCard.is-pass.is-role > .jt-formonly:not(#loginSavedFoot) { display: flex; }
     #loginCard.is-pass.is-role > .jt-formonly > :not(#loginRoleBlock) { display: none; }
-    button.jt-chip { cursor: pointer; font: inherit; min-height: 44px; }
+    button.jt-chip { cursor: pointer; font-family: inherit; min-height: 44px; }
     .jt-chip-edit { opacity: .75; font-weight: 500; }
     #loginCard.is-role .jt-chip-edit { display: none; }
     .jt-formonly { display: flex; flex-direction: column; gap: 14px; }
@@ -3978,7 +3978,7 @@
       document.getElementById('bannerAvatar').src = avatarSrc;
       document.getElementById('bannerNameRole').textContent = savedProfile.name;
       banner.classList.remove('hidden');
-      document.getElementById('loginCard')?.classList.remove('is-role');
+      toggleLoginRolePicker(false);
       loginSavedName = savedProfile.name;
     } else {
       banner.classList.add('hidden');
@@ -4121,7 +4121,13 @@
     const banner = document.getElementById('savedProfileBanner');
     if (text && banner && !banner.classList.contains('hidden')) {
       banner.classList.add('hidden');
-      document.getElementById('loginCard')?.classList.remove('is-role');
+      toggleLoginRolePicker(false);
+      // ฟอร์มนี้เป็นของคนที่กำลังเข้า LINE: ล้างชื่อ/รูปของคนที่จำไว้ออก ไม่งั้นถ้า LINE ยกเลิก/ไม่สำเร็จ กดเข้าระบบจะเข้าเป็นคนเดิม
+      // (ปุ่ม "← กลับไปใช้ …" ยังพากลับไปหาคนที่จำไว้ได้)
+      lineVerifiedName = '';
+      document.getElementById('loginName').value = '';
+      document.getElementById('loginNameErr')?.classList.add('hidden');
+      document.getElementById('avatarPreview').src = DEFAULT_AVATAR_SVG;
       jtLoginSync();
     }
     el.textContent = text || '';
@@ -4739,7 +4745,7 @@
     document.getElementById('loginName').value = '';
     document.getElementById('loginNameErr').classList.add('hidden');
     document.getElementById('avatarPreview').src = DEFAULT_AVATAR_SVG;
-    document.getElementById('loginCard').classList.remove('is-role');
+    toggleLoginRolePicker(false);
     jtLoginSync();
     jtLoginStateAnim();
     // ปุ่มที่กดหายไปแล้ว: ย้ายโฟกัสไปช่องแรกของฟอร์ม (คีย์บอร์ด/โปรแกรมอ่านหน้าจอไม่หลง)

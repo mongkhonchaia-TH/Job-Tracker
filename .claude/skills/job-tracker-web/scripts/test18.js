@@ -345,6 +345,8 @@ async function waitFor(page, fn, arg, ms = 5000) {
   const RV = await device(browser, lineMock, 'R', IPHONE, { saved: { name: 'เก่ง', role: 'Electrical', avatar: '', savedAt: Date.now(), line: true } });
   const RP = RV.page;
   s = await look(RP);
+  const chipFont = await RP.evaluate(() => { const c = getComputedStyle(document.getElementById('bannerRoleBtn')); return c.fontSize + ' ' + c.fontWeight; });
+  record('group chip keeps its small bold text (13px, 600)', chipFont === '13px 600', chipFont);
   record('Thai name starting with a front vowel: first letter is readable ("เก่" not "เ")', s.pass && s.badgeInitial === 'เก่' && s.initial === 'เก่', s.badgeInitial);
   // a remembered person changes group without LINE again
   await RP.tap('#bannerRoleBtn');
@@ -371,6 +373,13 @@ async function waitFor(page, fn, arg, ms = 5000) {
   s = await look(RP);
   const st = await RP.evaluate(() => { const e = document.getElementById('lineLoginStatus'); return { vis: e.offsetParent !== null, text: e.textContent }; });
   record('LINE is answering: its message is shown and the remembered person\'s card is not', !s.pass && st.vis && /กำลังรับ/.test(st.text), JSON.stringify({ pass: s.pass, st }));
+  await RP.evaluate(() => setLineStatus('ยกเลิกการเข้าสู่ระบบด้วย LINE แล้ว', 'error'));
+  await RP.waitForTimeout(200);
+  const wrong = await RP.evaluate(() => ({ name: document.getElementById('loginName').value, lv: lineVerifiedName, badge: document.getElementById('badgeName').textContent, img: document.getElementById('avatarPreview').getAttribute('src') === DEFAULT_AVATAR_SVG }));
+  record('LINE cancelled/failed: the remembered person\'s name and photo are not left in the form (no sign-in as the wrong person)', wrong.name === '' && wrong.lv === '' && wrong.badge !== 'เก่ง' && wrong.img, JSON.stringify(wrong));
+  await RP.tap('button.jt-go');
+  await RP.waitForTimeout(400);
+  record('...pressing เข้าสู่ระบบ then does not sign in', await RP.evaluate(() => !(typeof currentUser !== 'undefined' && currentUser)));
   // switch: focus moves to the LINE button (the pressed button is gone)
   await RP.evaluate(() => { setLineStatus(''); backToSavedProfile(); });
   await RP.waitForTimeout(300);
@@ -378,6 +387,14 @@ async function waitFor(page, fn, arg, ms = 5000) {
   await RP.tap('#loginSwitchBtn');
   await RP.waitForTimeout(300);
   const fSwitch = await RP.evaluate(() => document.activeElement && document.activeElement.id);
+  await RP.tap('#loginBackBtn'); await RP.waitForTimeout(300);
+  await RP.tap('#bannerRoleBtn'); await RP.waitForTimeout(200);
+  const axOpen = await RP.evaluate(() => document.getElementById('bannerRoleBtn').getAttribute('aria-expanded'));
+  await RP.tap('#loginSwitchBtn'); await RP.waitForTimeout(250);
+  await RP.tap('#loginBackBtn'); await RP.waitForTimeout(300);
+  const ax = await RP.evaluate(() => ({ exp: document.getElementById('bannerRoleBtn').getAttribute('aria-expanded'), role: document.getElementById('loginCard').classList.contains('is-role') }));
+  record('group picker closed by "not me" then "back": screen readers hear "collapsed"', axOpen === 'true' && ax.exp === 'false' && !ax.role, JSON.stringify({ axOpen, ...ax }));
+  await RP.tap('#loginSwitchBtn'); await RP.waitForTimeout(300);
   record('focus follows: after "not me" to the LINE button, after "back" to the login button', fSwitch === 'lineLoginBtn' && fBack, `switch ${fSwitch}, back ${fBack}`);
   const foot = await RP.evaluate(() => { const b = document.getElementById('loginBackBtn').getBoundingClientRect(), f = document.querySelector('.jt-forget').getBoundingClientRect(); return { sameRow: Math.abs(b.top - f.top) < 4, left: b.left < f.left }; });
   record('"← กลับไปใช้" and "ลืมชื่อในเครื่องนี้" sit side by side', foot.sameRow && foot.left, JSON.stringify(foot));
