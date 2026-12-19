@@ -125,11 +125,26 @@ Two more members join every change: a Claude independent reviewer, and a real pe
 
 The owner's rule: each member works on what it does best. Claude assigns the work at the start of every task.
 
+The owner approved this split (agreed by Claude and Gemini):
+
+| Kind of task | Who leads | Who checks |
+|---|---|---|
+| Look or motion from the owner's video or picture | Gemini watches it and writes the spec; Claude builds | Gemini watches Claude's preview video; then a real phone |
+| Speed, sync between devices, photos, Supabase quota | Claude (runs the tests, measures speed and quota) | Gemini reads the whole file for races and odd cases |
+| New feature (closing jobs, floor plan, LINE, ...) | Claude builds | Gemini looks for snags before building; the independent reviewer reviews the code line by line |
+| Thai text | Claude or Gemini drafts | Gemini checks it reads naturally; the owner has the last word |
+| Tiny change (a word on a button, a colour, spacing) | Claude | Collected and sent to Gemini in one round a day, before it reaches `main` |
+| Whole-file health check, every 1–2 weeks or after a big feature | Gemini reads all of `index.html` | Claude verifies every finding |
+
 - **Claude (lead)**: decides, builds, runs every test and check, verifies every suggestion, reports to the owner.
-- **Gemini Helium**, to start with:
-  - very long inputs, such as the whole `index.html` or a large diff;
-  - pictures and video: screenshots, preview videos and videos from the owner;
-  - how the page behaves on iPhone, Android and computers.
+- **Gemini Helium** is good at watching video for motion timing, reading the whole file at once, short natural Thai,
+  and spotting what Claude misses. It can't run code, can miss subtle order-of-execution bugs, and can describe an
+  iPhone problem that doesn't exist, so verify everything it says.
+  - Package a round as one message: goal and the 3–5 questions, what was already tested, pictures or video, the diff,
+    then the whole `index.html` only when other parts could be affected, then a short test summary. Ask for answers
+    under: blockers, likely bugs (with steps to reproduce), look and motion notes, Thai text, real-phone checklist,
+    and "looks scary but is fine".
+- When a change touches LINE login or uploads, add "open it inside the LINE app" to the real-phone checklist.
 - **ChatGPT** (on hold, see above), to start with:
   - hunting for edge cases and test cases the tests miss;
   - a second, independent code review;
