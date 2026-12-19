@@ -165,7 +165,7 @@ def colour_note(note):
     return 'white'
 
 
-report = {'drawn': [], 'not_on_plan': [], 'no_symbol': [], 'notes': [], 'mains': [], 'fill': {'yellow': [], 'blue': [], 'none_asked': []}}
+report = {'drawn': [], 'not_on_plan': [], 'no_symbol': [], 'notes': [], 'mains': [], 'fill': {'yellow': [], 'blue': [], 'none_asked': [], 'blank_status_ask': []}}
 fills = []
 
 
@@ -1335,8 +1335,11 @@ for e in E:
     # fill
     flu = std.get('FLU 14W', 0) or 0
     soc = (std.get('5A SOC KET', 0) or 0) + (std.get('15A SOC KET', 0) or 0)
+    if e['status'] is None and any(std.values()):    # owner 2026-12-19: E16-E27 kept for now; ask in a new event
+        report['fill']['blank_status_ask'].append(name)
     if e['status'] != 'R' and std:
-        if flu == 2 and soc == 1:
+        # 3x3 standard and booths made of 2 or 3 of them (3x6 ฟลู 4 ปลั๊ก 2, 3x9 ฟลู 6 ปลั๊ก 3: owner 2026-12-19)
+        if (flu, soc) in ((2, 1), (4, 2), (6, 3)):
             add_fill(box, YELLOW); report['fill']['yellow'].append(name)
         elif flu == 1 and soc == 1:
             add_fill(box, BLUE); report['fill']['blue'].append(name)

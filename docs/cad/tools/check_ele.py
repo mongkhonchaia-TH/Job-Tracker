@@ -592,6 +592,48 @@ for t in msp.query('TEXT MTEXT'):
     if is_red and own not in design:
         problems.append([own, 'red name on a booth without an installation drawing', _plain_name(t)])
 
+# ---- STD fills by the Status column and the STD columns (owner 2026-12-18/19) ----
+# yellow: ฟลู 2 ปลั๊ก 1 (3x3), ฟลู 4 ปลั๊ก 2 (3x6), ฟลู 6 ปลั๊ก 3 (3x9); light blue: ฟลู 1 ปลั๊ก 1 (2x2); R: none
+FILL_RGB = {(247, 245, 176): 'yellow', (189, 228, 250): 'blue'}
+fill_got = {}
+for h in msp.query('HATCH'):
+    if h.dxf.layer != 'ELE-STD-FILL':
+        continue
+    pts = [(v[0], v[1]) for p_ in h.paths for v in getattr(p_, 'vertices', [])]
+    if not pts:
+        continue
+    fb = (min(x for x, _ in pts), min(y for _, y in pts), max(x for x, _ in pts), max(y for _, y in pts))
+    hit = [n for n, v in B.items() if v.get('box') and all(abs(fb[i] - v['box'][i]) < 0.01 for i in range(4))]
+    rgb = h.rgb if h.has_dxf_attrib('true_color') else None
+    if len(hit) > 1:    # boxes that are the same (a booth and an area label box): the one with an ELE row
+        hit = [n for n in hit if any(ALIAS.get(e['booth'], e['booth']) == n for e in E)] or hit
+    if len(hit) != 1:
+        problems.append(['?', 'fill not on exactly one booth', [round(v, 2) for v in fb], hit])
+    fill_got.setdefault(hit[0] if hit else '?', []).append(FILL_RGB.get(tuple(rgb) if rgb else None, str(rgb)))
+fill_want = {}
+for e in E:
+    pname = ALIAS.get(e['booth'], e['booth'])
+    if pname not in B or not B[pname].get('box'):
+        continue
+    std = {h: (q or 0) for g, h, q in e['items'] if g == 'STD'}
+    flu, soc = std.get('FLU 14W', 0), std.get('5A SOC KET', 0) + std.get('15A SOC KET', 0)
+    if e['status'] == 'R' or not any(std.values()):
+        want = None
+    elif (flu, soc) in ((2, 1), (4, 2), (6, 3)):
+        want = 'yellow'
+    elif (flu, soc) == (1, 1):
+        want = 'blue'
+    else:
+        want = 'ask'
+    fill_want[pname] = want
+for n in sorted(set(fill_want) | set(fill_got)):
+    w, g = fill_want.get(n), fill_got.get(n, [])
+    if w == 'ask':
+        if g:
+            problems.append([n, 'fill drawn for an STD mix the owner has not decided', g])
+    elif (w is None and g) or (w and g != [w]):
+        problems.append([n, 'booth fill', w, g])
+
 # ---- main lines must not lie on the booth grid lines (owner 2026-12-19: "เมนยังทับเส้นกริด") ----
 WALLS = []
 for e in msp:
@@ -641,6 +683,6 @@ print('booths with mains', len(rows), 'ok', sum(r['ok'] for r in rows), 'mains',
       'STD groups', len(groups), 'green mains', len(green_got), 'green 24h islands', len(want_u),
       '+Set', n_set, 'Socket 24 Hrs. symbols', sum(got24sym.values()), 'busiest pit', max((len(v), k) for k, v in PIT_MAINS.items()),
       'cabinets', len(CABS), 'mains from cabinets', n_cab, 'raw-space green', {n: raw_got[n] for n in RAW},
-      'partition lines', len(PART), 'problems', len(problems))
+      'partition lines', len(PART), 'fills', dict(Counter(v for vs in fill_got.values() for v in vs)), 'problems', len(problems))
 for p in problems:
     print(p)

@@ -259,6 +259,9 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
 
 - A STD booth with **ฟลู 2 + ปลั๊ก 1** (the 3x3 standard) gets a **light yellow** fill. The yellow comes from the
   legend sheet: RGB 247,245,176.
+- A STD booth with **ฟลู 4 + ปลั๊ก 2** (3x6) or **ฟลู 6 + ปลั๊ก 3** (3x9), i.e. two or three 3x3 standards, is
+  **light yellow** too (owner, 2026-12-19: "ใช่ ลงสีเหลือง"; TCF x R: 21 booths 3x6 and G07). Any other mix: no fill,
+  ask the owner. `check_ele.py` checks every booth's fill.
 - A STD booth with **ฟลู 1 + ปลั๊ก 1** (the 2x2 standard) gets a **light blue** fill. The legend has no blue, so
   RGB 189,228,250 was chosen; not yet confirmed by the owner.
 - An **R** booth (raw space, พื้นที่เปล่า) gets **no fill**, even if its row lists STD items.
@@ -384,8 +387,9 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   date cell says "เปลี่ยนเป็น CE"): answered, **draw the items as the ELE list gives them (CN × 2); a note in another
   cell does not change the items** (owner, 2026-12-19: "ตามรายการELEที่ส่งไปเลย"). Not on the plan: Best Coffee Shop
   × 2, E29.1–E29.6, the wash point behind the Hall 5–6 loading area (Water 13mm Basin × 2), one row whose booth cell
-  holds a company name (24 Hr socket, Socket 15A, CE 1). C09's Conn. CABLE 3P × 3 has no symbol. No fill decided for
-  FLU 4 / ปลั๊ก 2 (21 booths) and FLU 6 / ปลั๊ก 3 (G07).
+  holds a company name (24 Hr socket, Socket 15A, CE 1): answered, **booths that are not on the plan are not drawn**
+  (owner, 2026-12-19: "ไม่ต้องลงบูธที่ไม่อยู่บนแปลน"); they stay in `report.json` → `not_on_plan` only. C09's Conn. CABLE 3P × 3 has no symbol. FLU 4 / ปลั๊ก 2 and FLU 6 / ปลั๊ก 3:
+  answered, yellow. FZ01–FZ26 have ฟลู 2 + a **15A** STD socket and are drawn yellow: not yet confirmed.
 - **Every event: the ELE Excel is the source of truth** (owner, 2026-12-18). Whenever a plan comes with its ELE
   file, draw everything by all the rules here and check it in detail before sending. **Go by the data in the table;
   wherever it is unclear or no rule covers it, always ask the owner first** (owner, 2026-12-19: "หลักๆให้ดูในตารางข้อมูลที่ส่ง
