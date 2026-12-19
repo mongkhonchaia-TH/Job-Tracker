@@ -402,7 +402,8 @@ for n in set(want_soc) | set(got_soc):
 std = {}
 for e in E:
     pname = ALIAS.get(e['booth'], e['booth'])
-    if e['status'] == 'STD' and pname in B and B[pname].get('box') and any(g == 'STD' and q for g, _, q in e['items']):
+    # a blank status with STD items counts as STD (owner 2026-12-19)
+    if e['status'] in ('STD', None) and pname in B and B[pname].get('box') and any(g == 'STD' and q for g, _, q in e['items']):
         std[pname] = B[pname]['box']
 
 

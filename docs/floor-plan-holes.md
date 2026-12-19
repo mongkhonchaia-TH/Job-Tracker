@@ -281,7 +281,10 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   stack with the other mains. Quantity 2 is drawn as two rows `15/s ⓶`, one per socket, following the "one label
   per main" rule (to confirm with the owner).
 - **Our own mains (NCC) for STD booths, in green** (owner, 2026-12-18): STD booths that have STD items and touch
-  each other (share a wall) form a group.
+  each other (share a wall) form a group. **A row with a blank status but STD items counts as STD** (owner,
+  2026-12-19, "นับเป็น STD ใส่เมนเขียวด้วย"): TCF x R E16–E27 (ฟลู 1 + ปลั๊ก 1) are one group of 12 → green `30/s` +
+  `15/s`, drawn in E17 up 6F1 (the pit is in E23, 0.1 m away; E23 and E26 have their pits but no room for the
+  labels next to four pit dots and the name).
   - A group of **up to 3 booths**: one green `30/s`.
   - A group of **4 or more**: a green `30/s` and a green `15/s`, always.
   - The group's green mains are drawn once, in one booth of the group, with a line from a pit like the other mains
@@ -368,8 +371,8 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   pictures) so it stays sharp at any zoom, line widths drawn as at 1:200 so the zoomed view looks like the 1:200
   print. No page frames or red page lines. (Tried before: one A3 at a round 1:500, said not clear; overview +
   six 1:200 pages, replaced by this.)
-- **Open questions for the owner, TCF x R (re-check with Gemini, 2026-12-19):** E16–E27 have STD items (ฟลู 1 +
-  ปลั๊ก 1) but a blank status: filled light blue, no green group main; treat them as STD? New Rice For All (blank
+- **Open questions for the owner, TCF x R (re-check with Gemini, 2026-12-19):** E16–E27 (blank status, STD items):
+  answered, they count as STD. New Rice For All (blank
   status, zone ไฟส่วนกลาง, 16 × S.P. HALO 4W of ours + the customer's 30/s Power and 30/s Lighting): does it get our
   green main? FZ02 orders CN × 2 but its date cell says "เปลี่ยนเป็น CE": CN or CE? Not on the plan: Best Coffee Shop
   × 2, E29.1–E29.6, the wash point behind the Hall 5–6 loading area (Water 13mm Basin × 2), one row whose booth cell

@@ -1131,7 +1131,8 @@ STD_BOOTH = {}       # plan name -> number of items
 for e in E:
     pname = ALIAS.get(e['booth'], e['booth'])
     info = B.get(pname)
-    if e['status'] == 'STD' and info and info.get('box') and any(g == 'STD' and q for g, _, q in e['items']):
+    # a blank status with STD items counts as STD too (owner 2026-12-19: E16-E27 at TCF x R, "นับเป็น STD")
+    if e['status'] in ('STD', None) and info and info.get('box') and any(g == 'STD' and q for g, _, q in e['items']):
         busy = sum(int(q) if isinstance(q, (int, float)) and g in ('PWR', 'LIG', 'SET', 'SOC') else 1
                    for g, _, q in e['items'] if g != 'STD')
         STD_BOOTH[pname] = STD_BOOTH.get(pname, 0) + busy
