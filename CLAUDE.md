@@ -84,6 +84,7 @@ When the owner talks about pits (หลุม) such as `4D2` or about an event f
 
 The owner wants Claude, Google Gemini and ChatGPT to work as a team on every task, whatever it is. Claude is the lead.
 Gemini and ChatGPT have the same role: they discuss the plan, look for cases the tests miss, and review the work.
+Two more members join every change: a Claude independent reviewer, and a real person on a real phone (see below).
 
 1. **Discuss before starting.** Hold a real back-and-forth with each partner in one ongoing conversation per task:
    share the request and the relevant code, trade ideas, push back, and agree on a plan. Don't stop at one question.
@@ -97,12 +98,23 @@ Gemini and ChatGPT have the same role: they discuss the plan, look for cases the
    - Ask each partner on its own first, so their answers are independent. Then put any disagreement between them
      back to both.
    - Discuss each point until Claude has decided it.
+   - **Claude independent reviewer**: also start a fresh Claude subagent (Agent tool, no earlier context) to review
+     the diff on its own. Give it the diff, the test results and this file only, not your reasoning, so it isn't
+     steered. It costs nothing extra (same plan, no key). Treat its points like a partner's: verify each one.
 5. **Claude checks everything in detail, every round, before anything goes to the owner.**
    - Verify every suggestion yourself before using it.
    - A partner's agreement, or both partners agreeing, is never a reason to skip a check.
 6. **Report.**
-   - Tell the owner what each partner suggested.
+   - Tell the owner what each partner and the independent reviewer suggested.
    - Say which points were used and which were not, and why.
+7. **Real person on a real phone, right after merging to `main`.**
+   - The tests' "iPhone" is Safari's engine on a server, not a real iPhone. Swipes, rotation, the keyboard, a weak
+     signal or a low battery only show up on a real device.
+   - With the merge question, give the owner a short Thai checklist (about 5 minutes) for the parts this change
+     touches. GitHub Pages has no preview for a branch, so the owner, or 1–2 staff with at least one iPhone and one
+     Android, try the live site right after the merge and tell Claude what they saw.
+   - If they find a problem, fix it on the branch at once and ask before merging the fix, or ask the owner whether to
+     put `main` back to the previous version. The task is done only after this check.
 
 ### Who does what: give each the work it is best at
 
@@ -117,6 +129,9 @@ The owner's rule: each member works on what it does best. Claude assigns the wor
   - hunting for edge cases and test cases the tests miss;
   - a second, independent code review;
   - checking Thai text in the page.
+- **Claude independent reviewer**: a fresh subagent that has not seen the work; a final, unbiased code review.
+- **Real person + real phone** (the owner or staff): the last check, on a real iPhone and Android, right after a
+  merge.
 - This split is a starting point, not a fixed rule.
   - After each task, note who found real problems and who was wrong.
   - Move work towards whoever does it better, and tell the owner when the split changes.
