@@ -79,3 +79,24 @@ When the owner talks about pits (หลุม) such as `4D2` or about an event f
   to click).
 - Check work thoroughly before answering.
 - Fix exactly what was asked. Mention anything else you noticed separately; don't change it silently.
+
+## Gemini helps on every task
+
+The owner wants Google Gemini to help on every task, whatever it is:
+- Before starting, ask Gemini for ideas.
+- After the change, ask Gemini to review the diff.
+- Ask Gemini to check any Thai text shown in the page.
+
+Claude still decides. Check every Gemini suggestion yourself before using it, and tell the owner what Gemini said.
+
+- **API**: `https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`, with the key sent in the
+  `x-goog-api-key` header.
+- **Key**: the owner's key. Never write it into the repository.
+  - It is not stored in the environment yet.
+  - If no key is available, ask the owner to save it as a network secret for that host.
+  - Don't ask for it in chat.
+- **Models**: the key is on the free plan.
+  - The Pro models have a limit of 0 there.
+  - Use `gemini-flash-latest`. It is slow (it can take minutes).
+  - Fall back to `gemini-3.5-flash` or `gemini-3.5-flash-lite` when the API answers 503 (busy) or 429 (quota).
+- **What never goes to Gemini**: the reset PIN, any key, and real staff data. Send code, diffs and test data only.
