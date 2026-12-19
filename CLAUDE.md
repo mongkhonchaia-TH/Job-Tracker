@@ -86,6 +86,11 @@ The owner wants Claude, Google Gemini and ChatGPT to work as a team on every tas
 Gemini and ChatGPT have the same role: they discuss the plan, look for cases the tests miss, and review the work.
 Two more members join every change: a Claude independent reviewer, and a real person on a real phone (see below).
 
+> **ChatGPT is on hold.** The owner said not to include ChatGPT in the team for now. Don't call the OpenAI API until
+> the owner says to bring it back. Until then the outside partner is Gemini only, and ChatGPT's starting work (edge
+> cases, a second code review, Thai text) goes to Gemini and the Claude independent reviewer. Everything written here
+> about ChatGPT applies again once it is back.
+
 1. **Discuss before starting.** Hold a real back-and-forth with each partner in one ongoing conversation per task:
    share the request and the relevant code, trade ideas, push back, and agree on a plan. Don't stop at one question.
 2. **Build.** Claude makes the change. Gemini and ChatGPT can't edit or run anything here.
@@ -125,7 +130,7 @@ The owner's rule: each member works on what it does best. Claude assigns the wor
   - very long inputs, such as the whole `index.html` or a large diff;
   - pictures and video: screenshots, preview videos and videos from the owner;
   - how the page behaves on iPhone, Android and computers.
-- **ChatGPT**, to start with:
+- **ChatGPT** (on hold, see above), to start with:
   - hunting for edge cases and test cases the tests miss;
   - a second, independent code review;
   - checking Thai text in the page.
@@ -152,9 +157,12 @@ The owner's rule: each member works on what it does best. Claude assigns the wor
   - Use no other model, such as Flash or Pro.
 - **Limits**: the free plan allows about 20 requests a day for this model. Put a whole round in one message.
   - If the API answers 503 (busy), wait and retry.
-  - If it answers 429 with a daily quota, it resets the next day. Carry on with ChatGPT and tell the owner.
+  - If it answers 429 with a daily quota, it resets the next day. Carry on with the Claude independent reviewer (and
+    ChatGPT, when it is back) and tell the owner.
 
-### ChatGPT
+### ChatGPT (on hold)
+
+The owner has put ChatGPT on hold: don't call it until the owner says to bring it back. These notes are for then.
 
 - **API**: `POST https://api.openai.com/v1/responses` with `"model":"gpt-6.3-astra"`.
   - Send `"reasoning":{"effort":"high"}` with every request, the same level as Gemini.
