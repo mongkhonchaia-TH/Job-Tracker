@@ -1,6 +1,10 @@
 """Ask Gemini for a second opinion. Claude leads: it decides what to ask, and checks every answer before using it.
 
-usage: ask_gemini.py [--file PATH ...] "question"      (or the question on stdin)
+usage: ask_gemini.py [--chat CHAT.json] [--file PATH ...] "message"      (or the message on stdin)
+
+--chat keeps a discussion: earlier messages and answers are read from CHAT.json and sent again, and this turn is
+added to it, so Claude and Gemini can talk a task through over several turns (owner, 2026-12-19: work together,
+exchange views, both check; Claude checks last and most closely).  Keep chat files in the scratchpad, not the repo.
 
 The key is never kept in a file:
   * saved as a Network secret for generativelanguage.googleapis.com (header x-goog-api-key): the proxy adds it;
@@ -23,8 +27,8 @@ THINKING = 'high'
 TRIES, WAIT = 3, 20         # seconds before the 2nd try, doubled before the 3rd
 
 
-def ask(model, text, timeout=300):
-    body = json.dumps({'contents': [{'parts': [{'text': text}]}],
+def ask(model, contents, timeout=300):
+    body = json.dumps({'contents': contents,
                        'generationConfig': {'thinkingConfig': {'thinkingLevel': THINKING}}}).encode()
     req = urllib.request.Request(URL % model, data=body, method='POST', headers={
         'Content-Type': 'application/json',
@@ -38,19 +42,25 @@ def ask(model, text, timeout=300):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--file', action='append', default=[])
+    ap.add_argument('--chat')
     ap.add_argument('question', nargs='?')
     a = ap.parse_args()
     text = a.question or sys.stdin.read()
     for f in a.file:
         text += '\n\n--- %s ---\n%s' % (os.path.basename(f), open(f, encoding='utf-8').read())
+    history = json.load(open(a.chat, encoding='utf-8')) if a.chat and os.path.exists(a.chat) else []
+    contents = history + [{'role': 'user', 'parts': [{'text': text}]}]
     errors = []
     for n in range(TRIES):
         if n:
             time.sleep(WAIT * 2 ** (n - 1))
         m = MODEL
         try:
-            answer, used = ask(m, text)
+            answer, used = ask(m, contents)
             print('[%s, thinking %s]\n%s' % (used, THINKING, answer))
+            if a.chat:
+                contents.append({'role': 'model', 'parts': [{'text': answer}]})
+                json.dump(contents, open(a.chat, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
             return 0
         except urllib.error.HTTPError as e:
             msg = e.read().decode('utf-8', 'replace')

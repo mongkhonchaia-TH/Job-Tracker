@@ -85,10 +85,20 @@ When the owner talks about pits (หลุม) such as `4D2`, about an event flo
 
 ## Helper models
 
-The owner wants Claude to lead and other AIs to help (2026-12-19). Gemini works now:
-`python docs/cad/tools/ask_gemini.py "question"`, always **Gemini Helium** (`gemini-helium`) with thinking level **high** (the owner's standing choice; never another model). Check every answer yourself before using or reporting it; tell the
-owner which points were right and which were wrong. ChatGPT is not set up yet: the saved key for `api.openai.com` is
-not a real key (the owner still has to create one and add credit). Never put a key in a file or ask for it in chat.
+The owner wants a team with Claude as the lead (2026-12-19). Gemini works now:
+`python docs/cad/tools/ask_gemini.py [--chat CHAT.json] "message"`, always **Gemini Helium** (`gemini-helium`) with
+thinking level **high** (the owner's standing choice; never another model). How every task is split:
+
+1. Claude leads: splits the task and sends Gemini its part.
+2. While working, Claude and Gemini work together, exchange views and talk it through (`--chat` keeps the
+   discussion), and help each other do and check the work.
+3. When the work is nearly done, both check it if possible; Claude's check is always the last one and the most
+   detailed, because Claude is the lead. Gemini's points are checked against the files before they are used.
+4. Tell the owner which of Gemini's points were right and which were wrong.
+
+Never put a key in a file or ask for it in chat; never send the ELE sheet (customer names) without the owner's OK.
+ChatGPT is not set up yet: the saved key for `api.openai.com` is not a real key (the owner still has to create one
+and add credit).
 
 ## Talking with the owner
 

@@ -33,7 +33,7 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
   `15/s`, or `30/s` with more than 3 plugs (`report.json` → `raw_green`).
 - `print_pdf.py`: the whole plan on one A3 page, filled; vector, line widths as at 1:200, sharp when zoomed.
 - `check_ele.py` reads only the finished DXF and must print `problems 0` before the plan is sent.
-- `ask_gemini.py "question" [--file F]`: a second opinion from Gemini (owner, 2026-12-19: Claude leads, Gemini helps).
+- `ask_gemini.py "question" [--file F] [--chat CHAT.json]` (`--chat` keeps a discussion over several turns): a second opinion from Gemini (owner, 2026-12-19: Claude leads, Gemini helps).
   Claude checks every answer before using it. Key: a Network secret for `generativelanguage.googleapis.com`
   (header `x-goog-api-key`), or `GEMINI_API_KEY` for one command; never in a file. Free models only
   (always **Gemini Helium** `gemini-helium` with thinking level **high**, as the owner asked; no other model). Do not send the ELE sheet (customer names) without the owner's OK.
