@@ -288,6 +288,8 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   2026-12-19, "นับเป็น STD ใส่เมนเขียวด้วย"): TCF x R E16–E27 (ฟลู 1 + ปลั๊ก 1) are one group of 12 → green `30/s` +
   `15/s`, drawn in E17 up 6F1 (the pit is in E23, 0.1 m away; E23 and E26 have their pits but no room for the
   labels next to four pit dots and the name).
+  They keep the light-blue STD fill for now (owner, 2026-12-19: "ให้ลงไว้ก่อน"). In a new event, a blank status
+  with STD items is not decided by this: ask the owner.
   - A group of **up to 3 booths**: one green `30/s`.
   - A group of **4 or more**: a green `30/s` and a green `15/s`, always.
   - The group's green mains are drawn once, in one booth of the group, with a line from a pit like the other mains
@@ -385,7 +387,9 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   holds a company name (24 Hr socket, Socket 15A, CE 1). C09's Conn. CABLE 3P × 3 has no symbol. No fill decided for
   FLU 4 / ปลั๊ก 2 (21 booths) and FLU 6 / ปลั๊ก 3 (G07).
 - **Every event: the ELE Excel is the source of truth** (owner, 2026-12-18). Whenever a plan comes with its ELE
-  file, draw everything by all the rules here and check it in detail before sending.
+  file, draw everything by all the rules here and check it in detail before sending. **Go by the data in the table;
+  wherever it is unclear or no rule covers it, always ask the owner first** (owner, 2026-12-19: "หลักๆให้ดูในตารางข้อมูลที่ส่ง
+  ติดตรงไหนให้ถามก่อนเสมอ"), never guess.
 - **The equipment drawn comes from the table sent with that plan, every time** (owner, 2026-12-19: "อุปกรณ์ที่จะลง
   ให้ดูในตารางที่ส่งไปกับแปลนทุกครั้ง"): every symbol, quantity, main and Set date is read from the ELE table that came
   with this plan, booth by booth. Never carry equipment over from another event, an example plan or memory. A booth
