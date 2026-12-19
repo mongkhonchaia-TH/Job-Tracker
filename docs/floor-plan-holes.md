@@ -328,8 +328,11 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
     Socket No Fuse, CN. Plugs: Socket 5Amp and Socket No Fuse.
   - Not counted: Socket 15Amp and the 24-hour sockets (they have mains of their own), CE (a charge on the booth's
     own power), the customer's breakers, water and air.
-  - TCF x R: A15 (2 plugs) `15/s`, F06 (5 plugs, 6 lights) `30/s`, G01 (1 plug) `15/s`. A13 and A14 have only
-    Socket 15Amp, so no green main.
+  - **A blank status (no R, no STD) without STD items counts as R here** (owner, 2026-12-19: "ใส่เมนเขียว 15/s ให้
+    New Rice ด้วยเพราะมีอุปกรณ์ของเรา"). A blank status with STD items is STD (see the STD groups).
+  - TCF x R: A15 (2 plugs) `15/s`, F06 (5 plugs, 6 lights) `30/s`, G01 (1 plug) `15/s`, New Rice For All (blank
+    status, 16 × S.P. HALO 4W, no plugs) `15/s`, up 1I3 inside the booth. A13 and A14 have only Socket 15Amp, so no
+    green main.
 - **No label or symbol may cover a pit dot or a booth name.**
 - **Main lines must not lie on the booth grid lines** (owner, 2026-12-19: "เมนยังทับเส้นกริด"): a line on a
   booth line, or within 20 cm of it, reads as one line with it on paper. The line from the pit may come either
@@ -372,9 +375,9 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   print. No page frames or red page lines. (Tried before: one A3 at a round 1:500, said not clear; overview +
   six 1:200 pages, replaced by this.)
 - **Open questions for the owner, TCF x R (re-check with Gemini, 2026-12-19):** E16–E27 (blank status, STD items):
-  answered, they count as STD. New Rice For All (blank
-  status, zone ไฟส่วนกลาง, 16 × S.P. HALO 4W of ours + the customer's 30/s Power and 30/s Lighting): does it get our
-  green main? FZ02 orders CN × 2 but its date cell says "เปลี่ยนเป็น CE": CN or CE? Not on the plan: Best Coffee Shop
+  answered, they count as STD. New Rice For All: answered, a green `15/s` (raw-space rule). FZ02 (CN × 2 ordered,
+  date cell says "เปลี่ยนเป็น CE"): answered, **draw the items as the ELE list gives them (CN × 2); a note in another
+  cell does not change the items** (owner, 2026-12-19: "ตามรายการELEที่ส่งไปเลย"). Not on the plan: Best Coffee Shop
   × 2, E29.1–E29.6, the wash point behind the Hall 5–6 loading area (Water 13mm Basin × 2), one row whose booth cell
   holds a company name (24 Hr socket, Socket 15A, CE 1). C09's Conn. CABLE 3P × 3 has no symbol. No fill decided for
   FLU 4 / ปลั๊ก 2 (21 booths) and FLU 6 / ปลั๊ก 3 (G07).

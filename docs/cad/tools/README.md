@@ -29,7 +29,7 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
   A main goes up a pit inside its own booth (`near_pits`); a pit outside only when the booth has none inside, or
   they are full (noted). Pits behind a hall partition (blocks on a `Partition` layer) are never used; a booth whose
   nearest pit is behind one gets a 30/T main distribution cabinet against the partition (`cabinet_for`, block
-  `MAIN_CABINET`, layer `ELE-CABINET`; `report.json` → `cabinets`). Raw-space booths with our equipment get a green
+  `MAIN_CABINET`, layer `ELE-CABINET`; `report.json` → `cabinets`). Raw-space booths (R, or a blank status without STD items) with our equipment get a green
   `15/s`, or `30/s` with more than 3 plugs (`report.json` → `raw_green`).
 - `print_pdf.py`: the whole plan on one A3 page, filled; vector, line widths as at 1:200, sharp when zoomed.
 - `check_ele.py` reads only the finished DXF and must print `problems 0` before the plan is sent.

@@ -1180,7 +1180,9 @@ for grp in sorted(STD_GROUPS.values(), key=lambda g: g[0]):
 report['raw_green'] = []
 for e in E:
     pname = ALIAS.get(e['booth'], e['booth'])
-    if e['status'] != 'R' or not B.get(pname, {}).get('box'):
+    # a blank status without STD items is treated like R (owner 2026-12-19: New Rice For All, 16 S.P. HALO of ours)
+    blank = e['status'] is None and not any(g == 'STD' and q for g, _, q in e['items'])
+    if not (e['status'] == 'R' or blank) or not B.get(pname, {}).get('box'):
         continue
     plugs = ours = 0
     for g, hdr, q in e['items']:

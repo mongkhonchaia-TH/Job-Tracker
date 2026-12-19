@@ -425,7 +425,8 @@ groups = {frozenset(g) for g in grp_of.values()}
 RAW = {}
 for e in E:
     pname = ALIAS.get(e['booth'], e['booth'])
-    if e['status'] != 'R' or pname not in B or not B[pname].get('box'):
+    blank = e['status'] is None and not any(g == 'STD' and q for g, _, q in e['items'])   # treated like R (owner)
+    if not (e['status'] == 'R' or blank) or pname not in B or not B[pname].get('box'):
         continue
     plugs = sum(int(q or 1) for g, h, q in e['items'] if (g, h) == ('SOC', '5A SOC KET') or
                 (g == 'LIGHT' and h.startswith('Socket No Fuse')))
