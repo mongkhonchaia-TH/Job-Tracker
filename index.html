@@ -968,8 +968,77 @@
       #onlineUsersList .bg-emerald-400::after { animation: none; display: none; }
     }
   </style>
+  <style>
+    /* ==================== อินโทรตอนเปิดเว็บ (วันละครั้งต่อเครื่อง กดตรงไหนก็ข้ามได้) ==================== */
+    #jtIntro { display: none; }
+    .jt-intro-on body { overflow: hidden; }
+    .jt-intro-on #jtIntro { display: block; position: fixed; inset: 0; z-index: 2000; height: 100vh; height: 100dvh; overflow: hidden;
+      background: #05070C; color: #EAF0FF; touch-action: manipulation; overscroll-behavior: none; cursor: default;
+      font-family: 'IBM Plex Sans Thai', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    #jtIntroSkip { position: absolute; z-index: 5; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+      min-width: 64px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16);
+      background: rgba(255, 255, 255, .06); color: rgba(234, 240, 255, .82); font: 500 14px/1 'IBM Plex Sans Thai', system-ui, sans-serif; cursor: pointer; }
+    #jtIntroSkip:focus-visible { outline: 2px solid #7FA8FF; outline-offset: 2px; }
+    #jtIntro .ji-glow { position: absolute; left: -30vmax; top: -34vmax; width: 90vmax; height: 90vmax; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(closest-side, rgba(29, 95, 224, .78), rgba(29, 95, 224, .34) 45%, rgba(20, 184, 166, .12) 68%, rgba(5, 7, 12, 0) 100%); opacity: .55; }
+    #jtIntro .ji-glow2 { position: absolute; right: -36vmax; bottom: -46vmax; width: 80vmax; height: 80vmax; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(closest-side, rgba(37, 64, 160, .42), rgba(5, 7, 12, 0)); opacity: .5; }
+    #jtIntro .ji-scene { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 6vw; opacity: 0; pointer-events: none; }
+    #jtIntro .ji-head { margin: 0; font-weight: 600; font-size: clamp(20px, 5.6vw, 58px); line-height: 1.55; letter-spacing: 0; text-align: center; white-space: nowrap; }
+    #jtIntro .ji-w { display: inline-block; opacity: 0; color: #DCE6FF; }
+    #jtIntro .ji-grad { background: linear-gradient(100deg, #5B9BFF 0%, #7C6BFF 55%, #B57BFF 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    #jtIntro .ji-hi { margin: 0 0 18px; font-size: clamp(17px, 3.6vw, 26px); line-height: 1.55; text-align: center; color: #C9D6F5; }
+    #jtIntro .ji-hi b { font-weight: 600; color: #EAF0FF; }
+    #jtIntro .ji-bar { position: relative; display: flex; align-items: center; gap: 12px; width: min(560px, 88vw); min-height: 58px; padding: 0 10px 0 18px; border-radius: 999px;
+      background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 18px 40px rgba(0, 0, 0, .35); }
+    #jtIntro .ji-plus { flex: none; font-size: 22px; line-height: 1; color: rgba(234, 240, 255, .6); }
+    #jtIntro .ji-type { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 1.6em; font-size: clamp(15px, 3.4vw, 18px); line-height: 1.6; color: #EAF0FF; white-space: nowrap; overflow: hidden; }
+    #jtIntro .ji-caret { display: inline-block; width: 2px; height: 1.15em; margin-left: 2px; background: #7FA8FF; animation: ji-blink 1.06s steps(1) infinite; }
+    @keyframes ji-blink { 50% { opacity: 0; } }
+    #jtIntro .ji-send { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #1D5FE0; color: #fff; }
+    #jtIntro .ji-ghost { position: absolute; opacity: 0; pointer-events: none; }
+    #jtIntro .ji-reply { display: flex; align-items: center; gap: 12px; margin: 0; min-height: 1.6em; font-size: clamp(16px, 3.6vw, 22px); line-height: 1.6; color: #DCE6FF; white-space: nowrap; }
+    #jtIntro .ji-reply-dot { flex: none; width: 28px; height: 28px; }
+    #jtIntro .ji-chips { display: flex; gap: clamp(6px, 2vw, 8px); margin-top: 16px; }
+    #jtIntro .ji-chip { display: inline-flex; align-items: center; gap: clamp(5px, 1.8vw, 8px); padding: 7px clamp(9px, 3vw, 14px); border-radius: 999px; font-size: clamp(12px, 2.9vw, 15px); line-height: 1.5;
+      background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); color: #DCE6FF; opacity: 0; white-space: nowrap; }
+    #jtIntro .ji-chip i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+    #jtIntro .ji-mark { position: relative; font-weight: 600; font-size: clamp(28px, 7.4vw, 64px); line-height: 1.55; white-space: nowrap; color: #F2F5FF; opacity: 0; }
+    #jtIntro .ji-sx, #jtIntro .ji-cur { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 3; }
+    #jtIntro .ji-sy { position: absolute; left: 0; top: 0; }
+    #jtIntro .ji-spark { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; opacity: 0; }
+    #jtIntro .ji-spark::before, #jtIntro .ji-big::before { content: ''; position: absolute; inset: -40%; border-radius: 50%; background: radial-gradient(closest-side, rgba(91, 155, 255, .55), rgba(91, 155, 255, 0)); }
+    #jtIntro .ji-spark svg, #jtIntro .ji-big svg { position: relative; display: block; width: 100%; height: 100%; }
+    #jtIntro .ji-pulse { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(127, 168, 255, .8); opacity: 0; }
+    #jtIntro .ji-cur svg { position: absolute; left: 0; top: 0; width: 22px; height: 22px; opacity: 0; }
+    #jtIntro .ji-big { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; opacity: 0; z-index: 3; pointer-events: none; }
+  </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-tint-500 selection:text-white">
+<script>
+  // อินโทรตอนเปิดเว็บ: ตัดสินใจก่อนวาดหน้าจอครั้งแรก (ไม่ให้หน้าเว็บโผล่แว้บแล้วค่อยมืด)
+  // เล่นวันละครั้งต่อเครื่อง (นับวันตามเวลาเครื่อง) ไม่เล่นเมื่อเปิดจากลิงก์ (มี ?...) ตั้งลดภาพเคลื่อนไหว ประหยัดเน็ต หรือเป็นโปรแกรมทดสอบ
+  // ?intro=1 = บังคับเล่น (ไว้ดูตัวอย่าง)
+  (function () {
+    try {
+      var q = location.search || '';
+      var force = /[?&]intro=1(&|$)/.test(q);
+      var other = q.replace(/[?&]intro=1(?=&|$)/, '').replace(/^[?&]+/, '');
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var save = navigator.connection && navigator.connection.saveData;
+      var d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      var seen = false;
+      try { seen = localStorage.getItem('jt_intro_day') === day; } catch (e) {}
+      var on = !reduce && (force || (!other && !navigator.webdriver && !save && !seen && document.visibilityState !== 'hidden'));
+      if (!on) return;
+      document.documentElement.classList.add('jt-intro-on');
+      if (!force) { try { localStorage.setItem('jt_intro_day', day); } catch (e) {} }
+      // กันค้าง: ถ้าสคริปต์หลักไม่มาปิดเอง ปิดให้ภายใน 9 วินาที
+      setTimeout(function () { if (window.jtIntroStarted) return; document.documentElement.classList.remove('jt-intro-on'); if (window.jtIntroFlush) window.jtIntroFlush(); }, 9000);
+    } catch (e) {}
+  })();
+</script>
+<div id="jtIntro"><button id="jtIntroSkip" type="button" aria-label="ข้ามอินโทร">ข้าม</button></div>
 
 <script>
   // ==================== SUPABASE CONFIGURATION ====================
@@ -4313,6 +4382,7 @@
     if (heroGlobeWaiting && jobsFirstLoadDone && !renderRafId) startQueuedHeroGlobe();
   }
   function startQueuedHeroGlobe() {
+    if (window.jtIntroBusy) { jtIntroOnDone(startQueuedHeroGlobe); return; } // ผังบูธหัวเว็บรออินโทรจบ
     clearTimeout(heroGlobeWaitTimer);
     heroGlobeWaitTimer = 0;
     const go = heroGlobeWaiting && !!currentUser;
@@ -4402,6 +4472,180 @@
   }
 
   // หน้าล็อกอินค่อยๆ ปรากฏ: ผังบูธ หัวข้อทีละคำ ช่องกรอกทีละช่อง แล้วแสงวิ่งผ่านปุ่มเข้าสู่ระบบ
+  // ==================== อินโทรตอนเปิดเว็บ (แบบวีดีโอตัวอย่างของเจ้าของ: ข้อความทีละคำ ประกายไฟบิน กล่องพิมพ์ใบงาน ตอบกลับ แล้วเป็นชื่อระบบ) ====================
+  // ยาว 5.4 วินาที กดตรงไหน/ปุ่ม "ข้าม"/แป้นใดก็ได้ ข้ามทันที ระหว่างนี้แอปโหลดข้อมูลอยู่ข้างหลังตามปกติ
+  // ผังบูธ 3 มิติและภาพเคลื่อนไหวหน้าล็อกอินรอให้อินโทรจบก่อน (เครื่องช้าจะไม่กระตุก)
+  window.jtIntroBusy = document.documentElement.classList.contains('jt-intro-on'); // ตั้งตั้งแต่แรก กันผังบูธเริ่มก่อนอินโทรเริ่ม
+  const jtIntroAfter = [];
+  function jtIntroOnDone(fn) { if (!window.jtIntroBusy) return fn(); if (!jtIntroAfter.includes(fn)) jtIntroAfter.push(fn); }
+  function jtIntroFlush() { window.jtIntroBusy = false; jtIntroAfter.splice(0).forEach(fn => { try { fn(); } catch (e) {} }); }
+  const JI_SPARK = (id) => `<svg viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7FB2FF"/><stop offset=".55" stop-color="#2F6BFF"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs><path d="M14 0C15.3 8.2 19.8 12.7 28 14 19.8 15.3 15.3 19.8 14 28 12.7 19.8 8.2 15.3 0 14 8.2 12.7 12.7 8.2 14 0Z" fill="url(#${id})"/><circle cx="14" cy="14" r="2.6" fill="#FFD36B"/></svg>`;
+  // ตัวอักษรไทยแยกเป็นกลุ่ม (สระบน/ล่าง วรรณยุกต์ ติดกับพยัญชนะ) พิมพ์ทีละกลุ่มจะไม่เห็นสระลอย
+  const JI_PROMPT = ['บู', 'ธ', ' ', 'A', '1', '2', ' ', 'ป', 'ลั๊', 'ก', 'ไ', 'ฟ', 'ไ', 'ม่', 'ติ', 'ด'];
+  const JI_REPLY = ['ส่', 'ง', 'ถึ', 'ง', 'ที', 'ม', 'ช่', 'า', 'ง', 'แ', 'ล้', 'ว'];
+  function jtPlayIntro(after) {
+    const root = document.getElementById('jtIntro');
+    const html = document.documentElement;
+    if (!root || !html.classList.contains('jt-intro-on') || JT_REDUCE) {
+      html.classList.remove('jt-intro-on');
+      if (root) root.remove();
+      window.jtIntroBusy = false;
+      if (after) after();
+      jtIntroFlush();
+      return;
+    }
+    window.jtIntroStarted = true;
+    window.jtIntroBusy = true;
+    let name = '';
+    try { const sp = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null'); name = (currentUser && currentUser.name) || (sp && sp.name) || ''; } catch (e) {}
+    name = String(name).trim();
+    // ชื่อยาวเกิน 18 ตัว ตัดตามตัวอักษรเต็มตัว (ไม่ตัดสระ/วรรณยุกต์ออกจากพยัญชนะ)
+    let parts = Array.from(name);
+    try { if (window.Intl && Intl.Segmenter) parts = Array.from(new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(name), g => g.segment); } catch (e) {}
+    if (parts.length > 18) name = parts.slice(0, 17).join('') + '…';
+    const st = document.createElement('div');
+    st.setAttribute('aria-hidden', 'true');
+    st.innerHTML = `
+      <div class="ji-glow"></div><div class="ji-glow2"></div>
+      <div class="ji-scene ji-s1"><h1 class="ji-head"><span class="ji-w"><span class="ji-grad">ทุกงาน</span></span> <span class="ji-w">เริ่มจาก</span><span class="ji-w">ใบงานเดียว</span></h1></div>
+      <div class="ji-scene ji-s2"><p class="ji-hi"><b class="ji-name"></b><br>พร้อมรับงานแล้ว</p>
+        <div class="ji-bar"><span class="ji-plus">+</span><span class="ji-type"><span class="ji-txt"></span><i class="ji-caret"></i></span>
+          <span class="ji-send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div></div>
+      <div class="ji-scene ji-s3"><p class="ji-reply"><span class="ji-reply-dot"></span><span class="ji-rtxt"></span></p>
+        <div class="ji-chips"><span class="ji-chip"><i style="background:#E2541E"></i>รอรับใบงาน</span><span class="ji-chip"><i style="background:#C27400"></i>กำลังทำ</span><span class="ji-chip"><i style="background:#1A9E62"></i>งานเสร็จแล้ว</span></div></div>
+      <div class="ji-scene ji-s4"><div class="ji-mark">ระบบรับ-ปิดใบงาน</div></div>
+      <div class="ji-cur"><svg viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#05070C" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
+      <div class="ji-sx"><div class="ji-sy"><div class="ji-pulse"></div><div class="ji-spark">${JI_SPARK('jiSg1')}</div></div></div>
+      <div class="ji-big">${JI_SPARK('jiSg2')}</div>`;
+    root.appendChild(st);
+    st.querySelector('.ji-name').textContent = name ? `สวัสดี ${name}` : 'สวัสดีครับ';
+    const $ = (sel) => st.querySelector(sel);
+    const anims = [];
+    const timers = [];
+    const A = (el, kf, o) => { if (!el || !el.animate) return null; const a = el.animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.16, 1, .3, 1)' }, o)); anims.push(a); return a; };
+    const T = (fn, ms) => timers.push(setTimeout(fn, ms));
+    let done = false;
+    const finish = (fade) => {
+      if (done) return;
+      done = true;
+      timers.forEach(clearTimeout);
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('resize', onResize);
+      try { if (JT_REDUCE_MQ) JT_REDUCE_MQ.removeEventListener('change', onReduce); } catch (e) {}
+      let ended = false;
+      const end = () => {
+        if (ended) return; // ทั้งจังหวะจางจบและตัวกันค้างเรียกได้ ให้ทำงานครั้งเดียว
+        ended = true;
+        anims.forEach(a => { try { a.cancel(); } catch (e) {} });
+        html.classList.remove('jt-intro-on');
+        root.remove();
+        window.jtIntroBusy = false;
+        if (after) { try { after(); } catch (e) {} }
+        jtIntroFlush();
+      };
+      // ระหว่างจาง หน้าต่างอินโทรยังรับการกดไว้ ไม่ให้กดโดนช่องกรอก/ปุ่มข้างหลังโดยไม่ตั้งใจ
+      if (fade && root.animate) {
+        const a = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease-out', fill: 'forwards' });
+        a.onfinish = end;
+        setTimeout(end, fade + 200);
+      } else end();
+    };
+    const skip = (e) => { if (e) { try { e.preventDefault(); } catch (x) {} } finish(220); };
+    const onKey = (e) => { if (['Shift', 'Alt', 'Control', 'Meta', 'Tab', 'CapsLock'].includes(e.key)) return; skip(e); };
+    const onVis = () => { if (document.hidden) finish(0); };
+    const onReduce = (e) => { if (e.matches) finish(0); };
+    // หมุนจอ/ย่อหน้าต่างระหว่างอินโทร: ตำแหน่งที่วัดไว้ใช้ไม่ได้แล้ว ข้ามเลย (ไม่นับแถบที่อยู่เว็บเลื่อนขึ้นลง เพราะเปลี่ยนแค่ความสูง)
+    const startW = innerWidth;
+    const onResize = () => { if (Math.abs(innerWidth - startW) > 40) finish(220); };
+    root.addEventListener('pointerdown', skip);
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('resize', onResize);
+    try { if (JT_REDUCE_MQ) JT_REDUCE_MQ.addEventListener('change', onReduce); } catch (e) {}
+    T(() => finish(0), 8000); // กันค้าง
+
+    const run = () => {
+      if (done) return;
+      const W = innerWidth, H = innerHeight;
+      // วัดตำแหน่งครั้งเดียวตอนเริ่ม (ไว้ให้ประกายไฟบินไปถูกที่)
+      const rel = (el, fx, fy) => { const r = el.getBoundingClientRect(); return [r.left + r.width * fx - W / 2, r.top + r.height * fy - H / 2]; };
+      const pHead = rel($('.ji-head'), 1, 0.3);
+      const bar = $('.ji-bar');
+      const pBarTR = rel(bar, 0.3, -0.7), pSend = rel($('.ji-send'), 0.5, 0.5);
+      const rtxt = $('.ji-rtxt');
+      rtxt.textContent = JI_REPLY.join('');
+      rtxt.style.width = Math.ceil(rtxt.getBoundingClientRect().width) + 1 + 'px';
+      rtxt.textContent = '';
+      const pReply = rel($('.ji-reply-dot'), 0.5, 0.5);
+      const br = bar.getBoundingClientRect();
+      const pMark = rel($('.ji-mark'), 0.97, 0.08);
+      const OUT = 'cubic-bezier(.16, 1, .3, 1)', XE = 'cubic-bezier(.22, 1, .36, 1)', YE = 'cubic-bezier(.45, 0, .2, 1)';
+      // พื้นหลัง: แสงฟ้าหายใจ ลอยช้าๆ ทั้งเรื่อง
+      A($('.ji-glow'), [{ opacity: .5, transform: 'translate3d(0,0,0) scale(1)' }, { opacity: .8, offset: .5 }, { opacity: .55, transform: 'translate3d(6vw,4vh,0) scale(1.12)' }], { duration: 5400, easing: 'ease-in-out' });
+      A($('.ji-glow2'), [{ opacity: .3, transform: 'translate3d(0,0,0)' }, { opacity: .6, transform: 'translate3d(-4vw,-3vh,0)' }], { duration: 5400, easing: 'ease-in-out' });
+      // ฉาก 1: ข้อความทีละคำ
+      const s1 = $('.ji-s1');
+      A(s1, [{ opacity: 1, transform: 'scale(.97)' }, { opacity: 1, transform: 'scale(1.02)', offset: .84 }, { opacity: 0, transform: 'scale(1.03) translateY(-14px)' }], { duration: 1480, easing: 'linear' });
+      st.querySelectorAll('.ji-w').forEach((w, i) => A(w, [{ opacity: 0, transform: 'translateY(14px)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 480, delay: 150 + i * 120 }));
+      // ลูกศรเมาส์ลอยเข้ามาชี้ท้ายประโยค แล้วจางไป
+      const cur = $('.ji-cur svg');
+      A(cur, [{ opacity: 0, transform: `translate(${W * .28}px, ${H * .3}px)` }, { opacity: 1, offset: .25 }, { opacity: 1, transform: `translate(${pHead[0] + 26}px, ${pHead[1] + 30}px)`, offset: .7 }, { opacity: 0, transform: `translate(${pHead[0] + 40}px, ${pHead[1] + 44}px)` }], { duration: 1500, delay: 150 });
+      // ประกายไฟ: แกน X กับแกน Y ใช้จังหวะต่างกัน เส้นทางจึงโค้งเอง
+      const sx = $('.ji-sx'), sy = $('.ji-sy'), sp = $('.ji-spark');
+      const path = [[W * .5, H * .38, 0], pHead.concat(1050), pHead.concat(1350), pBarTR.concat(1800), pSend.concat(2220), pSend.concat(2450), pReply.concat(2950), pReply.concat(4050)];
+      const total = 4300;
+      const kx = [], ky = [];
+      path.forEach(([x, y, t], i) => { const o = { offset: t / total }; kx.push(Object.assign({ transform: `translateX(${x}px)`, easing: XE }, o)); ky.push(Object.assign({ transform: `translateY(${y}px)`, easing: YE }, o)); });
+      kx.push({ transform: `translateX(${pReply[0]}px)`, offset: 1 }); ky.push({ transform: `translateY(${pReply[1]}px)`, offset: 1 });
+      A(sx, kx, { duration: total, delay: 200, easing: 'linear' });
+      A(sy, ky, { duration: total, delay: 200, easing: 'linear' });
+      // ประกายเล็กหายไปก่อนประกายใหญ่กวาดเข้ามา (4.15 วิ) จะได้ไม่เห็นสองดวงพร้อมกัน
+      A(sp, [{ opacity: 0, transform: 'scale(.4) rotate(-90deg)' }, { opacity: 1, transform: 'scale(1) rotate(0)', offset: .06 }, { opacity: 1, transform: 'scale(1) rotate(170deg)', offset: .9 }, { opacity: 0, transform: 'scale(.3) rotate(200deg)' }], { duration: 3900, delay: 200, easing: 'linear' });
+      const pulseEl = $('.ji-pulse'), spSvg = sp.querySelector('svg');
+      const pulse = (at) => { A(pulseEl, [{ opacity: .6, transform: 'scale(.4)' }, { opacity: 0, transform: 'scale(1.8)' }], { duration: 380, delay: at, fill: 'none', easing: 'ease-out' }); A(spSvg, [{ transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 320, delay: at, fill: 'none', easing: 'cubic-bezier(.34, 1.56, .64, 1)' }); };
+      pulse(1250); pulse(2430); pulse(3150);
+      // ฉาก 2: ทักทาย + กล่องพิมพ์ใบงาน
+      const s2 = $('.ji-s2');
+      A(s2, [{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: 1460 });
+      const txt = $('.ji-txt');
+      let t = 1720;
+      JI_PROMPT.forEach((c, i) => { T(() => { txt.textContent = JI_PROMPT.slice(0, i + 1).join(''); }, t); t += c === ' ' ? 70 : 38; });
+      const send = $('.ji-send');
+      A(send, [{ transform: 'scale(1)' }, { transform: 'scale(.88)', offset: .25 }, { transform: 'scale(1.06)', offset: .6 }, { transform: 'scale(1)' }], { duration: 320, delay: 2430, fill: 'none' });
+      // ปัดออกทางซ้ายแบบเร่ง (ไม่ใช้เบลอทั้งก้อน เครื่องช้าจะกระตุก) มีเงาจางตามหลังหนึ่งชั้น
+      A(s2, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-120%) scaleX(1.06)' }], { duration: 320, delay: 2650, easing: 'cubic-bezier(.7, 0, .84, 0)', fill: 'forwards', composite: 'replace' });
+      T(() => {
+        const ghost = bar.cloneNode(true);
+        ghost.classList.add('ji-ghost');
+        const c = ghost.querySelector('.ji-caret'); if (c) c.remove();
+        ghost.style.cssText = `left:${br.left}px;top:${br.top}px;width:${br.width}px;margin:0`;
+        st.appendChild(ghost);
+        A(ghost, [{ opacity: .22, transform: 'none' }, { opacity: 0, transform: 'translateX(-90%) scaleX(1.04)' }], { duration: 340, easing: 'cubic-bezier(.7, 0, .84, 0)', fill: 'none' });
+      }, 2690);
+      // ฉาก 3: ตอบกลับ + ป้ายสถานะไหลเข้ามา
+      const s3 = $('.ji-s3');
+      A(s3, [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .82 }, { opacity: 0, transform: 'scale(.98)' }], { duration: 1250, delay: 3000, easing: 'linear' });
+      let t2 = 3150;
+      JI_REPLY.forEach((c, i) => { T(() => { rtxt.textContent = JI_REPLY.slice(0, i + 1).join(''); }, t2); t2 += 30; });
+      st.querySelectorAll('.ji-chip').forEach((c, i) => A(c, [{ opacity: 0, transform: 'translateX(56px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 3350 + i * 80 }));
+      // ฉาก 4: ประกายไฟใหญ่กวาดเข้ามาจากมุมขวาบน ย่อลงไปเกาะบนชื่อระบบ
+      const big = $('.ji-big');
+      A(big, [{ opacity: 0, transform: `translate(${W * .55}px, ${-H * .55}px) scale(4) rotate(-40deg)` }, { opacity: 1, offset: .2 },
+        { opacity: 1, transform: 'translate(0,0) scale(1.1) rotate(0)', offset: .62 }, { opacity: 1, transform: `translate(${pMark[0]}px, ${pMark[1]}px) scale(.2) rotate(90deg)` }], { duration: 900, delay: 4150, easing: OUT });
+      const s4 = $('.ji-s4'), mark = $('.ji-mark');
+      A(s4, [{ opacity: 1 }, { opacity: 1 }], { duration: 10, delay: 4150 });
+      A(mark, [{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 480, delay: 4500 });
+      // จบ: ชื่อระบบขยายนิดหนึ่ง แล้วจางเข้าหน้าล็อกอิน/หน้าแอป
+      T(() => { if (done) return; A(mark, [{ transform: 'scale(1)' }, { transform: 'scale(1.04)' }], { duration: 350, easing: 'ease-out', composite: 'replace' }); finish(350); }, 5050);
+    };
+    // รอฟอนต์ไทย (มีในเว็บเอง) ไม่เกิน 0.4 วินาที แล้วเล่นเลย
+    let started = false;
+    const go = () => { if (started) return; started = true; requestAnimationFrame(run); };
+    try { if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 32px "IBM Plex Sans Thai"', 'ทุกงาน'), document.fonts.load('400 18px "IBM Plex Sans Thai"', 'บูธ')]).then(go, go); } catch (e) {}
+    setTimeout(go, 400);
+  }
+
   function playLoginIntro() {
     const ls = document.getElementById('loginScreen');
     if (!ls || ls.classList.contains('hidden')) return;
@@ -10371,8 +10615,9 @@
 
     if (currentUser) {
       enterApp(false, false);
+      jtPlayIntro(null);
     } else {
-      playLoginIntro();
+      jtPlayIntro(playLoginIntro); // หน้าล็อกอินเริ่มภาพเคลื่อนไหว/ผังบูธหลังอินโทรจบ
     }
   });
 </script>

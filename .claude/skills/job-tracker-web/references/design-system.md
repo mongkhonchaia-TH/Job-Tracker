@@ -187,6 +187,20 @@ Rules for new UI:
   - Phone list: when the filter changes or the search is cleared, the top 6 cards flow in (`jtListViewChanged`). It
     never runs per keystroke or during the first skeleton reveal. The empty state fades in once.
   - Not used on purpose: cards revealing as you scroll. They would lag behind the thumb in a tool used all day.
+- **Opening intro** (`#jtIntro`, `jtPlayIntro`), about 5.4 s on `#05070C`:
+  - Sequence: the words "ทุกงาน เริ่มจากใบงานเดียว", then a greeting with a prompt bar typing "บูธ A12 ปลั๊กไฟไม่ติด", then
+    the reply "ส่งถึงทีมช่างแล้ว" with the three status chips, then the wordmark "ระบบรับ-ปิดใบงาน". Our own blue spark
+    links the steps. It uses no other company's logo or name.
+  - An inline script right after `<body>` decides before first paint and adds `jt-intro-on` to `<html>`. It plays at most
+    once a day per device (`jt_intro_day`, the phone's own date).
+  - It doesn't play for reduced motion, data saver, `navigator.webdriver` (so tests never see it), a hidden tab, or any
+    URL query (deep links, LINE, share). `?intro=1` forces it for previews and doesn't record the day.
+  - Any tap, the "ข้าม" button or a non-modifier key skips it. So does hiding the tab, turning on reduced motion, or a
+    width change (rotation). The cover keeps catching taps while it fades, so nothing behind it is clicked.
+  - While it plays, the login entrance and both 3D scenes wait (`jtIntroBusy`, `jtIntroOnDone`). Data still loads
+    underneath.
+  - The chips use the app's real status names and dot colours. Keep them in step if those change.
+  - Thai text is typed in whole letter clusters (`JI_PROMPT`, `JI_REPLY`), so no vowel or tone mark ever shows alone.
 
 ## 5. Icons
 
