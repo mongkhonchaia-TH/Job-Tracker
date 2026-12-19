@@ -26,9 +26,14 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
   Green 24-hour sockets: one green `15/s[24]` per island for up to 3 (`report.json` → `h24_islands`). `+Set` is a
   row joined under a blue Power main of the same size (`SETROW`), else the booth gets a `Set..` main. At most 5 mains / 200 A per sub-pit (`PIT_MAX_MAINS`,
   `PIT_MAX_AMPS`): `split_mains` splits a booth's mains into blocks on different pits.
+  A main goes up a pit inside its own booth (`near_pits`); a pit outside only when the booth has none inside, or
+  they are full (noted). Pits behind a hall partition (blocks on a `Partition` layer) are never used; a booth whose
+  nearest pit is behind one gets a 30/T main distribution cabinet against the partition (`cabinet_for`, block
+  `MAIN_CABINET`, layer `ELE-CABINET`; `report.json` → `cabinets`). Raw-space booths with our equipment get a green
+  `15/s`, or `30/s` with more than 3 plugs (`report.json` → `raw_green`).
 - `print_pdf.py`: the whole plan on one A3 page, filled; vector, line widths as at 1:200, sharp when zoomed.
 - `check_ele.py` reads only the finished DXF and must print `problems 0` before the plan is sent.
-- New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`, `ELE-MAIN`, `ELE-NCC` (dark green), `ELE-DESIGN` (red frame of a booth with an installation drawing). Symbol blocks come from
+- New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`, `ELE-MAIN`, `ELE-NCC` (dark green), `ELE-DESIGN` (red frame of a booth with an installation drawing), `ELE-CABINET` (main distribution cabinets). Symbol blocks come from
   `../make_symbol_blocks.py`.
 - `ALIAS` in `draw_ele.py` maps ELE names to plan names for the central areas. It is per event: check it each time.
 - `report.json` lists booths not found on the plan, items with no symbol, and booths whose fill colour is unclear.

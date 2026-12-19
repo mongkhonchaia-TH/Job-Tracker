@@ -13,6 +13,10 @@ booth by booth with what the ELE sheet asks for:
   * Socket 15Amp is a main too: "15/s" + its symbol, with a line from a pit
   * Socket 24 Hrs. is one green 15/s[24] main per island of STD booths for up to 3 sockets (one per 3 above); Socket15A 24 Hrs. 2รู is a blue "15/s" + its symbol each
   * a sub-pit feeds at most 5 mains and 200 A
+  * a main goes up a pit inside its own booth; only a booth with no pit inside uses one outside (owner 2026-12-19)
+  * no main line crosses a hall partition; a booth whose nearest pit is behind one is fed from a main distribution
+    cabinet (MAIN_CABINET, "30/T") against the partition, at most 5 mains and 90 A each
+  * a raw-space booth (R) with our equipment has a green 15/s, or a green 30/s with more than 3 plugs
   * no main line lies on a booth grid line for more than 0.5 m
   * a green 15/s[24] has its "[24]" in red; no bright green left in the symbols
   * a booth with an installation drawing (Utility Service ✓) has a red frame and a red name
@@ -128,8 +132,24 @@ def first_colour(t):
     return int(m.group(1)) if m else None
 
 
+from ezdxf import bbox as _bbox0  # noqa: E402
+CABS = {}           # main distribution cabinets: name -> box
+for _i in msp.query('INSERT'):
+    if _i.dxf.name == 'MAIN_CABINET':
+        _bb = _bbox0.extents([_i], fast=True)
+        CABS['ตู้(%.1f,%.1f)' % (_i.dxf.insert.x, _i.dxf.insert.y)] = (_bb.extmin.x, _bb.extmin.y, _bb.extmax.x,
+                                                                       _bb.extmax.y)
+
+
+def _in_cab(x, y, pad=0.02):
+    for name_, b in CABS.items():
+        if b[0] - pad <= x <= b[2] + pad and b[1] - pad <= y <= b[3] + pad:
+            return name_
+    return None
+
+
 LAY = ('ELE-POWER', 'ELE-LIGHTING', 'ELE-NCC')
-texts = [t for t in msp.query('MTEXT TEXT') if t.dxf.layer in LAY]
+texts = [t for t in msp.query('MTEXT TEXT') if t.dxf.layer in LAY and not _in_cab(t.dxf.insert.x, t.dxf.insert.y)]
 circles = [c for c in msp.query('CIRCLE') if c.dxf.layer == 'ELE-MAIN']
 lines = [((ln.dxf.start.x, ln.dxf.start.y), (ln.dxf.end.x, ln.dxf.end.y)) for ln in msp.query('LINE')
          if ln.dxf.layer == 'ELE-MAIN']
@@ -266,6 +286,15 @@ for c in circles:
         if any(abs(math.hypot(q[0] - c.dxf.center.x, q[1] - c.dxf.center.y) - r) < 0.02 for q in (a_, b_)):
             comp_pit.setdefault(find(i), set()).add(pit)
 
+for i, (a_, b_) in enumerate(lines):      # a line ending on a cabinet
+    for q in (a_, b_):
+        cab = _in_cab(*q)
+        if cab:
+            comp_pit.setdefault(find(i), set()).add(cab)
+for cab in CABS:
+    if not any(cab in v for v in comp_pit.values()):
+        problems.append([cab, 'cabinet with no main'])
+
 pit_booths = {}
 green_got = []
 PIT_MAINS = {}      # sub-pit -> every main label joined to it
@@ -391,8 +420,25 @@ for a in std:
             for n in merged:
                 grp_of[n] = merged
 groups = {frozenset(g) for g in grp_of.values()}
+# raw-space booths (R) with our equipment: their own green 15/s, or 30/s with more than 3 plugs (owner 2026-12-19)
+RAW = {}
+for e in E:
+    pname = ALIAS.get(e['booth'], e['booth'])
+    if e['status'] != 'R' or pname not in B or not B[pname].get('box'):
+        continue
+    plugs = sum(int(q or 1) for g, h, q in e['items'] if (g, h) == ('SOC', '5A SOC KET') or
+                (g == 'LIGHT' and h.startswith('Socket No Fuse')))
+    ours = sum(int(q or 1) for g, h, q in e['items'] if g in ('LIGHT', 'CN')) + \
+        sum(int(q or 1) for g, h, q in e['items'] if (g, h) == ('SOC', '5A SOC KET'))
+    if ours:
+        RAW[pname] = '30/s' if plugs > 3 else '15/s'
+raw_got = {n: [] for n in RAW}
 green_by_group = {g: [] for g in groups}
 for txt, x, y, pit in green_got:
+    raw = [n for n in RAW if _contains_pt(B[n]['box'], x, y)]
+    if raw:
+        raw_got[raw[0]].append(txt)
+        continue
     inside = [g for g in groups if any(_contains_pt(std[n], x, y) for n in g)]
     if len(inside) != 1:
         problems.append(['?', 'green main not inside an STD group booth', txt, (round(x, 2), round(y, 2))])
@@ -402,6 +448,9 @@ for g in groups:
     want = ['15/s', '30/s'] if len(g) > 3 else ['30/s']
     if sorted(green_by_group[g]) != want:
         problems.append([sorted(g)[0], 'green mains of STD group (%d booths)' % len(g), want, sorted(green_by_group[g])])
+for n, want in RAW.items():
+    if raw_got[n] != [want]:
+        problems.append([n, 'green main of a raw-space booth with our equipment', [want], raw_got[n]])
 # ---- green 24-hour sockets: one green 15/s[24] per island of touching STD booths for up to 3 sockets, one per 3
 # above that (owner 2026-12-18), drawn in a booth of the island that has them ----
 unit = {}
@@ -435,11 +484,64 @@ for t, b in TB:
     if not above:
         problems.append([owner((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)[0], '+Set not right under a main', plain(t)])
 
-# ---- a sub-pit feeds at most 5 mains, and (big mains, owner confirmed) at most 200 A ----
+# ---- a sub-pit feeds at most 5 mains, and (big mains, owner confirmed) at most 200 A; a cabinet 5 mains, 90 A ----
 for pit, labels in PIT_MAINS.items():
     amps = sum(int(re.search(r'(\d+)/', x).group(1)) for x in labels if re.search(r'(\d+)/', x))
-    if len(labels) > 5 or amps > 200:
-        problems.append([pit, 'sub-pit over 5 mains / 200 A', len(labels), amps, labels])
+    if len(labels) > 5 or amps > (90 if pit in CABS else 200):
+        problems.append([pit, 'sub-pit or cabinet over its mains / amps', len(labels), amps, labels])
+
+# ---- hall partitions (owner 2026-12-19): no main line crosses one; a pit behind one is never used ----
+PART = []
+
+
+def _walk(e, depth):
+    for v in e.virtual_entities():
+        if v.dxftype() == 'INSERT' and depth < 3:
+            _walk(v, depth + 1)
+        elif v.dxftype() == 'LINE':
+            a, b = v.dxf.start, v.dxf.end
+            if math.hypot(a.x - b.x, a.y - b.y) > 10:
+                PART.append(((a.x, a.y), (b.x, b.y)))
+
+
+for _i in msp.query('INSERT'):
+    if 'partition' in _i.dxf.layer.lower():
+        _walk(_i, 0)
+
+
+def _x(p, q, a, b):
+    o = lambda u, v, w: (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+    return o(p, q, a) * o(p, q, b) < 0 and o(a, b, p) * o(a, b, q) < 0
+
+
+for a_, b_ in lines:
+    if any(_x(a_, b_, pa, pb) for pa, pb in PART):
+        problems.append(['?', 'main line crosses a hall partition', a_, b_])
+
+# ---- a main goes up a pit inside its own booth; a pit outside only when the booth has none inside (owner
+# 2026-12-19) ----
+SUBXY = {name: (x, y) for (x, y), name in [((k[0], k[1]), v) for k, v in SUB.items()]}
+n_cab = 0
+for t, b in TB:
+    b, _ = with_socket(b)
+    cy = (b[1] + b[3]) / 2
+    ticks = [i for i, (a_, b_) in enumerate(lines) if abs(a_[1] - b_[1]) < 1e-6 and abs(a_[1] - cy) < 0.08
+             and any(abs(q[0] - b[0]) < 0.12 or abs(q[0] - b[2]) < 0.12 for q in (a_, b_))]
+    pits_ = comp_pit.get(find(ticks[0]), set()) if ticks else set()
+    if len(pits_) != 1:
+        continue
+    pit = next(iter(pits_))
+    n = owner_any((b[0] + b[2]) / 2, cy)
+    box = B[n]['box']
+    inside = [p for p, (x, y) in SUBXY.items() if _contains_pt(box, x, y)]
+    if pit in CABS:
+        n_cab += 1
+        if inside:
+            problems.append([n, 'main from a cabinet although the booth has a pit inside', plain(t), inside[:3]])
+        continue
+    if inside and pit not in inside:
+        problems.append([n, 'main up a pit outside the booth although it has a pit inside', plain(t), pit,
+                         inside[:3]])
 
 if len(green_got) != len(GREEN):
     problems.append(['?', 'green labels that are not mains', len(GREEN) - len(green_got)])
@@ -535,6 +637,8 @@ print('booths with mains', len(rows), 'ok', sum(r['ok'] for r in rows), 'mains',
       'dimensions', dims, 'socket 15A with 15/s', sum(got_soc.values()),
       'design frames', len(fboxes), 'of', len(design), 'red names', red_names,
       'STD groups', len(groups), 'green mains', len(green_got), 'green 24h islands', len(want_u),
-      '+Set', n_set, 'Socket 24 Hrs. symbols', sum(got24sym.values()), 'busiest pit', max((len(v), k) for k, v in PIT_MAINS.items()), 'problems', len(problems))
+      '+Set', n_set, 'Socket 24 Hrs. symbols', sum(got24sym.values()), 'busiest pit', max((len(v), k) for k, v in PIT_MAINS.items()),
+      'cabinets', len(CABS), 'mains from cabinets', n_cab, 'raw-space green', {n: raw_got[n] for n in RAW},
+      'partition lines', len(PART), 'problems', len(problems))
 for p in problems:
     print(p)

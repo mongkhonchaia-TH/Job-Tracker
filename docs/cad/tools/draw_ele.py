@@ -28,7 +28,7 @@ E = json.load(open(ejson))
 # ---------------- layers, style, colours ----------------
 NCC_ACI = 94        # our own mains: dark green (0,127,0), easy to read on white and on the fills (owner 2026-12-18)
 for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', NCC_ACI), ('ELE-POWER', 5), ('ELE-LIGHTING', 1),
-                  ('ELE-MAIN', 5), ('ELE-NCC', NCC_ACI), ('ELE-DESIGN', 1)]:
+                  ('ELE-MAIN', 5), ('ELE-NCC', NCC_ACI), ('ELE-DESIGN', 1), ('ELE-CABINET', 1)]:
     if name not in doc.layers:
         doc.layers.add(name, color=aci)
 doc.layers.get('ELE-MAIN').dxf.lineweight = 35      # main lines: blue, 0.35 mm, as on the owner's plans
@@ -377,6 +377,47 @@ LINES = []                  # every main line drawn: ((x0, y0), (x1, y1))
 PIT_USED = {}               # sub-pit name -> booths fed from it (a pit may feed several mains and booths)
 
 
+# ---- hall partitions (owner 2026-12-19): a pit on the other side of a hall partition cannot be used (line L at
+# TCF x R, behind "Partition H6&7").  The long lines of the blocks on a "Partition" layer. ----
+def _partition_lines():
+    out = []
+
+    def walk(e, depth):
+        for v in e.virtual_entities():
+            if v.dxftype() == 'INSERT' and depth < 3:
+                walk(v, depth + 1)
+            elif v.dxftype() == 'LINE':
+                a, b = v.dxf.start, v.dxf.end
+                if math.hypot(a.x - b.x, a.y - b.y) > 10:
+                    out.append(((a.x, a.y), (b.x, b.y)))
+    for ins in msp.query('INSERT'):
+        if 'partition' in ins.dxf.layer.lower():
+            walk(ins, 0)
+    for ln in msp.query('LINE'):
+        a, b = ln.dxf.start, ln.dxf.end
+        if 'partition' in ln.dxf.layer.lower() and math.hypot(a.x - b.x, a.y - b.y) > 10:
+            out.append(((a.x, a.y), (b.x, b.y)))
+    return out
+
+
+PARTITIONS = _partition_lines()
+
+
+def _cross(p, q, a, b):
+    """Do segments p-q and a-b cross?"""
+    def o(u, v, w):
+        return (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+    return o(p, q, a) * o(p, q, b) < 0 and o(a, b, p) * o(a, b, q) < 0
+
+
+def _blocked(px, py, nx, ny):
+    """The partition line between a pit and the booth, or None."""
+    for a, b in PARTITIONS:
+        if _cross((px, py), (nx, ny), a, b):
+            return (a, b)
+    return None
+
+
 def _seg_hits(ax, ay, bx, by, r):
     """Does segment a-b pass through rectangle r (x0, y0, x1, y1)?  Liang-Barsky clipping."""
     t0, t1 = 0.0, 1.0
@@ -430,18 +471,139 @@ def _crossings(px, py, ex, ey, box):
     return cost
 
 
+_PC = {}
+
+
 def pit_choices(box):
     """Sub-pits for a booth, best first: inside the booth, then the nearest just outside (the aisle), then under
-    a neighbouring booth.  Pits may be shared (owner, 2026-12-18)."""
-    out = []
+    a neighbouring booth.  Pits may be shared (owner, 2026-12-18).  Pits behind a hall partition are left out
+    (owner 2026-12-19).  A booth with no pit inside whose nearest pit is behind a partition is fed from a main
+    distribution cabinet against the partition instead: then the only choice is ('CAB', ...)."""
+    key = tuple(box)
+    if key in _PC:
+        return _PC[key]
+    out, near = [], None
     for name_, px, py, _ in SUBPITS:
         d, kind, extra = _where(px, py, box)
         if d > 20:
             continue
         nx, ny = min(max(px, box[0]), box[2]), min(max(py, box[1]), box[3])
+        wall = _blocked(px, py, nx, ny)
+        if near is None or d < near[0]:
+            near = (d, wall, (nx, ny))
+        if wall:
+            continue
         out.append((d + extra + _crossings(px, py, nx, ny, box), name_, px, py, d, kind))
     out.sort()
+    if near and near[0] > 0 and near[1] and not any(c[5] == 'in the booth' for c in out):
+        a, b = near[1]
+        # distance from the booth to the partition (a vertical or horizontal partition line)
+        dpart = abs(a[0] - near[2][0]) if abs(a[0] - b[0]) < 1e-6 else abs(a[1] - near[2][1])
+        out = [(dpart, 'CAB', None, None, dpart, 'cabinet', near[1])]
+    _PC[key] = out
     return out
+
+
+# ---- the main distribution cabinet ("ตู้กระจายเมน", owner 2026-12-19): the symbol of the 30/T panels on the hall
+# wall of the owner's THAIWATSADU Hall 5-6 plan (pink box, red frame, red marks on the wall side, blue "30/T"
+# across it), scaled to fit between the booths and the partition.  Lines come to its left edge. ----
+CAB_F = 0.184                    # the owner's symbol (drawing units) -> metres: the box is 0.55 x 1.21 m
+CAB_BOX = (-1.495, -3.30, 1.495, 3.30)
+CAB_W = 2.385 * CAB_F            # from the centre to the marks on the wall side
+CAB_MAX_MAINS, CAB_MAX_AMPS = 5, 90    # a 30/T panel: 3 x 30 A
+CAB_REACH = 5.0                  # a booth shares a cabinet whose centre is at most this far along the partition
+CABINETS = {}                    # name -> {'x', 'y', 'rect', 'pt', 'half', 'line'}
+CAB_GAP = 0.03                   # cabinet to partition face
+PART_HALF = 0.08                 # half the partition's thickness (H6&7: 0.16 m panels)
+
+
+def _cab_block():
+    if 'MAIN_CABINET' in doc.blocks:
+        return
+    blk = doc.blocks.new('MAIN_CABINET')
+    f = CAB_F
+    pts = [(-1.495, 3.305), (1.495, 3.305), (1.495, -3.299), (-1.495, -3.299)]
+    P = lambda v: [(x * f, y * f) for x, y in v]
+    h = blk.add_hatch(dxfattribs={'layer': '0', 'true_color': _colors.rgb2int((255, 190, 190))})
+    h.paths.add_polyline_path(P(pts), is_closed=True)
+    blk.add_lwpolyline(P(pts), close=True, dxfattribs={'layer': '0', 'color': 1})
+    marks = [  # the red marks of the owner's symbol, copied from it: on top, and two on the wall side
+        [(-0.855, 3.94), (-0.791, 3.686), (-0.601, 3.622), (1.177, 3.622), (1.431, 3.75), (1.495, 4.067),
+         (1.304, 4.321), (0.923, 4.448), (-0.157, 4.448), (-0.537, 4.321)],
+        [(2.003, 0.574), (1.749, 0.384), (1.749, -0.886), (2.003, -1.076), (2.193, -1.013), (2.383, -0.441),
+         (2.32, 0.257), (2.193, 0.511)],
+        [(2.003, 2.67), (1.749, 2.48), (1.749, 1.21), (2.003, 1.019), (2.193, 1.083), (2.383, 1.654),
+         (2.257, 2.48)]]
+    for m_ in marks:
+        h = blk.add_hatch(dxfattribs={'layer': '0', 'true_color': _colors.rgb2int((255, 0, 0))})
+        h.paths.add_polyline_path(P(m_), is_closed=True)
+    blk.add_line((1.935 * f, -3.17 * f), (1.935 * f, -1.33 * f), dxfattribs={'layer': '0', 'color': 1})
+
+
+def cabinet_for(box, mains, wall):
+    """A cabinet for the booth's mains: an existing one on the same partition within reach with room, else a new
+    one against the partition right behind the booth, off pillars, booths and other cabinets."""
+    real = [m for m in mains if m[1] != SETROW]
+    need_n, need_a = len(real), sum(amps_of(m[0]) for m in real)
+    (ax, ay), (bx_, by_) = wall
+    vertical = abs(ax - bx_) < 1e-6
+    cy_b = (box[1] + box[3]) / 2
+    best = None
+    for name_, c in CABINETS.items():
+        if c['line'] != wall:
+            continue
+        n_, a_ = PIT_LOAD.get(name_, (0, 0))
+        if n_ + need_n > CAB_MAX_MAINS or a_ + need_a > CAB_MAX_AMPS:
+            continue
+        d = abs(c['y'] - cy_b)
+        if d <= CAB_REACH and (best is None or d < best[0]):
+            best = (d, name_)
+    if best:
+        return best[1]
+    if not vertical:
+        return None                  # only partitions running north-south so far (TCF x R)
+    side = -1 if box[2] <= ax else 1             # the booth is west (-1) or east (+1) of the partition
+    cx = ax + side * (PART_HALF + CAB_GAP + CAB_W)
+    lo_y, hi_y = min(ay, by_) + 1.0, max(ay, by_) - 1.0
+    obst = [b for b in ALL_BOXES] + list(PLAN_SMALL) + [c['rect'] for c in CABINETS.values()]
+    hw, top, bot = CAB_BOX[2] * CAB_F, 4.45 * CAB_F, CAB_BOX[1] * CAB_F
+    for i in range(0, 121):
+        dy = (i + 1) // 2 * 0.1 * (1 if i % 2 else -1)
+        cy = cy_b + dy
+        if not lo_y <= cy <= hi_y:
+            continue
+        x0, x1 = (cx - hw, cx + CAB_W) if side < 0 else (cx - CAB_W, cx + hw)
+        r = (x0 - 0.05, cy + bot - 0.05, x1, cy + top + 0.05)
+        if any(r[0] < o[2] and o[0] < r[2] and r[1] < o[3] and o[1] < r[3] for o in obst):
+            continue
+        name_ = 'ตู้%d' % (len(CABINETS) + 1)
+        edge = cx - hw if side < 0 else cx + hw          # lines come to the booth side of the box
+        pt_x = edge + side * -0.06
+        CABINETS[name_] = {'x': cx, 'y': cy, 'rect': (min(x0, x1), cy + bot, max(x0, x1), cy + top), 'line': wall,
+                           'pt': (pt_x, cy), 'half': (0.06, -bot), 'side': side}
+        PLACED.append(CABINETS[name_]['rect'])     # drawn at the end if some main uses it (draw_cabinets)
+        return name_
+    return None
+
+
+def draw_cabinets():
+    """Draw the cabinets that feed some main; forget the others."""
+    report['cabinets'] = []
+    for name_, c in list(CABINETS.items()):
+        if not PIT_USED.get(name_):
+            PLACED.remove(c['rect'])
+            del CABINETS[name_]
+            continue
+        _cab_block()
+        ins = msp.add_blockref('MAIN_CABINET', (c['x'], c['y']), dxfattribs={'layer': 'ELE-CABINET'})
+        if c['side'] > 0:
+            ins.dxf.xscale = -1          # the marks always on the wall side
+        t = msp.add_text('30/T', dxfattribs={'layer': 'ELE-POWER', 'style': 'ELE_ARIAL', 'height': 0.36,
+                                             'rotation': 270, 'color': 5})
+        t.set_placement((c['x'], c['y']), align=ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER)
+        n_, a_ = PIT_LOAD.get(name_, (0, 0))
+        report['cabinets'].append({'name': name_, 'x': round(c['x'], 3), 'y': round(c['y'], 3),
+                                   'booths': sorted(set(PIT_USED[name_])), 'mains': n_, 'amps': a_})
 
 
 def _overlaps(r, obst):
@@ -522,8 +684,10 @@ def block_geom(spec, bx, top, k, side):
     return rows, busx, rect, labels
 
 
-def route(rows, busx, px, py):
-    """The comb and the L-shaped line from the pit: along the pit's row, then up/down the bus line."""
+def route(rows, busx, px, py, half=None):
+    """The comb and the L-shaped line from the pit: along the pit's row, then up/down the bus line.  half: the
+    half width and height of what the line ends on (the pit circle, or a main distribution cabinet)."""
+    rx, ry = half or (PIT_R, PIT_R)
     ticks = []
     for parts, h, is_main, x, cy, w, _ in rows:
         if is_main:
@@ -531,13 +695,13 @@ def route(rows, busx, px, py):
             ticks.append(((busx, cy), (end, cy)))
     ys = [t[0][1] for t in ticks]
     segs = list(ticks)
-    if abs(px - busx) > PIT_R:
-        sx = px + PIT_R * (1 if busx > px else -1)
+    if abs(px - busx) > rx:
+        sx = px + rx * (1 if busx > px else -1)
         segs.append(((sx, py), (busx, py)))
         lo, hi = min(ys + [py]), max(ys + [py])
     else:                                            # the bus line runs into the pit's circle: end on it
         lo, hi = min(ys), max(ys)
-        dy = math.sqrt(max(PIT_R ** 2 - (px - busx) ** 2, 0.0))
+        dy = math.sqrt(max(PIT_R ** 2 - (px - busx) ** 2, 0.0)) if half is None else ry
         if py < lo:
             lo = py + dy
         elif py > hi:
@@ -553,10 +717,11 @@ def route(rows, busx, px, py):
     return segs
 
 
-def route_out(rows, busx, px, py):
+def route_out(rows, busx, px, py, half=None):
     """The other L (owner 2026-12-19, lines off the booth grid): the comb only spans its labels; from the comb
     the line goes straight across to the pit's column, then up/down into the pit's circle.  None when that is
     the same as route() (the pit level with the labels, or the bus line over the pit)."""
+    rx, ry = half or (PIT_R, PIT_R)
     ticks = []
     for parts, h, is_main, x, cy, w, _ in rows:
         if is_main:
@@ -564,14 +729,14 @@ def route_out(rows, busx, px, py):
             ticks.append(((busx, cy), (end, cy)))
     ys = [t[0][1] for t in ticks]
     lo, hi = min(ys), max(ys)
-    if abs(px - busx) <= PIT_R or lo - PIT_R <= py <= hi + PIT_R:
+    if abs(px - busx) <= rx or lo - ry <= py <= hi + ry:
         return None
     y0 = lo if py < lo else hi
     segs = list(ticks)
     if hi - lo > 1e-6:
         segs.append(((busx, lo), (busx, hi)))
     segs.append(((busx, y0), (px, y0)))
-    segs.append(((px, y0), (px, py + PIT_R if py < y0 else py - PIT_R)))
+    segs.append(((px, y0), (px, py + ry if py < y0 else py - ry)))
     return segs
 
 
@@ -673,7 +838,7 @@ def _inside_len(a, b, r):
     return (t1 - t0) * math.hypot(dx, dy)
 
 
-def block_candidates(spec, region, box, obst, pit, k, out_pen):
+def block_candidates(spec, region, box, obst, pit, k, out_pen, half=None):
     px, py = pit
     res = []
     walls = walls_near(region)
@@ -693,7 +858,7 @@ def block_candidates(spec, region, box, obst, pit, k, out_pen):
                 if _overlaps(rect, obst) or (out_pen and _straddles(rect, box)):
                     continue
                 best = None
-                for segs in (route(rows, busx, px, py), route_out(rows, busx, px, py)):
+                for segs in (route(rows, busx, px, py, half), route_out(rows, busx, px, py, half)):
                     if segs is None:
                         continue
                     main_line = segs[-2:] if len(segs) > 1 else segs
@@ -818,7 +983,7 @@ def draw_block(spec, cand, k, pit):
         msp.add_line(a, b, dxfattribs={'layer': 'ELE-MAIN'})
         LINES.append((a, b))
     name_, px, py = pit
-    if name_ not in PIT_USED:
+    if name_ not in PIT_USED and name_ not in CABINETS:
         msp.add_circle((px, py), PIT_R, dxfattribs={'layer': 'ELE-MAIN'})
     PIT_USED.setdefault(name_, [])
 
@@ -847,7 +1012,8 @@ def layout_booth(box, tb, spec_variants, sym_toks, pits, outer_ok=True):
             cands = []
             for spec in spec_variants:
                 for name_, px, py, pcost in pits:      # pit cost: inside the booth 0, outside more
-                    for c in block_candidates(spec, region, box, obst, (px, py), k, out_pen)[:60]:
+                    half = CABINETS[name_]['half'] if name_ in CABINETS else None
+                    for c in block_candidates(spec, region, box, obst, (px, py), k, out_pen, half)[:60]:
                         cands.append((c[0] + pcost, c, spec, (name_, px, py)))
             cands.sort(key=lambda c: c[0])
             # the main labels keep their size as long as possible: shrink the symbols first
@@ -1005,6 +1171,30 @@ for grp in sorted(STD_GROUPS.values(), key=lambda g: g[0]):
         report['ncc_groups'].append({'booths': sorted(grp), 'host': order_[0], 'mains': [m[0][0] for m in green]})
 
 
+# ---- raw-space booths (status R, พื้นที่เปล่า) with our equipment get our own green main too (owner
+# 2026-12-19): few things -> a green 15/s; more than 3 plugs -> a green 30/s.  Our equipment: Socket 5Amp, the
+# lights (spotlights, fluorescents, ...), Socket No Fuse, CN.  Plugs: Socket 5Amp and Socket No Fuse.  Not
+# counted: Socket 15Amp and the 24-hour sockets (they have mains of their own), CE (a charge on the booth's own
+# power), the customer's breakers, water and air. ----
+report['raw_green'] = []
+for e in E:
+    pname = ALIAS.get(e['booth'], e['booth'])
+    if e['status'] != 'R' or not B.get(pname, {}).get('box'):
+        continue
+    plugs = ours = 0
+    for g, hdr, q in e['items']:
+        n = max(1, int(q or 1)) if isinstance(q, (int, float)) or not q else 1
+        blk = BLOCK_OF.get((g, hdr))
+        if blk in ('SOCKET_5A', 'SOCKET_15A_NOFUSE'):
+            plugs += n; ours += n
+        elif g in ('LIGHT', 'CN'):
+            ours += n
+    if ours:
+        size = '30/s' if plugs > 3 else '15/s'
+        NCC[pname] = list(NCC.get(pname, [])) + [[(size, NCC_ACI)]]
+        report['raw_green'].append({'booth': pname, 'plugs': plugs, 'equipment': ours, 'main': size})
+
+
 # ---- green 24-hour sockets (Socket 24 Hrs., green symbol), owner 2026-12-18: counted per island of touching
 # STD booths (the same groups as above; a booth in no group is an island of its own).  Up to 3 sockets in the
 # island -> one green "15/s[24]"; more -> one per 3 sockets.  Drawn in the island's booth with the most of them
@@ -1095,11 +1285,25 @@ def record_mains(name, mains, pit, info_pit):
         report['mains'].append([name, ''.join(p[0] for p in parts), pit[0], round(c[4], 1), c[5]])
 
 
-def near_pits(box, mains=(), skip=()):
+def near_pits(box, mains=(), skip=(), allow_out=False):
     """The best sub-pit for the booth and any nearly as good, leaving out pits that are full (5 mains / 200 A)
-    and those in skip.  If every near pit is full, the nearest free ones.  A second block of the booth goes up
-    a free sub-pit of the same pit first (owner 2026-12-18: two 100/T from 16A3 to 16A4)."""
-    ch = [c for c in pit_choices(box) if c[1] not in skip and _pit_fits(c[1], mains)]
+    and those in skip.  A second block of the booth goes up a free sub-pit of the same pit first (owner
+    2026-12-18: two 100/T from 16A3 to 16A4).
+    A main goes up a pit inside its own booth only; only a booth with no pit inside at all uses one outside it
+    (owner 2026-12-19).  allow_out: the pits inside are full or have no room for the labels (noted).
+    A booth whose nearest pit is behind a hall partition gets a main distribution cabinet (cabinet_for)."""
+    allc = pit_choices(box)
+    if allc and allc[0][1] == 'CAB':
+        name_ = cabinet_for(box, mains, allc[0][6])
+        if not name_:
+            return [], {}
+        c = CABINETS[name_]
+        return [(name_, c['pt'][0], c['pt'][1], 0.0)], {name_: (0.0, name_, c['pt'][0], c['pt'][1], allc[0][4],
+                                                                 'cabinet')}
+    has_in = any(c[5] == 'in the booth' for c in allc)
+    ch = [c for c in allc if c[1] not in skip and _pit_fits(c[1], mains)]
+    if has_in and not allow_out:
+        ch = [c for c in ch if c[5] == 'in the booth']
     if not ch:
         return [], {}
     sib = {u[:-1] for u in skip}
@@ -1108,6 +1312,10 @@ def near_pits(box, mains=(), skip=()):
         ch = sorted(ch, key=lambda c: (c[1][:-1] not in sib, c[0]))
         ch = [(min(c[0], best),) + tuple(c[1:]) if c[1][:-1] in sib else c for c in ch]
     return [(c[1], c[2], c[3], c[0]) for c in ch if c[0] <= ch[0][0] + 4.5][:6], {c[1]: c for c in ch}
+
+
+def has_pit_inside(box):
+    return any(c[5] == 'in the booth' for c in pit_choices(box))
 
 
 MAINS = []          # (booth, label text) for every main drawn
@@ -1144,15 +1352,26 @@ for e in E:
         pits, info_pit = [], {}
         if chunk:                   # the best pit, and any pit nearly as good: the layout picks between them
             pits, info_pit = near_pits(box, chunk, used)
-            if not pits:
-                report['notes'].append([name, 'ไม่มีหลุมใกล้บูธ'])
         ok = False
         sib = [p_ for p_ in pits if p_[0][:-1] in {u[:-1] for u in used}]
         if sib:                     # a second block: the same pit's other sub-pits first, inside the booth only
             k, ok, pit, outside = layout_booth(box, tb, specs_for(chunk, split_ok), [], sib, outer_ok=False)
-        if not ok:
+        if not ok and (pits or not chunk):
             k, ok, pit, outside = layout_booth(box, tb, specs_for(chunk, split_ok) if chunk else [],
                                                toks if ci == 0 else [], pits)
+        if not ok and chunk and has_pit_inside(box):
+            # the pits inside the booth are full or leave no room for the labels: a pit outside (noted)
+            tried = {p_[0] for p_ in pits}
+            pits2, info2 = near_pits(box, chunk, used, allow_out=True)
+            pits2 = [p_ for p_ in pits2 if p_[0] not in tried]
+            if pits2:
+                k, ok, pit, outside = layout_booth(box, tb, specs_for(chunk, split_ok), toks if ci == 0 else [],
+                                                   pits2)
+                if ok:
+                    info_pit = info2
+                    report['notes'].append([name, 'หลุมในบูธเต็มหรือไม่มีที่วาง ใช้หลุมนอกบูธ'])
+        if chunk and not ok and not pits:
+            report['notes'].append([name, 'ไม่มีหลุมใกล้บูธ'])
         if not ok:
             all_ok = False
             report['notes'].append([name, 'ที่ในบูธไม่พอ วางไม่ครบ'])
@@ -1176,6 +1395,13 @@ for grp, green, idle in NCC_LATER:
         k, ok, pit, outside = layout_booth(box, names_in(box), specs, [], pits, outer_ok=i == len(idle))
         if ok:
             break
+    if not ok and has_pit_inside(B[idle[0]]['box']):     # pits inside full or no room: a pit outside (noted)
+        n = idle[0]
+        box = B[n]['box']
+        pits, info_pit = near_pits(box, mains, allow_out=True)
+        k, ok, pit, outside = layout_booth(box, names_in(box), specs, [], pits)
+        if ok:
+            report['notes'].append([n, 'หลุมในบูธเต็มหรือไม่มีที่วาง ใช้หลุมนอกบูธ'])
     report['ncc_groups'].append({'booths': sorted(grp), 'host': n, 'mains': [m[0][0] for m in green]})
     if not ok:
         report['notes'].append([n, 'เมนของเรา (สีเขียว) วางไม่ได้'])
@@ -1183,6 +1409,7 @@ for grp, green, idle in NCC_LATER:
     if outside:
         report['notes'].append([n, 'เมนของเรา (สีเขียว) วางไว้นอกบูธ (หน้าบูธ)'])
     record_mains(n, mains, pit, info_pit)
+draw_cabinets()
 
 
 # ---- a booth with an installation drawing (Utility Service ✓, Wingdings "ü"): red frame and red name

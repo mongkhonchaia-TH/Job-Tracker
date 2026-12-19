@@ -296,10 +296,32 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   Taster / Latte Art has 3 × `100/T`, all at 16A3 → one stays at 16A3, two go up 16A4. A booth's extra mains go up
   another sub-pit of the same pit first (16A3 → 16A4), else the nearest free pit. **At most 200 A of breakers per
   sub-pit for big mains** (owner confirmed, 2026-12-18), so 16A3: 60/T + 100/T + 30/T, 16A4: 100/T + 100/T.
-- The ELE sheet gives no pit positions, so I choose them. The pit must be near the booth and **not in front of the
-  booth unless there is no other choice**: a pit inside the booth first; then the nearest pit just outside it; a
-  pit under a neighbouring booth only when that is much closer. Lines that run through other booths, along booth
-  walls or over names cost extra.
+- The ELE sheet gives no pit positions, so I choose them. **A main goes up a pit inside its own booth only. Only
+  a booth with no pit inside at all may use one outside it** (owner, 2026-12-19: "เมนจะต้องขึ้นหลุมที่อยู่ในบูธเท่านั้น
+  เเต่ถ้าในบูธนั้นไม่มีหลุมอยู่เลยให้ขึ้นนอกบูธเเทนได้"). Outside: the nearest pit just outside it (the aisle); a pit under
+  a neighbouring booth only when that is much closer. If the pits inside are full (5 mains / 200 A) or leave no
+  room for the labels, a pit outside is used and the report notes it. Lines that run through other booths, along
+  booth walls or over names cost extra. (TCF x R: C09 moved from 11D1, under another booth, to its own 11D2 + 12D1.)
+- **Pits behind a hall partition cannot be used** (owner, 2026-12-19): at TCF x R the pits of line **L** are
+  behind "Partition H6&7" ("พาร์ติชั่น Hall กั้นไว้"). A booth whose nearest pit is behind a partition (and has no
+  pit inside) is fed from a **main distribution cabinet (ตู้กระจายเมน)** instead:
+  - the symbol is the owner's 30/T panel on the hall wall of the THAIWATSADU Hall 5–6 plan: a pink box (RGB
+    255,190,190) with a red frame, red marks on the wall side, and a blue **`30/T`** across it (block
+    `MAIN_CABINET`, layer `ELE-CABINET`), scaled to 0.55 × 1.21 m so it fits between the booths and the partition;
+  - it stands against the partition right behind the booth, off pillars; the main lines come to its booth side
+    like to a pit;
+  - booths within 5 m along the partition share one cabinet, at most 5 mains and 90 A (3 × 30 A) each (my
+    assumption, to confirm with the owner);
+  - TCF x R: 4 cabinets, for ST11 + ST12, FZ19, FZ20, ST01 (8 mains that went up 6L1, 9L2, 10L1, 13L2, 14L1).
+- **Raw-space booths (status R, พื้นที่เปล่า) with our equipment get our own green main** (owner, 2026-12-19): few
+  things → a green **`15/s`**; **more than 3 plugs → a green `30/s`** instead. Dark green ACI 94, layer `ELE-NCC`,
+  with a line from a pit like the other mains, first in the booth's stack.
+  - Counted as our equipment (my reading, to confirm): Socket 5Amp, the lights (spotlights, fluorescents, …),
+    Socket No Fuse, CN. Plugs: Socket 5Amp and Socket No Fuse.
+  - Not counted: Socket 15Amp and the 24-hour sockets (they have mains of their own), CE (a charge on the booth's
+    own power), the customer's breakers, water and air.
+  - TCF x R: A15 (2 plugs) `15/s`, F06 (5 plugs, 6 lights) `30/s`, G01 (1 plug) `15/s`. A13 and A14 have only
+    Socket 15Amp, so no green main.
 - **No label or symbol may cover a pit dot or a booth name.**
 - **Main lines must not lie on the booth grid lines** (owner, 2026-12-19: "เมนยังทับเส้นกริด"): a line on a
   booth line, or within 20 cm of it, reads as one line with it on paper. The line from the pit may come either
