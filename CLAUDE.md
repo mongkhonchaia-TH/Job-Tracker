@@ -95,8 +95,9 @@ Claude still decides. Check every Gemini suggestion yourself before using it, an
   - It is not stored in the environment yet.
   - If no key is available, ask the owner to save it as a network secret for that host.
   - Don't ask for it in chat.
-- **Models**: the key is on the free plan.
-  - The Pro models have a limit of 0 there.
-  - Use `gemini-flash-latest`. It is slow (it can take minutes).
-  - Fall back to `gemini-3.5-flash` or `gemini-3.5-flash-lite` when the API answers 503 (busy) or 429 (quota).
+- **Model**: always Gemini Helium (`gemini-helium`), with the thinking level set to high. This is the owner's rule.
+  - Send `"generationConfig":{"thinkingConfig":{"thinkingLevel":"high"}}` with every request.
+  - `gemini-4-helium` is an alias. It answers as the same `gemini-helium` model.
+  - Use no other model, such as Flash or Pro.
+  - If the API answers 503 (busy) or 429 (quota), wait and retry. If it still fails, tell the owner.
 - **What never goes to Gemini**: the reset PIN, any key, and real staff data. Send code, diffs and test data only.
