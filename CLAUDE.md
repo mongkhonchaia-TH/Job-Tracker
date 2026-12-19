@@ -80,17 +80,31 @@ When the owner talks about pits (หลุม) such as `4D2` or about an event f
 - Check work thoroughly before answering.
 - Fix exactly what was asked. Mention anything else you noticed separately; don't change it silently.
 
-## Gemini helps on every task
+## Working as a team with Gemini (Claude leads)
 
-The owner wants Google Gemini to help on every task, whatever it is:
-- Before starting, ask Gemini for ideas.
-- After the change, ask Gemini to review the diff.
-- Ask Gemini to check any Thai text shown in the page.
+The owner wants Claude and Google Gemini to work as a team on every task, whatever it is. Claude is the lead.
 
-Claude still decides. Check every Gemini suggestion yourself before using it, and tell the owner what Gemini said.
+1. **Discuss before starting.** Hold a real back-and-forth with Gemini in one ongoing conversation: share the request
+   and the relevant code, trade ideas, push back, and agree on a plan. Don't stop at a single question.
+2. **Build.** Claude makes the change. Gemini can't edit or run anything here.
+3. **Test together.**
+   - Claude runs the checks (see "Workflow in short").
+   - Send Gemini the results and the diff.
+   - Ask Gemini for cases the tests miss, and add the useful ones.
+4. **Review together.**
+   - Gemini reviews the diff and any Thai text shown in the page.
+   - Discuss each point until Claude has decided it.
+5. **Claude checks everything in detail, every round, before anything goes to the owner.**
+   - Verify every Gemini suggestion yourself before using it.
+   - Gemini's agreement is never a reason to skip a check.
+6. **Report.**
+   - Tell the owner what Gemini suggested.
+   - Say which of its points were used and which were not, and why.
 
 - **API**: `https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`, with the key sent in the
   `x-goog-api-key` header.
+  - For a back-and-forth, resend the whole conversation (`contents`) each turn.
+  - Keep Gemini's reply parts unchanged, including `thoughtSignature`.
 - **Key**: the owner's key. Never write it into the repository.
   - It is not stored in the environment yet.
   - If no key is available, ask the owner to save it as a network secret for that host.
