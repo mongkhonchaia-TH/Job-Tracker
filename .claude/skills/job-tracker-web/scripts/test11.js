@@ -406,7 +406,12 @@ async function addJob(page, mode, details, images) {
   }, ids[0]);
   record('status badge text changes to the new status straight away', badgeNow);
   record('a card that only changes status gets no shrinking copy', await P.page.evaluate(() => document.querySelectorAll('#jobsList > [data-leaving]').length === 0));
-  await P.page.waitForTimeout(800);
+  // the stripe fills with the new colour over 650 ms; a busy phone can finish a little late, so wait for it (up to 3 s)
+  await until(P.page, (id) => {
+    const el = document.querySelector(`#jobsList > [data-job-card="${id}"]`);
+    const rail = el && el.querySelector('[data-rail]');
+    return rail && rail.children.length === 0 && !el.querySelector('.jt-st-swap');
+  }, ids[0], 3000);
   const badgeAfter = await P.page.evaluate((id) => {
     const el = document.querySelector(`#jobsList > [data-job-card="${id}"]`);
     const b = el.querySelector('[data-st]');
