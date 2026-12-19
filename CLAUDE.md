@@ -80,38 +80,80 @@ When the owner talks about pits (หลุม) such as `4D2` or about an event f
 - Check work thoroughly before answering.
 - Fix exactly what was asked. Mention anything else you noticed separately; don't change it silently.
 
-## Working as a team with Gemini (Claude leads)
+## Working as a team with Gemini and ChatGPT (Claude leads)
 
-The owner wants Claude and Google Gemini to work as a team on every task, whatever it is. Claude is the lead.
+The owner wants Claude, Google Gemini and ChatGPT to work as a team on every task, whatever it is. Claude is the lead.
+Gemini and ChatGPT have the same role: they discuss the plan, look for cases the tests miss, and review the work.
 
-1. **Discuss before starting.** Hold a real back-and-forth with Gemini in one ongoing conversation: share the request
-   and the relevant code, trade ideas, push back, and agree on a plan. Don't stop at a single question.
-2. **Build.** Claude makes the change. Gemini can't edit or run anything here.
+1. **Discuss before starting.** Hold a real back-and-forth with each partner in one ongoing conversation per task:
+   share the request and the relevant code, trade ideas, push back, and agree on a plan. Don't stop at one question.
+2. **Build.** Claude makes the change. Gemini and ChatGPT can't edit or run anything here.
 3. **Test together.**
    - Claude runs the checks (see "Workflow in short").
-   - Send Gemini the results and the diff.
-   - Ask Gemini for cases the tests miss, and add the useful ones.
+   - Send the partners the results and the diff.
+   - Ask them for cases the tests miss, and add the useful ones.
 4. **Review together.**
-   - Gemini reviews the diff and any Thai text shown in the page.
+   - The partners review the diff and any Thai text shown in the page.
+   - Ask each partner on its own first, so their answers are independent. Then put any disagreement between them
+     back to both.
    - Discuss each point until Claude has decided it.
 5. **Claude checks everything in detail, every round, before anything goes to the owner.**
-   - Verify every Gemini suggestion yourself before using it.
-   - Gemini's agreement is never a reason to skip a check.
+   - Verify every suggestion yourself before using it.
+   - A partner's agreement, or both partners agreeing, is never a reason to skip a check.
 6. **Report.**
-   - Tell the owner what Gemini suggested.
-   - Say which of its points were used and which were not, and why.
+   - Tell the owner what each partner suggested.
+   - Say which points were used and which were not, and why.
 
-- **API**: `https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`, with the key sent in the
-  `x-goog-api-key` header.
+### Who does what: give each the work it is best at
+
+The owner's rule: each member works on what it does best. Claude assigns the work at the start of every task.
+
+- **Claude (lead)**: decides, builds, runs every test and check, verifies every suggestion, reports to the owner.
+- **Gemini Helium**, to start with:
+  - very long inputs, such as the whole `index.html` or a large diff;
+  - pictures and video: screenshots, preview videos and videos from the owner;
+  - how the page behaves on iPhone, Android and computers.
+- **ChatGPT**, to start with:
+  - hunting for edge cases and test cases the tests miss;
+  - a second, independent code review;
+  - checking Thai text in the page.
+- This split is a starting point, not a fixed rule.
+  - After each task, note who found real problems and who was wrong.
+  - Move work towards whoever does it better, and tell the owner when the split changes.
+- Both partners still review every change. The split decides who leads each kind of work.
+
+### Gemini
+
+- **API**: `https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`.
   - For a back-and-forth, resend the whole conversation (`contents`) each turn.
   - Keep Gemini's reply parts unchanged, including `thoughtSignature`.
-- **Key**: the owner's key. Never write it into the repository.
-  - It is not stored in the environment yet.
-  - If no key is available, ask the owner to save it as a network secret for that host.
-  - Don't ask for it in chat.
+- **Key**: the owner's key is saved as a network secret for `generativelanguage.googleapis.com` (header
+  `x-goog-api-key`). The proxy adds it to every request, so send no key yourself.
+  - Never write a key into the repository, and don't ask for one in chat.
+  - If the key stops working, ask the owner to fix it in the environment's network secrets.
 - **Model**: always Gemini Helium (`gemini-helium`), with the thinking level set to high. This is the owner's rule.
   - Send `"generationConfig":{"thinkingConfig":{"thinkingLevel":"high"}}` with every request.
   - `gemini-4-helium` is an alias. It answers as the same `gemini-helium` model.
   - Use no other model, such as Flash or Pro.
-  - If the API answers 503 (busy) or 429 (quota), wait and retry. If it still fails, tell the owner.
-- **What never goes to Gemini**: the reset PIN, any key, and real staff data. Send code, diffs and test data only.
+- **Limits**: the free plan allows about 20 requests a day for this model. Put a whole round in one message.
+  - If the API answers 503 (busy), wait and retry.
+  - If it answers 429 with a daily quota, it resets the next day. Carry on with ChatGPT and tell the owner.
+
+### ChatGPT
+
+- **API**: `POST https://api.openai.com/v1/responses` with `"model":"gpt-6.3-astra"`.
+  - Send `"reasoning":{"effort":"high"}` with every request, the same level as Gemini.
+  - For a back-and-forth, resend the whole conversation (`input`) each turn.
+- **Key**: the owner's key is saved as a network secret for `api.openai.com` (`Authorization: Bearer`). The proxy adds
+  it to every request, so send no key yourself.
+  - Never write a key into the repository, and don't ask for one in chat.
+  - If the key stops working, ask the owner to fix it in the environment's network secrets.
+- **Model**: always `gpt-6.3-astra`. This is the owner's rule. Use no other model.
+- **Credit**: the API is paid from the owner's prepaid credit.
+  - If it answers `insufficient_quota` or `credit_balance_exhausted`, tell the owner to add credit at
+    platform.openai.com (Settings, Billing).
+  - If it answers 429 or 5xx otherwise, wait and retry. If it still fails, tell the owner.
+
+### What never goes to Gemini or ChatGPT
+
+The reset PIN, any key, and real staff data. Send code, diffs and test data only.
