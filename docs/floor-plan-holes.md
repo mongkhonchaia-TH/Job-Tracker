@@ -336,9 +336,11 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   the booth outlines (Default), only red** (owner, 2026-12-19; it was 0.5 mm before); every name text of that booth turns red. "รอ" (drawing still to come) is not marked.
 - **Delete the dimensions** (the booth-distance measurements such as `9.09`, `5.5`, `3`): all DIMENSION
   entities.
-- **The PDF** (owner, 2026-12-19): **page 1 is the whole plan on one A3 sheet**, the next pages are **A3 at 1:200**
-  so the labels can be read, and **no red page frames or lines** anywhere. (One A3 sheet alone was tried on
-  2026-12-18: at Hall 5–6 that is 1:500, labels 0.8 mm on paper, and the owner said it was not clear.)
+- **The PDF is one A3 page, filled, sharp when zoomed** (owner, 2026-12-19, last word on this): the whole plan
+  as big as it fits on A3 (about 1:480 for Hall 5–6, small margins), all vector (lines and text as paths, no
+  pictures) so it stays sharp at any zoom, line widths drawn as at 1:200 so the zoomed view looks like the 1:200
+  print. No page frames or red page lines. (Tried before: one A3 at a round 1:500, said not clear; overview +
+  six 1:200 pages, replaced by this.)
 - **Every event: the ELE Excel is the source of truth** (owner, 2026-12-18). Whenever a plan comes with its ELE
   file, draw everything by all the rules here and check it in detail before sending.
 - Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: labels, colours, Set
