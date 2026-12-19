@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="749d8edf5133" />
+  <meta name="jt-build" content="1afdb8a0087e" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -497,6 +497,12 @@
     .jt-login-card::before { content: ''; position: absolute; left: 22px; right: 22px; top: -1px; height: 1px;
       background: linear-gradient(90deg, rgba(var(--role-rgb), 0), var(--role), rgba(var(--role-rgb), 0)); }
     #loginCard.is-pass .jt-formonly, #loginCard:not(.is-pass) .jt-passonly { display: none; }
+    /* คนที่จำไว้แตะ "เปลี่ยนกลุ่ม": แสดงเฉพาะปุ่มเลือกกลุ่มงาน */
+    #loginCard.is-pass.is-role > .jt-formonly:not(#loginSavedFoot) { display: flex; }
+    #loginCard.is-pass.is-role > .jt-formonly > :not(#loginRoleBlock) { display: none; }
+    button.jt-chip { cursor: pointer; font: inherit; min-height: 44px; }
+    .jt-chip-edit { opacity: .75; font-weight: 500; }
+    #loginCard.is-role .jt-chip-edit { display: none; }
     .jt-formonly { display: flex; flex-direction: column; gap: 14px; }
     .jt-pass { text-align: center; padding: 4px 0 0; }
     .jt-pass-k { margin: 0; font-size: 14px; font-weight: 500; color: var(--on-night-muted); }
@@ -553,7 +559,7 @@
     .jt-ghost { width: 100%; min-height: 46px; margin-top: -4px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .03);
       color: var(--on-night); font-size: 14px; font-weight: 600; }
     .jt-ghost:hover { background: rgba(255, 255, 255, .07); }
-    .jt-formfoot { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: -6px; }
+    .jt-formfoot { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: -6px; }
     .jt-formfoot.hidden { display: none; }
     .jt-quiet { background: none; border: 0; color: var(--on-night-muted); font-size: 13.5px; min-height: 44px; padding: 0 8px; border-radius: 10px; }
     .jt-quiet:hover { color: var(--on-night); }
@@ -1282,7 +1288,7 @@
           </div>
           <div class="jt-bface jt-bback">
             <div class="jt-bbacktxt"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><div id="badgeBackText">กำลังสแกนบัตร…</div></div>
-            <span class="jt-bscan"></span><span class="jt-bstamp">เข้าเวรแล้ว</span>
+            <span class="jt-bscan"></span><span id="badgeStamp" class="jt-bstamp">เข้าเวรแล้ว</span>
           </div>
         </div></div>
       </div></div>
@@ -1305,7 +1311,7 @@
           <img id="bannerAvatar" class="hidden" src="" alt="" />
           <h2 class="jt-pass-k">ยินดีต้อนรับกลับ</h2>
           <div id="bannerNameRole" class="jt-pass-name"></div>
-          <span class="jt-chip"><i></i><span id="bannerRoleChip">Counter</span></span>
+          <button type="button" id="bannerRoleBtn" class="jt-chip" aria-expanded="false" aria-controls="loginRoleBlock" onclick="toggleLoginRolePicker()"><i></i><span id="bannerRoleChip">Counter</span><span class="jt-chip-edit">· เปลี่ยนกลุ่ม</span></button>
         </div>
 
         <div class="jt-formonly">
@@ -1344,7 +1350,7 @@
           </div>
           <div id="loginNameErr" class="hidden text-[13px]" style="color:#FF9A9A; margin-top:-6px;" role="alert">กรุณากรอกชื่อเล่นก่อนเข้าสู่ระบบ</div>
 
-          <div class="fi">
+          <div id="loginRoleBlock" class="fi">
             <span id="loginRoleLabel" class="jt-f">กลุ่มงาน <em>*</em></span>
             <!-- ค่าจริงอยู่ในช่องเลือกนี้ (ซ่อนไว้) ปุ่ม 3 ปุ่มด้านล่างเปลี่ยนค่าให้ -->
             <select id="loginRole" class="sr-only" aria-hidden="true" tabindex="-1">
@@ -3972,6 +3978,7 @@
       document.getElementById('bannerAvatar').src = avatarSrc;
       document.getElementById('bannerNameRole').textContent = savedProfile.name;
       banner.classList.remove('hidden');
+      document.getElementById('loginCard')?.classList.remove('is-role');
       loginSavedName = savedProfile.name;
     } else {
       banner.classList.add('hidden');
@@ -3983,6 +3990,13 @@
   function clearSavedDeviceProfile() {
     if (!confirm('ต้องการล้างข้อมูลชื่อเล่นและรูปโปรไฟล์ที่จำไว้ในเครื่องนี้ใช่หรือไม่?')) return;
     localStorage.removeItem('jt_saved_profile');
+    // อยู่ในฟอร์มของคนใหม่ (กด "ไม่ใช่ฉัน" มาแล้ว): ลืมแค่คนที่จำไว้ ไม่ล้างชื่อ/รูป/กลุ่มที่คนใหม่กรอกไว้
+    if (document.getElementById('savedProfileBanner').classList.contains('hidden')) {
+      loginSavedName = '';
+      jtLoginSync();
+      (document.getElementById('lineLoginBtn')?.offsetParent ? document.getElementById('lineLoginBtn') : document.getElementById('loginName'))?.focus({ preventScroll: true });
+      return;
+    }
     lineVerifiedName = '';
     setLineStatus('');
     document.getElementById('loginName').value = '';
@@ -4102,6 +4116,14 @@
   function setLineStatus(text, kind) {
     const el = document.getElementById('lineLoginStatus');
     if (!el) return;
+    // ข้อความจาก LINE อยู่ในฟอร์ม: ถ้ายังแสดง "ยินดีต้อนรับกลับ" ของคนที่จำไว้ ให้เปลี่ยนเป็นฟอร์ม
+    // (เช่น คนใหม่กด LINE บนเครื่องที่จำชื่อคนอื่นไว้ จะได้ไม่เห็นบัตรของคนเดิมแล้วกดเข้าผิดคน)
+    const banner = document.getElementById('savedProfileBanner');
+    if (text && banner && !banner.classList.contains('hidden')) {
+      banner.classList.add('hidden');
+      document.getElementById('loginCard')?.classList.remove('is-role');
+      jtLoginSync();
+    }
     el.textContent = text || '';
     el.classList.toggle('hidden', !text);
     el.classList.toggle('is-ok', kind === 'ok');
@@ -4490,9 +4512,19 @@
     if (!s) return '';
     try {
       if (!jtSegmenter && window.Intl && Intl.Segmenter) jtSegmenter = new Intl.Segmenter('th', { granularity: 'grapheme' });
-      if (jtSegmenter) { const it = jtSegmenter.segment(s)[Symbol.iterator]().next(); if (!it.done) return it.value.segment.toUpperCase(); }
+      if (jtSegmenter) {
+        const it = jtSegmenter.segment(s)[Symbol.iterator]();
+        const a = it.next();
+        if (!a.done) {
+          // สระหน้า (เ แ โ ใ ไ) อยู่ตัวเดียวอ่านไม่ออก: เอาพยัญชนะตัวถัดไปมาด้วย เช่น "เก่ง" ได้ "เก่"
+          if (/^[เแโใไ]$/.test(a.value.segment)) { const b = it.next(); if (!b.done) return a.value.segment + b.value.segment; }
+          return a.value.segment.toUpperCase();
+        }
+      }
     } catch (e) {}
-    return Array.from(s)[0].toUpperCase();
+    const chars = Array.from(s);
+    if (/^[เแโใไ]$/.test(chars[0]) && chars[1]) return chars[0] + chars[1] + (/^[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]$/.test(chars[2] || '') ? chars[2] : '');
+    return chars[0].toUpperCase();
   }
   // ยังเป็นรูปเริ่มต้น (รูปคนสีเทา): แสดงตัวอักษรแรกของชื่อแทน
   function isDefaultAvatarSrc(src) {
@@ -4512,6 +4544,7 @@
     const sel = document.getElementById('loginRole');
     if (!ls || !sel) return;
     const role = JT_ROLE_INFO[sel.value] ? sel.value : 'กลุ่ม Counter';
+    if (sel.value !== role) sel.value = role; // กลุ่มที่จำไว้ผิดรูปแบบ (ข้อมูลเก่า): ใช้ Counter ให้ตรงกับปุ่มที่แสดง
     const info = JT_ROLE_INFO[role];
     if (ls.dataset.role !== role) ls.dataset.role = role;
     document.querySelectorAll('#loginRoleTiles .jt-tile').forEach(b => {
@@ -4706,8 +4739,12 @@
     document.getElementById('loginName').value = '';
     document.getElementById('loginNameErr').classList.add('hidden');
     document.getElementById('avatarPreview').src = DEFAULT_AVATAR_SVG;
+    document.getElementById('loginCard').classList.remove('is-role');
     jtLoginSync();
     jtLoginStateAnim();
+    // ปุ่มที่กดหายไปแล้ว: ย้ายโฟกัสไปช่องแรกของฟอร์ม (คีย์บอร์ด/โปรแกรมอ่านหน้าจอไม่หลง)
+    const lineBtn = document.getElementById('lineLoginBtn');
+    (LINE_ONLY && lineBtn && lineBtn.offsetParent ? lineBtn : document.getElementById('loginName')).focus({ preventScroll: true });
   }
   // "← กลับไปใช้ …": กลับไปที่ชื่อที่เครื่องนี้จำไว้
   function backToSavedProfile() {
@@ -4716,6 +4753,16 @@
     document.getElementById('loginNameErr').classList.add('hidden');
     loadSavedDeviceProfile();
     jtLoginStateAnim();
+    document.querySelector('#loginCard .jt-go')?.focus({ preventScroll: true });
+  }
+  // คนที่จำไว้เปลี่ยนกลุ่มงานได้เลย ไม่ต้องเข้า LINE ใหม่
+  function toggleLoginRolePicker(force) {
+    const card = document.getElementById('loginCard');
+    if (!card) return;
+    const on = typeof force === 'boolean' ? force : !card.classList.contains('is-role');
+    card.classList.toggle('is-role', on && card.classList.contains('is-pass'));
+    document.getElementById('bannerRoleBtn')?.setAttribute('aria-expanded', String(card.classList.contains('is-role')));
+    if (card.classList.contains('is-role')) document.querySelector('#loginRoleTiles .jt-tile[aria-pressed="true"]')?.focus({ preventScroll: true });
   }
 
   // แตะรูปวงกลม: เมนูเล็ก "ถ่ายรูป / เลือกรูป" (ปุ่มในเมนูคือช่องเลือกไฟล์ของเบราว์เซอร์โดยตรง iPhone จึงเปิดกล้อง/คลังรูปได้)
@@ -4756,7 +4803,7 @@
     const bi = document.getElementById('badgeImg');
     bi.addEventListener('load', () => { if (bi.getAttribute('src')) bi.hidden = false; });
     bi.addEventListener('error', () => { bi.hidden = true; });
-    try { new MutationObserver(() => { jtLoginSync(); jtBadge.kick(0.9); }).observe(av, { attributes: true, attributeFilter: ['src'] }); } catch (e) {}
+    try { new MutationObserver(() => { jtLoginSync(); if (!window.jtIntroBusy) jtBadge.kick(0.9); }).observe(av, { attributes: true, attributeFilter: ['src'] }); } catch (e) {}
     document.addEventListener('pointerdown', (e) => { if (!(e.target && e.target.closest && e.target.closest('.jt-avwrap'))) toggleAvatarMenu(false); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !document.getElementById('avatarMenu').classList.contains('hidden')) { toggleAvatarMenu(false); document.getElementById('avatarBtn').focus(); }
@@ -5104,12 +5151,16 @@
     ls.inert = true;
     setLoginGoLabel('กำลังสแกนบัตร…');
     prepareAppEntrance();
+    window.scrollTo(0, 0); // หน้าเว็บยังอยู่ใต้หน้าล็อกอิน เลื่อนขึ้นบนสุดตอนนี้ ไม่ใช่ตอนที่คนเริ่มเลื่อนดูแล้ว
     void ls.offsetWidth; // ให้เบราว์เซอร์เห็นบัตรหน้าตรงก่อน การพลิกจึงเริ่มจากจุดเดิม
     ls.classList.add('is-leaving');
     const step = (ms, fn) => loginLeaveSteps.push(setTimeout(fn, ms));
     step(260, () => ls.classList.add('is-scan'));
-    step(540, () => { jtSetText('badgeBackText', 'ยืนยันตัวตนแล้ว'); setLoginGoLabel('เข้าเวรแล้ว ✓'); ls.classList.add('is-stamp'); });
-    step(800, () => { ls.classList.add('is-go'); window.scrollTo(0, 0); });
+    const visitor = document.getElementById('loginRole').value === 'ผู้เยี่ยมชม';
+    const stampText = visitor ? 'เข้าระบบแล้ว' : 'เข้าเวรแล้ว';
+    jtSetText('badgeStamp', stampText);
+    step(540, () => { jtSetText('badgeBackText', lineVerifiedName ? 'ยืนยันตัวตนแล้ว' : 'เข้าระบบแล้ว'); setLoginGoLabel(stampText + ' ✓'); ls.classList.add('is-stamp'); });
+    step(800, () => ls.classList.add('is-go'));
     loginLeaveTimer = setTimeout(() => { finish(); playAppEntrance(); }, 1620);
     return true;
   }

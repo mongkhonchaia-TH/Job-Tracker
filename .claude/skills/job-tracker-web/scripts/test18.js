@@ -162,7 +162,7 @@ async function waitFor(page, fn, arg, ms = 5000) {
   record('taps go through to the app while the exit plays', flip.through === 'none');
   await P.waitForTimeout(300);
   s = await look(P);
-  record('stamp "เข้าเวรแล้ว" and the button says so', s.leaving.includes('is-stamp') && s.label === 'เข้าเวรแล้ว ✓', JSON.stringify(s.leaving));
+  record('visitor: stamp and button say "เข้าระบบแล้ว" (not "on shift")', s.leaving.includes('is-stamp') && s.label === 'เข้าระบบแล้ว ✓' && await P.evaluate(() => document.getElementById('badgeStamp').textContent === 'เข้าระบบแล้ว'), JSON.stringify({ l: s.leaving, label: s.label }));
   const gone = await waitFor(P, () => document.getElementById('loginScreen').classList.contains('hidden'), null, 3000);
   s = await look(P);
   record('login page gone after the exit, everything put back for next time', gone && s.leaving.length === 0 && s.label === 'เข้าสู่ระบบ' && !s.inert, JSON.stringify({ l: s.leaving, label: s.label }));
@@ -340,6 +340,64 @@ async function waitFor(page, fn, arg, ms = 5000) {
   record('LINE-only: "back" then sign in as the remembered LINE person', (await look(N.page)).user === 'ลีน่า ในไลน์|Electrical');
   record('LINE-only page: no errors', N.errors.length === 0, N.errors.join(' | '));
   await N.ctx.close();
+
+  // ---------- 8) found in an independent review ----------
+  const RV = await device(browser, lineMock, 'R', IPHONE, { saved: { name: 'เก่ง', role: 'Electrical', avatar: '', savedAt: Date.now(), line: true } });
+  const RP = RV.page;
+  s = await look(RP);
+  record('Thai name starting with a front vowel: first letter is readable ("เก่" not "เ")', s.pass && s.badgeInitial === 'เก่' && s.initial === 'เก่', s.badgeInitial);
+  // a remembered person changes group without LINE again
+  await RP.tap('#bannerRoleBtn');
+  await RP.waitForTimeout(300);
+  const picker = await RP.evaluate(() => ({ tiles: document.getElementById('loginRoleTiles').offsetParent !== null, line: document.getElementById('lineLoginBox').offsetParent !== null, name: document.getElementById('loginName').offsetParent !== null, exp: document.getElementById('bannerRoleBtn').getAttribute('aria-expanded'), focus: document.activeElement && document.activeElement.dataset.role }));
+  record('remembered person: "เปลี่ยนกลุ่ม" shows only the group buttons', picker.tiles && !picker.line && !picker.name && picker.exp === 'true' && picker.focus === 'Electrical', JSON.stringify(picker));
+  L = await layout(RP);
+  record('...fits the phone, buttons ≥44px, login button on screen', !L.overflowX && L.bad.length === 0 && L.goBottom <= L.H, JSON.stringify(L));
+  await RP.tap('#loginRoleTiles .jt-tile[data-role="กลุ่ม Counter"]');
+  await RP.waitForTimeout(200);
+  s = await look(RP);
+  record('...picking Counter updates the chip and the badge', s.pass && s.chip === 'Counter' && s.role === 'กลุ่ม Counter' && s.badgeRole === 'Counter · ส่ง / ตามงาน');
+  await RP.tap('button.jt-go');
+  await waitFor(RP, () => typeof currentUser !== 'undefined' && currentUser, null, 3000);
+  s = await look(RP);
+  record('...and signs in as the same LINE person with the new group (no LINE again)', s.user === 'เก่ง|กลุ่ม Counter' && s.saved.role === 'กลุ่ม Counter');
+  await RP.waitForTimeout(1800);
+  await RP.evaluate(() => handleLogout());
+  await RP.waitForSelector('#loginScreen:not(.hidden)');
+  await RP.waitForTimeout(400);
+  // coming back from LINE on a phone that remembers someone else: LINE's messages are seen, not the old person's card
+  await RP.evaluate(() => setLineStatus('กำลังรับชื่อและรูปจาก LINE...', 'busy'));
+  await RP.waitForTimeout(250);
+  s = await look(RP);
+  const st = await RP.evaluate(() => { const e = document.getElementById('lineLoginStatus'); return { vis: e.offsetParent !== null, text: e.textContent }; });
+  record('LINE is answering: its message is shown and the remembered person\'s card is not', !s.pass && st.vis && /กำลังรับ/.test(st.text), JSON.stringify({ pass: s.pass, st }));
+  // switch: focus moves to the LINE button (the pressed button is gone)
+  await RP.evaluate(() => { setLineStatus(''); backToSavedProfile(); });
+  await RP.waitForTimeout(300);
+  const fBack = await RP.evaluate(() => document.activeElement && document.activeElement.classList.contains('jt-go'));
+  await RP.tap('#loginSwitchBtn');
+  await RP.waitForTimeout(300);
+  const fSwitch = await RP.evaluate(() => document.activeElement && document.activeElement.id);
+  record('focus follows: after "not me" to the LINE button, after "back" to the login button', fSwitch === 'lineLoginBtn' && fBack, `switch ${fSwitch}, back ${fBack}`);
+  const foot = await RP.evaluate(() => { const b = document.getElementById('loginBackBtn').getBoundingClientRect(), f = document.querySelector('.jt-forget').getBoundingClientRect(); return { sameRow: Math.abs(b.top - f.top) < 4, left: b.left < f.left }; });
+  record('"← กลับไปใช้" and "ลืมชื่อในเครื่องนี้" sit side by side', foot.sameRow && foot.left, JSON.stringify(foot));
+  // new person filled in, then forgets the old one: the new person's form stays
+  await RP.evaluate(() => applyLineProfileData('ใหม่', ''));
+  await RP.tap('#loginRoleTiles .jt-tile[data-role="Electrical"]');
+  await RP.waitForTimeout(200);
+  await RP.tap('.jt-forget');
+  await RP.waitForTimeout(300);
+  s = await look(RP);
+  const lv2 = await RP.evaluate(() => lineVerifiedName);
+  record('"ลืมชื่อในเครื่องนี้" while a new person is filling in: old person forgotten, new form kept', !s.saved && s.name === 'ใหม่' && lv2 === 'ใหม่' && s.role === 'Electrical' && !s.footVisible, JSON.stringify({ saved: s.saved, name: s.name, role: s.role, foot: s.footVisible }));
+  record('review checks: no errors', RV.errors.length === 0, RV.errors.join(' | '));
+  await RV.ctx.close();
+
+  // an old or broken saved group: the hidden list and the buttons agree (Counter)
+  const B2 = await device(browser, mock, 'B2', IPHONE, { saved: { name: 'บี', role: 'ช่างไฟ', avatar: '', savedAt: Date.now() } });
+  s = await look(B2.page);
+  record('broken saved group: falls back to Counter everywhere (no sign-in with no group)', s.role === 'กลุ่ม Counter' && s.pressed.join() === 'กลุ่ม Counter' && s.chip === 'Counter', JSON.stringify({ role: s.role, pressed: s.pressed }));
+  await B2.ctx.close();
 
   await browser.close();
   const fails = results.filter(r => !r.ok);
