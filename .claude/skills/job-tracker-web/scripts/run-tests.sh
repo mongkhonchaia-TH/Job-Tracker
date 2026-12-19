@@ -21,6 +21,7 @@
 #   test17.js works with every outside CDN down (Supabase library is part of the site); installed-app colours match the page
 #   test18.js login page with the crew badge: welcome back / switch user / back, group buttons, photo menu, badge swing,
 #             sign-in flip-scan-stamp, logout mid-exit, phones/iPhone SE/computer/keyboard, reduced motion, LINE-only mode
+#   test19.js "new version" banner: shows when a newer page is published, later / reload, fits a phone, no extra requests
 # Every test's browser goes through a trap proxy (mock.js) that refuses all outside traffic; a request for the real
 # Supabase project that slips past the mock is printed as LEAK and fails the run.
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). JT_ENGINE=webkit run-tests.sh ... = same tests in WebKit (iPhone). test2.js takes ~2 minutes (waits for an appointment alert).
@@ -30,7 +31,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 # JT_ENGINE=webkit runs every test in WebKit (Safari's engine on iPhone/iPad) through webkit-shim.js
 if [ "${JT_ENGINE:-}" = "webkit" ]; then export NODE_OPTIONS="${NODE_OPTIONS:-} -r $here/webkit-shim.js"; echo "Engine: WebKit (iPhone/iPad Safari)"; fi
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test17.js test18.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test17.js test18.js test19.js)
 failed=0
 for t in "${tests[@]}"; do
   # test5/test6 need the service worker (offline app, push). In WebKit, Playwright cannot pass a service worker's

@@ -28,6 +28,11 @@ Before a bigger change (sync, photos, reset, SQL, service worker), read `referen
    Classes must appear as complete strings in `index.html` (`'bg-rose-500'`, never `` `bg-${c}-500` ``), because the
    build scans the file's text. Commit `tailwind.css` together with `index.html`. (A GitHub Action also rebuilds it on
    `main`, but the live site would briefly be unstyled for the new classes.)
+   **Then stamp the version** (after every change to `index.html`, last thing before the checks):
+   `bash .claude/skills/job-tracker-web/scripts/stamp-version.sh`. It writes a short hash of the page into
+   `<meta name="jt-build">` and `version.txt`. Phones that keep the app open fetch `version.txt` every 5 minutes and
+   show a "มีเวอร์ชันใหม่ / โหลดใหม่" banner when it differs. Commit `version.txt` with `index.html`; `test19.js` fails if
+   the stamp is stale.
 
 4. **Check phones**: `node .claude/skills/job-tracker-web/scripts/mobile-check.js`
    It opens the app as iPhone SE/13 and Android (portrait and landscape), opens every popup and the team chat, and

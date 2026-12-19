@@ -22,7 +22,10 @@ read `.claude/skills/job-tracker-web/references/design-system.md`: tokens, class
 2. If you add or change Tailwind classes, rebuild the CSS with
    `bash .claude/skills/job-tracker-web/scripts/build-css.sh`. Class names must appear as whole strings in
    `index.html`.
-3. Run the checks below. All of them must pass before you commit.
+3. After any change to `index.html`, stamp the version with
+   `bash .claude/skills/job-tracker-web/scripts/stamp-version.sh` (writes `<meta name="jt-build">` and `version.txt`;
+   phones that keep the app open show "มีเวอร์ชันใหม่" when `version.txt` changes). `test19.js` fails if you forget.
+4. Run the checks below. All of them must pass before you commit.
 
    | What | Command (scripts are in `.claude/skills/job-tracker-web/scripts/`) |
    |---|---|
@@ -33,8 +36,8 @@ read `.claude/skills/job-tracker-web/references/design-system.md`: tokens, class
    | Memory | `node soak.js` (heap and DOM must stay flat) |
    | Quota use | `node usage.js` (idle devices should get about 0 realtime messages and download about 1 KB a minute) |
 
-4. Commit and push the branch. **Ask the owner before merging to `main`**: "ให้รวมเข้า main ให้เว็บจริงอัปเดตเลยไหมครับ?"
-5. Report to the owner in Thai, briefly and plainly.
+5. Commit and push the branch. **Ask the owner before merging to `main`**: "ให้รวมเข้า main ให้เว็บจริงอัปเดตเลยไหมครับ?"
+6. Report to the owner in Thai, briefly and plainly.
 
 ## Never
 

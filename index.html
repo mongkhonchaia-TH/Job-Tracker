@@ -6,6 +6,8 @@
   <title>ระบบรับ-ปิดใบงาน</title>
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
+  <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
+  <meta name="jt-build" content="749d8edf5133" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -1107,6 +1109,22 @@
     #jtIntro .ji-pulse { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(127, 168, 255, .8); opacity: 0; }
     #jtIntro .ji-cur svg { position: absolute; left: 0; top: 0; width: 22px; height: 22px; opacity: 0; }
     #jtIntro .ji-big { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; opacity: 0; z-index: 3; pointer-events: none; }
+    /* ป้าย "มีเวอร์ชันใหม่" (เครื่องที่เปิดค้างไว้ทั้งวันยังใช้ไฟล์เก่าอยู่) */
+    #jtUpdateBar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 60;
+      transform: translate(-50%, -140%); opacity: 0; transition: transform .35s cubic-bezier(.2, .9, .3, 1.2), opacity .25s;
+      display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 20px);
+      padding: 6px 6px 6px 16px; border-radius: 999px; background: #111111; color: #FFFFFF;
+      box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .45); font-size: 14px; line-height: 1.3; }
+    #jtUpdateBar.is-on { transform: translate(-50%, 0); opacity: 1; }
+    #jtUpdateBar[hidden] { display: none; }
+    #jtUpdateBar .jt-ub-text { min-width: 0; }
+    #jtUpdateBar .jt-ub-go { flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; background: #FFFFFF;
+      color: #111111; font-weight: 700; font-size: 14px; }
+    #jtUpdateBar .jt-ub-x { flex: none; width: 44px; height: 44px; border-radius: 999px; color: #BDBDB8; font-size: 18px; }
+    #jtUpdateBar .jt-ub-go:focus-visible, #jtUpdateBar .jt-ub-x:focus-visible { outline: 2px solid #F0531C; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { #jtUpdateBar { transition: none; } }
+    /* ป้ายอยู่ที่เดียวกับแจ้งเตือนเด้ง: ดันแจ้งเตือนลงมาใต้ป้าย จะได้ไม่บังกัน */
+    body.jt-update-on #toastContainer { top: calc(env(safe-area-inset-top, 0px) + 66px); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-tint-500 selection:text-white">
@@ -10546,6 +10564,95 @@
     navigator.serviceWorker.addEventListener('message', (e) => {
       if (e.data && e.data.type === 'jt-open') openFromNotification(e.data.data || {});
     });
+  }
+
+  // ==================== มีเวอร์ชันใหม่ ====================
+  // มือถือที่เปิดแอปค้างไว้ทั้งวันจะยังใช้ไฟล์เก่าอยู่ จนกว่าจะโหลดหน้าใหม่ หน้าเว็บมีรหัสรุ่นของตัวเอง (meta jt-build)
+  // และเว็บมีไฟล์ version.txt ที่บอกรุ่นล่าสุด (ทั้งสองสร้างด้วย stamp-version.sh เปลี่ยนเฉพาะเมื่อแก้หน้าเว็บ
+  // แก้คู่มือหรือไฟล์อื่นจึงไม่ขึ้นป้าย) ถามไฟล์เล็กๆ นี้จากเว็บ (GitHub Pages ไม่ใช่ Supabase: ไม่กินโควตา)
+  // ถ้ารุ่นไม่ตรง ขึ้นป้ายให้กดโหลดใหม่เอง (ไม่โหลดเองอัตโนมัติ เพราะอาจกำลังพิมพ์งานอยู่)
+  const JT_UPDATE_EVERY_MS = 5 * 60000;
+  const JT_UPDATE_SNOOZE_MS = 30 * 60000;
+  const jtUpdate = { running: (document.querySelector('meta[name="jt-build"]')?.content || '').trim(), found: '', snoozeUntil: 0, lastCheck: 0, busy: false, reloading: false };
+  const jtVersionUrl = () => new URL('version.txt', location.href.split(/[?#]/)[0]).href;
+  async function checkForNewVersion(force) {
+    if (!jtUpdate.running || location.protocol !== 'https:' || jtUpdate.busy || !navigator.onLine) return false;
+    if (jtUpdate.found) { showUpdateBar(); return true; }
+    if (!force && (document.hidden || Date.now() - jtUpdate.lastCheck < 60000)) return false;
+    jtUpdate.busy = true; jtUpdate.lastCheck = Date.now();
+    try {
+      const res = await fetch(jtVersionUrl(), { cache: 'no-store' });
+      const v = res.ok ? (await res.text()).trim() : '';
+      if (/^[0-9a-f]{8,64}$/.test(v) && v !== jtUpdate.running) { jtUpdate.found = v; showUpdateBar(); return true; }
+    } catch (e) { /* เน็ตหลุด ไว้ถามใหม่รอบหน้า */ } finally { jtUpdate.busy = false; }
+    return false;
+  }
+  function showUpdateBar() {
+    if (!jtUpdate.found || Date.now() < jtUpdate.snoozeUntil) return;
+    let bar = document.getElementById('jtUpdateBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'jtUpdateBar'; bar.setAttribute('role', 'status'); bar.hidden = true;
+      bar.innerHTML = '<span class="jt-ub-text"></span>'
+        + '<button type="button" class="jt-ub-go" onclick="reloadForNewVersion()">โหลดใหม่</button>'
+        + '<button type="button" class="jt-ub-x" aria-label="ไว้ทีหลัง" title="ไว้ทีหลัง" onclick="snoozeUpdateBar()">✕</button>';
+      document.body.appendChild(bar);
+    }
+    if (!bar.hidden && bar.classList.contains('is-on')) return;
+    bar.querySelector('.jt-ub-text').textContent = '';
+    bar.hidden = false;
+    document.body.classList.add('jt-update-on');
+    // ใส่ข้อความหลังป้ายโผล่ โปรแกรมอ่านหน้าจอจะได้อ่านออกเสียง
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      bar.classList.add('is-on');
+      bar.querySelector('.jt-ub-text').textContent = 'มีเวอร์ชันใหม่ของแอป';
+    }));
+  }
+  function snoozeUpdateBar() {
+    jtUpdate.snoozeUntil = Date.now() + JT_UPDATE_SNOOZE_MS;
+    const bar = document.getElementById('jtUpdateBar');
+    if (!bar) return;
+    bar.classList.remove('is-on');
+    document.body.classList.remove('jt-update-on');
+    setTimeout(() => { if (!bar.classList.contains('is-on')) bar.hidden = true; }, 380);
+  }
+  function setUpdateButton(text, busy) {
+    const go = document.querySelector('#jtUpdateBar .jt-ub-go');
+    if (go) { go.textContent = text; go.disabled = !!busy; }
+  }
+  async function reloadForNewVersion() {
+    if (jtUpdate.reloading) return;
+    jtUpdate.reloading = true;
+    try {
+      // กำลังส่งใบงาน/แชท/รูปอยู่: รอให้เสร็จก่อน (iPhone ไม่ถามก่อนออกจากหน้า งานที่ส่งค้างจะหาย)
+      const waitUntil = Date.now() + 60000;
+      while ((pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress) && Date.now() < waitUntil) {
+        setUpdateButton('รอส่งงานให้เสร็จ…', true);
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      if (pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress) { setUpdateButton('โหลดใหม่', false); return; }
+      setUpdateButton('กำลังโหลด…', true);
+      // ดึงหน้าเว็บใหม่ไว้ก่อน (รอได้นานกว่าตอนเปิดแอป) ให้ service worker เก็บรุ่นใหม่ไว้
+      // เน็ตช้าในฮอลล์จะได้ไม่เปิดกลับมาเป็นรุ่นเดิม
+      try {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 20000);
+        await fetch(new URL('./', location.href.split(/[?#]/)[0]).href, { cache: 'no-store', signal: ctl.signal });
+        clearTimeout(t);
+      } catch (e) {}
+      location.reload();
+      // ถ้ายังอยู่หน้าเดิม (เช่น กดอยู่หน้านี้ต่อ ตอนถามว่ามีงานที่ยังพิมพ์ไม่เสร็จ) ให้ปุ่มกดได้อีก
+      setTimeout(() => { jtUpdate.reloading = false; setUpdateButton('โหลดใหม่', false); }, 3000);
+    } catch (e) {
+      jtUpdate.reloading = false; setUpdateButton('โหลดใหม่', false);
+    }
+  }
+  if (location.protocol === 'https:') {
+    setInterval(() => { checkForNewVersion(false); }, JT_UPDATE_EVERY_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNewVersion(false); });
+    window.addEventListener('online', () => { checkForNewVersion(false); });
+    // เปิดจากไฟล์ที่เครื่องจำไว้ตอนเน็ตช้า ก็อาจเป็นไฟล์เก่า: ถามครั้งแรกหลังเปิดแอปสักพัก
+    window.addEventListener('load', () => { setTimeout(() => { checkForNewVersion(true); }, 20000); });
   }
 
   // ==================== แจ้งเตือนแบบพุช (เด้งแม้ปัดแอปออก เหมือน LINE) ====================
