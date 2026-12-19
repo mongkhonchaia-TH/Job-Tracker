@@ -254,6 +254,9 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
 
 **Booth fill colours for STD booths (owner, 2026-12-18):**
 
+- **Go by the ELE Status column first** (STD / R, just before COMPANY; owner, 2026-12-19, circled on the sheet):
+  STD → fill by the STD columns below; R → white (no fill), and only our equipment is drawn.
+
 - A STD booth with **ฟลู 2 + ปลั๊ก 1** (the 3x3 standard) gets a **light yellow** fill. The yellow comes from the
   legend sheet: RGB 247,245,176.
 - A STD booth with **ฟลู 1 + ปลั๊ก 1** (the 2x2 standard) gets a **light blue** fill. The legend has no blue, so
