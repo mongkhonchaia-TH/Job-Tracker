@@ -1,6 +1,6 @@
 """Ask Gemini for a second opinion. Claude leads: it decides what to ask, and checks every answer before using it.
 
-usage: ask_gemini.py [--model M] [--file PATH ...] "question"      (or the question on stdin)
+usage: ask_gemini.py [--file PATH ...] "question"      (or the question on stdin)
 
 The key is never kept in a file:
   * saved as a Network secret for generativelanguage.googleapis.com (header x-goog-api-key): the proxy adds it;
@@ -11,17 +11,21 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
 URL = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent'
-# Gemini Helium first (owner, 2026-12-19: "ให้ไปใช้ Gemini ฮีเลียม"; free tier, answered on 2026-12-19), then the
-# free flash-lite if it is busy.  The Pro models have no free quota (limit 0).
-MODELS = ['gemini-helium', 'gemini-3.5-flash-lite']
+# Always Gemini Helium, thinking level high (owner, 2026-12-19: "ให้ไปใช้ Gemini ฮีเลียมตลอดจำไว้ และระดับความคิดสูง").
+# No other model: if Helium is busy, wait and try it again, then report that it did not answer.
+MODEL = 'gemini-helium'
+THINKING = 'high'
+TRIES, WAIT = 3, 20         # seconds before the 2nd try, doubled before the 3rd
 
 
-def ask(model, text, timeout=120):
-    body = json.dumps({'contents': [{'parts': [{'text': text}]}]}).encode()
+def ask(model, text, timeout=300):
+    body = json.dumps({'contents': [{'parts': [{'text': text}]}],
+                       'generationConfig': {'thinkingConfig': {'thinkingLevel': THINKING}}}).encode()
     req = urllib.request.Request(URL % model, data=body, method='POST', headers={
         'Content-Type': 'application/json',
         'x-goog-api-key': os.environ.get('GEMINI_API_KEY') or 'proxy-injected'})
@@ -33,7 +37,6 @@ def ask(model, text, timeout=120):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--model')
     ap.add_argument('--file', action='append', default=[])
     ap.add_argument('question', nargs='?')
     a = ap.parse_args()
@@ -41,10 +44,13 @@ def main():
     for f in a.file:
         text += '\n\n--- %s ---\n%s' % (os.path.basename(f), open(f, encoding='utf-8').read())
     errors = []
-    for m in ([a.model] if a.model else MODELS):
+    for n in range(TRIES):
+        if n:
+            time.sleep(WAIT * 2 ** (n - 1))
+        m = MODEL
         try:
             answer, used = ask(m, text)
-            print('[%s]\n%s' % (used, answer))
+            print('[%s, thinking %s]\n%s' % (used, THINKING, answer))
             return 0
         except urllib.error.HTTPError as e:
             msg = e.read().decode('utf-8', 'replace')
@@ -53,6 +59,8 @@ def main():
             except (ValueError, KeyError, TypeError):
                 pass
             errors.append('%s: HTTP %s %s' % (m, e.code, msg[:200]))
+            if e.code in (400, 401, 403, 404):
+                break                    # a wrong key or request: trying again will not help
         except Exception as e:  # timeout, network
             errors.append('%s: %s' % (m, e))
     print('Gemini did not answer:\n' + '\n'.join(errors), file=sys.stderr)

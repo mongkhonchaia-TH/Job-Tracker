@@ -36,7 +36,7 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
 - `ask_gemini.py "question" [--file F]`: a second opinion from Gemini (owner, 2026-12-19: Claude leads, Gemini helps).
   Claude checks every answer before using it. Key: a Network secret for `generativelanguage.googleapis.com`
   (header `x-goog-api-key`), or `GEMINI_API_KEY` for one command; never in a file. Free models only
-  (**Gemini Helium** `gemini-helium` as the owner asked, then `gemini-3.5-flash-lite` if it is busy). Do not send the ELE sheet (customer names) without the owner's OK.
+  (always **Gemini Helium** `gemini-helium` with thinking level **high**, as the owner asked; no other model). Do not send the ELE sheet (customer names) without the owner's OK.
 - New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`, `ELE-MAIN`, `ELE-NCC` (dark green), `ELE-DESIGN` (red frame of a booth with an installation drawing), `ELE-CABINET` (main distribution cabinets). Symbol blocks come from
   `../make_symbol_blocks.py`.
 - `ALIAS` in `draw_ele.py` maps ELE names to plan names for the central areas. It is per event: check it each time.
