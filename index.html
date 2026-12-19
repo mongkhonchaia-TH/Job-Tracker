@@ -929,6 +929,39 @@
     #onlineUsersList .bg-emerald-400::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit;
       animation: jt-ping 2.6s cubic-bezier(0, 0, .2, 1) infinite; }
     @keyframes jt-ping { 0% { transform: scale(1); opacity: .7; } 70%, 100% { transform: scale(2.8); opacity: 0; } }
+    /* รอบ 3: ภาพเคลื่อนไหวทุกส่วน (มือถือ Android / iPhone / คอม) */
+    /* ของที่ซ่อนแล้วแต่ยังเล่นภาพตอนปิดอยู่: ยังเห็นอยู่ชั่วครู่ แต่กดไม่ได้ (สถานะจริงปิดไปแล้ว) */
+    .hidden.jt-exiting { display: block !important; pointer-events: none !important; }
+    #lineChatWidget.chat-collapsed.jt-exiting { display: flex !important; pointer-events: none !important; }
+    #lineChatWidget.jt-exiting #lineChatBody.hidden { display: flex !important; }
+    /* หน้าล็อกอิน: ป้ายชื่อช่องที่กำลังกรอกสว่างขึ้นและขยับเข้านิดหนึ่ง */
+    .fi .jt-f { transition: color .22s ease, translate .26s cubic-bezier(.22, 1, .36, 1); }
+    .fi:focus-within .jt-f { color: #9DB8FF; translate: 3px 0; }
+    /* ปุ่มแบบพิมพ์/แบบรูปภาพ: พื้นขาวเลื่อนไปหาปุ่มที่เลือก */
+    #modeSeg { position: relative; }
+    #modeSeg .jt-seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: #fff;
+      box-shadow: 0 1px 2px rgba(17, 17, 17, .1); opacity: 0; pointer-events: none;
+      transition: transform .26s cubic-bezier(.22, 1, .36, 1), width .26s cubic-bezier(.22, 1, .36, 1); }
+    #modeSeg.has-thumb .jt-seg-thumb { opacity: 1; }
+    #modeSeg.has-thumb > button { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; }
+    /* ส่งใบงานสำเร็จ: ตัวหนังสือบนปุ่มหลบ เครื่องหมายถูกเด้งขึ้นแล้วจางไป (ตัวหนังสือจริงไม่ถูกแก้) */
+    .jt-done { position: relative; color: transparent !important; }
+    .jt-done::after { content: ''; position: absolute; inset: 0; margin: auto; width: 24px; height: 24px; pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 24px no-repeat;
+      animation: jt-check .7s cubic-bezier(.34, 1.56, .64, 1) both; }
+    @keyframes jt-check { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1.1); opacity: 1; } 35% { transform: none; } 80% { opacity: 1; } 100% { transform: none; opacity: 0; } }
+    /* แถบเมนูล่าง (มือถือ): พื้นสีอ่อนเลื่อนไปอยู่ใต้ปุ่มที่ใช้งานอยู่ */
+    #mobileTabBar .jt-tabpill { position: absolute; left: 0; top: 3px; height: 46px; width: 20%; pointer-events: none;
+      transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
+    #mobileTabBar .jt-tabpill i { display: block; width: 58px; max-width: 86%; height: 100%; margin: 0 auto; border-radius: 14px; background: rgba(0, 122, 255, .09); }
+    #mobileTabBar > div { position: relative; }
+    #mobileTabBar > div > button { position: relative; z-index: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      .fi .jt-f, #modeSeg .jt-seg-thumb, #mobileTabBar .jt-tabpill { transition: none !important; }
+      .fi:focus-within .jt-f { translate: none; }
+      .jt-done { color: inherit !important; }
+      .jt-done::after { display: none; }
+    }
     @media (prefers-reduced-motion: reduce) {
       .di-row, .dn-btn, .jt-hbtn, .dinf-tiles button, .di-av, .dinf-pav, .dinf-av, #deskNav .dn-pill { transition: none !important; }
       .jt-hbtn:hover, .dinf-tiles button:hover { translate: none !important; }
@@ -1243,7 +1276,8 @@
               <p class="text-xs theme-muted">เลือกประเภทงาน กรอกข้อมูล แล้วกดส่งได้เลย</p>
             </div>
             <button type="button" id="composerCloseBtn" onclick="closeDeskComposer()" aria-label="ปิดหน้าส่งใบงาน" class="jt-desk-only">&times;</button>
-            <div class="flex p-1 rounded-2xl glass-sub text-xs font-semibold">
+            <div id="modeSeg" class="flex p-1 rounded-2xl glass-sub text-xs font-semibold">
+              <span class="jt-seg-thumb" aria-hidden="true"></span>
               <button id="modeTextBtn" onclick="setJobMode('text')" class="px-3.5 py-1.5 rounded-xl bg-white text-tint-700 shadow-sm transition">แบบพิมพ์</button>
               <button id="modePhotoBtn" onclick="setJobMode('photo')" class="px-3.5 py-1.5 rounded-xl theme-muted hover:opacity-80 transition">แบบรูปภาพ</button>
             </div>
@@ -2116,6 +2150,7 @@
     const submitBtn = document.getElementById('submitJobBtn');
     if (!submitBtn) return;
     if (activeCompressions > 0) {
+      clearTimeout(jtDoneTimer); submitBtn.classList.remove('jt-done'); // ให้เห็นข้อความ "กำลังเตรียมรูปภาพ" ทันที
       submitBtn.disabled = true;
       submitBtn.classList.add('opacity-70', 'cursor-wait');
       submitBtn.textContent = `กำลังเตรียมรูปภาพ (${activeCompressions})...`;
@@ -3744,7 +3779,9 @@
     const file = e.target.files?.[0];
     if (!file) return;
     compressImage(file, 180, 0.8, (base64) => {
-      document.getElementById('avatarPreview').src = base64;
+      const av = document.getElementById('avatarPreview');
+      av.src = base64;
+      jtAnim(av, [{ transform: 'scale(.6)', opacity: 0.4 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 380, easing: JT_SPRING });
       const saved = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
       if (saved) {
         saved.avatar = base64;
@@ -4196,7 +4233,10 @@
 
   // ==================== ภาพเคลื่อนไหว (Motion) + ผังบูธ 3 มิติ ====================
   // ทุกอย่างในส่วนนี้เป็นของตกแต่ง: ถ้าไฟล์ Motion/ผังบูธโหลดไม่ได้ หรือเครื่องตั้ง "ลดการเคลื่อนไหว" ไว้ หน้าเว็บทำงานครบเหมือนเดิม
-  const JT_REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // เปิด/ปิด "ลดการเคลื่อนไหว" ในเครื่องได้ตลอด (แอปที่ติดตั้งบน iPhone/Android ไม่ต้องเปิดใหม่) จึงอ่านค่าใหม่ทุกครั้งที่เปลี่ยน
+  const JT_REDUCE_MQ = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let JT_REDUCE = !!(JT_REDUCE_MQ && JT_REDUCE_MQ.matches);
+  try { if (JT_REDUCE_MQ) JT_REDUCE_MQ.addEventListener('change', (e) => { JT_REDUCE = e.matches; }); } catch (e) {}
   function jtMotion() {
     return (!JT_REDUCE && window.Motion && typeof window.Motion.animate === 'function') ? window.Motion : null;
   }
@@ -4752,6 +4792,8 @@
   function selectNewJobCategory(catName) {
     document.getElementById('jobCategory').value = catName;
     renderCategoryPills();
+    const ci = JOB_CATEGORIES_META.findIndex(c => c.name === catName);
+    jtTap(ci >= 0 ? document.getElementById('categoryPillsContainer').children[ci] : null);
     toggleScheduleInput();
     saveDraftForm();
   }
@@ -4807,6 +4849,7 @@
 
   // ==================== INSTANT OPTIMISTIC JOB CREATION (<50ms) ====================
   function setJobMode(mode) {
+    jtSegThumb(); // วางพื้นขาวไว้ที่ปุ่มเดิมก่อน (ครั้งแรก) แล้วค่อยเลื่อนไปปุ่มใหม่ด้านล่าง
     currentJobMode = mode;
     const textBtn = document.getElementById('modeTextBtn');
     const photoBtn = document.getElementById('modePhotoBtn');
@@ -4825,17 +4868,22 @@
     } else {
       photoBtn.className = "px-3.5 py-1.5 rounded-xl bg-white text-tint-700 shadow-sm transition";
       textBtn.className = "px-3.5 py-1.5 rounded-xl theme-muted hover:opacity-80 transition";
+      const photoWasHidden = photoBox.classList.contains('hidden');
       photoBox.classList.remove('hidden');
+      if (photoWasHidden) jtAnim(photoBox, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
       detailsBox.placeholder = "พิมพ์คำอธิบายเพิ่มเติม (ถ้ามี) หรือวางรูปภาพ (Ctrl+V) ได้ทันที...";
       if (activeCompressions === 0) submitBtn.textContent = "ส่งใบงานแบบรูปภาพทันที";
     }
+    jtSegThumb();
   }
 
   function toggleScheduleInput() {
     const cat = document.getElementById('jobCategory').value;
     const isSched = cat === 'งานนัดหมาย';
     const box = document.getElementById('scheduleTimeBox');
+    const schedWasHidden = box.classList.contains('hidden');
     box.classList.toggle('hidden', !isSched);
+    if (isSched && schedWasHidden) jtAnim(box, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
     if (isSched && !document.getElementById('jobScheduleDate').value) {
       document.getElementById('jobScheduleDate').value = getTodayLocalISO();
     }
@@ -5244,12 +5292,14 @@
     if (target === 'new') {
       document.getElementById('newImageCount').textContent = arr.length > 0 ? `แนบแล้ว ${arr.length} รูป` : 'ยังไม่ได้แนบรูป (หรือลากรูปมาวาง / Ctrl+V)';
     }
+    const prevCount = container.children.length;
     container.innerHTML = arr.map((src, idx) => `
       <div class="relative w-16 h-16 rounded-xl overflow-hidden border border-tint-100 shadow-sm">
         <img src="${safeMediaSrc(src)}" data-caption="รูปแนบที่ ${idx + 1}" decoding="async" onclick="openLightboxFromEl(this)" class="w-full h-full object-cover cursor-pointer" />
         <button type="button" onclick="removeAttachedImage('${target}', ${idx})" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] px-1.5 rounded-bl-lg">✕</button>
       </div>
     `).join('');
+    jtPopNewThumbs(container, prevCount);
   }
 
   function removeAttachedImage(target, idx) {
@@ -5291,9 +5341,11 @@
       return alert('กรุณาระบุเวลานัดหมายติดตั้งก่อนส่งใบงานหมวดนัดหมาย');
     }
     if (currentJobMode === 'text' && !details) {
+      jtShake(document.getElementById('jobDetails'));
       return alert('กรุณากรอกรายละเอียดงานก่อนส่งใบงานแบบพิมพ์');
     }
     if (currentJobMode === 'photo' && newJobImages.length === 0 && !details) {
+      jtShake(document.getElementById('newPhotoAttachmentBox'));
       return alert('กรุณาถ่ายรูปหรือเลือกรูปภาพอย่างน้อย 1 รูป');
     }
 
@@ -5351,6 +5403,7 @@
     clearDraftForm();
     newJobImages = [];
     renderImagePreviews('new');
+    jtSubmitDone(document.getElementById('submitJobBtn'));
     showToast('ส่งใบงานถึงทุกเครื่องทันที', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
 
     // ใบงานขึ้นทุกเครื่องทันทีแล้ว (ส่งตรง) ระหว่างนี้อัปโหลดรูปเป็นไฟล์ แล้วบันทึกลงฐานข้อมูลเป็นลิงก์
@@ -5872,6 +5925,9 @@
     if (hit) hit.qty = Math.min(999, hit.qty + 1);
     else closeUsedItems.push({ name, qty: 1, unit, src: 'tech' });
     renderCloseUsed();
+    const row = document.getElementById('closeUsedList').children[hit ? closeUsedItems.indexOf(hit) : closeUsedItems.length - 1];
+    if (hit) jtNudgeNum(row && row.querySelector('.used-qty'), true);
+    else jtAnim(row, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
   }
   function addUsedChip(i) { const c = USED_ITEM_CHIPS[i]; if (c) addCloseUsed(c.name, c.unit); }
   function stepCloseUsed(i, d) {
@@ -5880,6 +5936,7 @@
     it.qty = Math.min(999, it.qty + d);
     if (it.qty <= 0) closeUsedItems.splice(i, 1);
     renderCloseUsed();
+    if (it.qty > 0) { const row = document.getElementById('closeUsedList').children[i]; jtNudgeNum(row && row.querySelector('.used-qty'), d > 0); }
   }
   function showCloseUsedOther() {
     document.getElementById('closeUsedOtherRow').classList.remove('hidden');
@@ -6607,7 +6664,10 @@
         if (!container.querySelector(':scope > [data-skeleton]')) container.innerHTML = jobSkeletonHtml();
         return;
       }
-      container.innerHTML = `<div class="p-8 text-center theme-muted border border-dashed rounded-2xl" style="border-color: var(--border);">ไม่พบรายการใบงานในหมวดนี้</div>`;
+      jtListViewChanged(selectedFilter, q, []);
+      if (container.children.length === 1 && container.firstElementChild.hasAttribute('data-empty')) return;
+      container.innerHTML = `<div data-empty class="p-8 text-center theme-muted border border-dashed rounded-2xl" style="border-color: var(--border);">ไม่พบรายการใบงานในหมวดนี้</div>`;
+      jtAnim(container.firstElementChild, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320 });
       return;
     }
 
@@ -6690,6 +6750,7 @@
     while (container.children.length > nextNodes.length) container.lastElementChild.remove();
     if (ghosts.length) playLeavingCards(container, ghosts, nextNodes);
     if (hadSkeleton) revealCardsAfterSkeleton(nextNodes);
+    else jtListViewChanged(selectedFilter, q, nextNodes);
 
     playJobCardEffects(replaced);
     playFreshJobCues(replaced);
@@ -6773,6 +6834,7 @@
   function jtPopupIn(modal) {
     const out = modal._jtOut;
     if (out) { modal._jtOut = null; out.forEach(a => { if (a) a.cancel(); }); modal.classList.remove('jt-closing'); }
+    if (modal.id === 'lightboxModal') { jtLightboxIn(modal); return; }
     jtAnim(modal, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
     const panel = modal.firstElementChild;
     // แผ่นเลื่อนขึ้นบนมือถือ และกล่องเตือนแบบ iOS มีภาพเคลื่อนไหวเข้าของตัวเองอยู่แล้ว (CSS)
@@ -6812,7 +6874,7 @@
   }
   // ป๊อปอัปทุกอันเปิด/ปิดด้วยการสลับ class "hidden": ดูการสลับนั้นแทนการแก้ทุกจุดที่เปิด/ปิด
   function jtWatchPopups() {
-    if (JT_REDUCE || typeof MutationObserver !== 'function' || !Element.prototype.animate) return;
+    if (typeof MutationObserver !== 'function') return;
     const isHidden = (cls) => /(^|\s)hidden(\s|$)/.test(cls || '');
     const mo = new MutationObserver(recs => {
       recs.forEach((r, i) => {
@@ -6823,12 +6885,13 @@
         if (was && !now) jtPopupIn(r.target);
         else if (!was && now) jtPopupOut(r.target);
       });
+      jtSyncTabs();
     });
     document.querySelectorAll('div.fixed.inset-0[id$="Modal"]').forEach(m => mo.observe(m, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }));
   }
   // กดปุ่มแล้วยุบลงนิดหนึ่ง ปล่อยแล้วเด้งกลับ (ปุ่มกว้างยุบน้อยกว่า)
   function jtWatchPress() {
-    if (JT_REDUCE || !Element.prototype.animate) return;
+    if (!Element.prototype.animate) return;
     let cur = null, down = null;
     const release = () => {
       if (!cur) return;
@@ -6838,7 +6901,7 @@
       jtAnim(el, [{ scale: String(s) }, { scale: '1' }], { duration: 420, easing: JT_SPRING });
     };
     document.addEventListener('pointerdown', (e) => {
-      if (e.button > 0) return;
+      if (e.button > 0 || JT_REDUCE) return;
       const el = e.target && e.target.closest ? e.target.closest('button, .di-row') : null;
       if (!el || el.disabled) return;
       release();
@@ -6921,6 +6984,186 @@
     jtAnim(svg, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-18px)', opacity: 0, offset: 0.4 },
       { transform: 'translateY(14px)', opacity: 0, offset: 0.41 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'ease-out' });
   }
+  // ==================== รอบ 3: ภาพเคลื่อนไหวทุกส่วน (ตกแต่งเท่านั้น ทำงานเหมือนกันบน Android / iPhone / คอม) ====================
+  // หลักเดียวกับรอบก่อน: ใช้แค่ transform/opacity, ไม่อ่านตำแหน่งการ์ดทั้งรายการ, สถานะจริงเปลี่ยนทันที (ภาพแค่ตามมา)
+  const JT_ACCEL = 'cubic-bezier(.4, 0, 1, 1)';
+  // ปิดแบบมีภาพ: สถานะจริงปิดไปแล้ว (class ถูกใส่ทันที) แต่ยังให้เห็นชั่วครู่ กดไม่ได้ เปิดใหม่ระหว่างนั้นก็ยกเลิกภาพทันที
+  function jtCancelExit(el) {
+    const a = el && el._jtExit;
+    if (!a) return;
+    el._jtExit = null;
+    el.classList.remove('jt-exiting');
+    a.cancel();
+  }
+  function jtExit(el, keyframes, duration) {
+    if (!el) return;
+    jtCancelExit(el);
+    const a = jtAnim(el, keyframes, { duration: duration || 200, easing: JT_ACCEL, fill: 'forwards' });
+    if (!a) return;
+    el._jtExit = a;
+    el.classList.add('jt-exiting');
+    a.finished.then(() => { if (el._jtExit === a) jtCancelExit(el); }, () => {});
+  }
+  // สั่นซ้ายขวา (กรอกไม่ครบ)
+  function jtShake(el) {
+    jtAnim(el, [{ transform: 'none' }, { transform: 'translateX(-8px)', offset: 0.2 }, { transform: 'translateX(7px)', offset: 0.4 },
+      { transform: 'translateX(-5px)', offset: 0.6 }, { transform: 'translateX(3px)', offset: 0.8 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+  }
+  // เด้งเล็กๆ (ปุ่ม/ป้ายที่เพิ่งเลือก)
+  function jtTap(el) {
+    jtAnim(el, [{ transform: 'scale(.92)' }, { transform: 'scale(1.06)', offset: 0.6 }, { transform: 'none' }], { duration: 260, easing: JT_SPRING });
+  }
+  // ตัวเลขเปลี่ยน: เพิ่ม = ลอยขึ้นจากด้านล่าง, ลด = ลงมาจากด้านบน (กดถี่ๆ ก็ยังอ่านออก)
+  function jtNudgeNum(el, up) {
+    jtAnim(el, [{ transform: `translateY(${up ? 5 : -5}px) scale(1.25)`, opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: JT_SPRING });
+  }
+
+  // รูปแนบที่เพิ่งเพิ่ม (ต่อท้ายรายการ) เด้งเข้ามา ไม่เกิน 6 รูป
+  function jtPopNewThumbs(box, prevCount) {
+    if (!box || box.children.length <= prevCount) return;
+    jtStagger(Array.from(box.children).slice(prevCount), { opacity: 0, transform: 'scale(.6)' }, { max: 6, step: 40, duration: 320 });
+  }
+  // ส่งใบงานสำเร็จ: เครื่องหมายถูกบนปุ่มส่ง (ตัวหนังสือบนปุ่มไม่ถูกแก้ ปุ่มยังกดส่งใบต่อไปได้ทันที)
+  let jtDoneTimer = 0;
+  function jtSubmitDone(btn) {
+    if (!btn || JT_REDUCE) return;
+    clearTimeout(jtDoneTimer);
+    const show = () => { if (activeCompressions) return; btn.classList.add('jt-done'); jtDoneTimer = setTimeout(() => btn.classList.remove('jt-done'), 700); };
+    // ไม่บังคับให้หน้าจอคำนวณตำแหน่งใหม่ระหว่างส่ง: ถ้ากำลังแสดงอยู่ (ส่งติดกัน) เริ่มใหม่ในเฟรมถัดไป
+    if (btn.classList.contains('jt-done')) { btn.classList.remove('jt-done'); requestAnimationFrame(() => requestAnimationFrame(show)); }
+    else show();
+  }
+
+  // ปุ่มแบบพิมพ์/แบบรูปภาพ: พื้นขาวเลื่อนไปหาปุ่มที่เลือก (อ่านขนาดแค่ 1 ปุ่ม ตอนสลับเท่านั้น)
+  function jtSegThumb(force) {
+    const seg = document.getElementById('modeSeg');
+    const btn = document.getElementById(currentJobMode === 'photo' ? 'modePhotoBtn' : 'modeTextBtn');
+    const thumb = seg && seg.querySelector('.jt-seg-thumb');
+    if (!thumb || !btn) return;
+    if (!force && seg.classList.contains('has-thumb') && thumb.dataset.mode === currentJobMode) return; // อยู่ที่เดิมแล้ว ไม่ต้องวัดใหม่
+    // คอม: กล่องส่งใบงานปิดอยู่ (มองไม่เห็น) ไม่ต้องวัด จะวัดตอนเปิดกล่องแล้วสลับแบบ
+    if (isDeskLayout() && !document.getElementById('createJobSection').classList.contains('is-desk-open')) return;
+    if (!btn.offsetWidth) return; // ยังไม่แสดงบนจอ: ใช้พื้นขาวของปุ่มเองไปก่อน
+    const first = !seg.classList.contains('has-thumb');
+    if (first) thumb.style.transition = 'none';
+    thumb.style.width = btn.offsetWidth + 'px';
+    thumb.style.transform = `translateX(${btn.offsetLeft}px)`;
+    thumb.dataset.mode = currentJobMode;
+    if (first) {
+      seg.classList.add('has-thumb');
+      void thumb.offsetWidth;
+      thumb.style.transition = '';
+    }
+  }
+
+  // แถบเมนูล่าง (มือถือ): ปุ่มที่ใช้งานอยู่ตามสิ่งที่เปิดอยู่จริง พื้นสีอ่อนเลื่อนตามไป (ไม่อ่านตำแหน่ง ใช้ลำดับปุ่ม)
+  const JT_TABS = ['list', 'sum', 'new', 'chat', 'set'];
+  let jtComposerFocus = false, jtComposerBlurTimer = 0;
+  function jtActiveTab() {
+    const open = (id) => { const m = document.getElementById(id); return !!m && !m.classList.contains('hidden'); };
+    if (open('settingsModal')) return 'set';
+    if (open('summaryModal')) return 'sum';
+    if (typeof isChatExpanded !== 'undefined' && isChatExpanded && !document.getElementById('lineChatWidget').classList.contains('hidden')) return 'chat';
+    if (jtComposerFocus) return 'new';
+    return 'list';
+  }
+  function jtSyncTabs() {
+    const bar = document.getElementById('mobileTabBar');
+    const row = bar && bar.firstElementChild;
+    if (!row) return;
+    let pill = row.querySelector('.jt-tabpill');
+    if (!pill) {
+      pill = document.createElement('span');
+      pill.className = 'jt-tabpill';
+      pill.setAttribute('aria-hidden', 'true');
+      pill.innerHTML = '<i></i>';
+      pill.style.transition = 'none';
+      row.insertBefore(pill, row.firstChild);
+      requestAnimationFrame(() => requestAnimationFrame(() => { pill.style.transition = ''; }));
+    }
+    const act = jtActiveTab();
+    row.querySelectorAll('button[data-tabfx]').forEach(b => b.classList.toggle('is-active', b.getAttribute('data-tabfx') === act));
+    pill.style.setProperty('--i', String(Math.max(0, JT_TABS.indexOf(act))));
+  }
+  function jtWatchComposerFocus() {
+    const sec = document.getElementById('createJobSection');
+    if (!sec) return;
+    // คีย์บอร์ดมือถือปิด/กดส่ง: โฟกัสหลุดแว้บเดียว รอสักครู่ก่อนเปลี่ยน ไม่ให้แถบกระตุก
+    sec.addEventListener('focusin', () => { clearTimeout(jtComposerBlurTimer); if (!jtComposerFocus) { jtComposerFocus = true; jtSyncTabs(); } });
+    // iPhone: กดปุ่มในกล่อง (หมวดงาน, แบบพิมพ์/รูปภาพ) โฟกัสหลุดจากช่องพิมพ์ แต่ยังกรอกอยู่ ไม่ต้องเด้งกลับ
+    let lastInsideTap = 0;
+    sec.addEventListener('pointerdown', () => { lastInsideTap = Date.now(); clearTimeout(jtComposerBlurTimer); }, true);
+    document.addEventListener('pointerdown', (e) => {
+      if (sec.contains(e.target)) return;
+      lastInsideTap = 0;
+      if (jtComposerFocus) { clearTimeout(jtComposerBlurTimer); jtComposerBlurTimer = setTimeout(() => { if (!sec.contains(document.activeElement)) { jtComposerFocus = false; jtSyncTabs(); } }, 150); }
+    }, true);
+    sec.addEventListener('focusout', () => {
+      clearTimeout(jtComposerBlurTimer);
+      jtComposerBlurTimer = setTimeout(() => { if (!sec.contains(document.activeElement) && Date.now() - lastInsideTap > 600) { jtComposerFocus = false; jtSyncTabs(); } }, 150);
+    });
+  }
+
+  // รูปจากเน็ตค่อยๆ ชัดขึ้นตอนโหลดเสร็จครั้งแรก (รูปเดิมที่เคยโหลดแล้วไม่เล่นซ้ำ รูปที่เพิ่งเลือกจากเครื่องไม่นับ)
+  const jtSeenImgs = new Set();
+  function jtWatchImageLoads() {
+    document.addEventListener('load', (e) => {
+      const img = e.target;
+      if (JT_REDUCE || !img || img.tagName !== 'IMG') return;
+      const src = img.currentSrc || img.src || '';
+      if (!src || src.startsWith('data:') || src.startsWith('blob:')) return;
+      if (!img.closest('#jobsList, #chatMessagesBox, #deskInfo, #boothHistoryList')) return;
+      if (jtSeenImgs.has(src)) return;
+      if (jtSeenImgs.size > 600) jtSeenImgs.delete(jtSeenImgs.values().next().value); // ลืมรูปเก่าสุดทีละรูป
+      jtSeenImgs.add(src);
+      jtAnim(img, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    }, true);
+  }
+
+  // ดูรูปเต็มจอ: รูปขยายออกมาจากรูปเล็กที่กด (ถ้าสัดส่วนใกล้กัน) ไม่งั้นค่อยๆ ขยายขึ้นกลางจอ
+  let jtLightboxFrom = null, jtLightboxFromAt = 0, jtLbSeq = 0;
+  function jtLightboxIn(modal) {
+    // จางแค่สีพื้นหลัง (ไม่จางทั้งหน้าต่าง) รูปจึงเห็นตั้งแต่เริ่มขยายจากรูปเล็ก
+    const bg = getComputedStyle(modal).backgroundColor;
+    jtAnim(modal, [{ backgroundColor: 'rgba(15, 23, 42, 0)' }, { backgroundColor: bg }], { duration: 260, easing: 'ease-out' });
+    const img = document.getElementById('lightboxImg');
+    const rest = Array.from((img && img.parentElement && img.parentElement.children) || []).filter(el => el !== img);
+    jtStagger(rest, { opacity: 0, transform: 'translateY(8px)' }, { delay: 160, step: 50, duration: 300 });
+    // ตำแหน่งรูปเล็กใช้ได้เฉพาะที่เพิ่งกด (กันค่าค้างจากครั้งก่อน)
+    const from = (Date.now() - jtLightboxFromAt < 1000) ? jtLightboxFrom : null;
+    jtLightboxFrom = null;
+    const seq = ++jtLbSeq; // เปิดรูปใหม่เร็วๆ: งานรอของรูปก่อนหน้าเลิกทำ
+    if (!img || JT_REDUCE) return;
+    img.getAnimations().forEach(a => a.cancel());
+    const fallback = () => jtAnim(img, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
+    const play = () => {
+      if (seq !== jtLbSeq || modal.classList.contains('hidden')) return;
+      const to = img.getBoundingClientRect();
+      const ok = from && to.width > 0 && to.height > 0 && from.width > 0 && from.height > 0
+        && Math.abs((from.width / from.height) / (to.width / to.height) - 1) < 0.15;
+      if (!ok) { fallback(); return; }
+      const k = from.width / to.width;
+      const dx = (from.left + from.width / 2) - (to.left + to.width / 2), dy = (from.top + from.height / 2) - (to.top + to.height / 2);
+      jtAnim(img, [{ transform: `translate(${dx}px, ${dy}px) scale(${k})`, opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 300 });
+    };
+    // รูปยังโหลดไม่เสร็จ: รอให้พร้อมก่อน (ไม่เกิน 0.5 วินาที) จะได้รู้ขนาดจริง
+    if (img.complete && img.naturalWidth) { play(); return; }
+    let done = false;
+    const go = () => { if (done) return; done = true; play(); };
+    img.addEventListener('load', go, { once: true });
+    setTimeout(() => { if (!done) { done = true; img.removeEventListener('load', go); if (seq === jtLbSeq && !modal.classList.contains('hidden')) fallback(); } }, 500);
+  }
+
+  // ตัวกรอง/ล้างคำค้น (มือถือ): การ์ดบนสุดไม่กี่ใบไหลเข้ามาทีละใบ (ไม่เล่นตอนพิมพ์ค้นหาแต่ละตัวอักษร)
+  let jtListView = null;
+  function jtListViewChanged(filterName, q, nodes) {
+    const prev = jtListView;
+    jtListView = { f: filterName, q };
+    if (!prev || isDeskLayout() || loginLeaveTimer || document.hidden) return;
+    if (prev.f === filterName && !(prev.q && !q)) return;
+    jtStagger(nodes, { opacity: 0, transform: 'translateY(14px)' }, { max: 6, step: 30, duration: 280 });
+  }
+
   var jobsFirstLoadDone = false;
   var lastListFilterKey = null;
 
@@ -7320,7 +7563,14 @@
     if (isDeskLayout() && isChatExpanded) closeDeskComposer();
     syncChatOpenSpacing();
     syncDeskChrome();
-    if (isChatExpanded && !wasExpanded) jtSlideIn(document.getElementById('lineChatWidget'), isDeskLayout() ? 16 : 0, isDeskLayout() ? 0 : 24);
+    const chatWidget = document.getElementById('lineChatWidget');
+    if (isChatExpanded) jtCancelExit(chatWidget);
+    if (isChatExpanded && !wasExpanded) jtSlideIn(chatWidget, isDeskLayout() ? 16 : 0, isDeskLayout() ? 0 : 24);
+    // มือถือ: ปิดแชทแล้วแผ่นแชทเลื่อนลงจางหายไป (สถานะปิดแล้วตั้งแต่กด)
+    if (!isChatExpanded && wasExpanded && window.innerWidth < 640 && !chatWidget.classList.contains('hidden')) {
+      jtExit(chatWidget, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(28px)' }], 200);
+    }
+    jtSyncTabs();
 
     if (isChatExpanded) {
       unreadChatCount = 0;
@@ -7663,6 +7913,13 @@
     }
     sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(() => { try { document.getElementById('jobDetails').focus({ preventScroll: true }); } catch (e) {} }, 350);
+    // วงสีฟ้ากระพริบรอบกล่องส่งใบงานครั้งหนึ่ง ให้เห็นว่ามาถึงที่กรอกแล้ว
+    // ใช้เงา (ไม่ใช้ outline) เพราะ iPhone รุ่นเก่าวาด outline เป็นมุมเหลี่ยม
+    if (JT_REDUCE) return;
+    if (sec._jtRing) sec._jtRing.cancel(); // กดซ้ำเร็วๆ: ล้างวงเดิมก่อนอ่านเงา ไม่ให้วงซ้อนกัน
+    const base = getComputedStyle(sec).boxShadow;
+    const halo = (a, w) => (base && base !== 'none' ? base + ', ' : '') + `0 0 0 ${w}px rgba(0, 122, 255, ${a})`;
+    sec._jtRing = jtAnim(sec, [{ boxShadow: halo(0, 0) }, { boxShadow: halo(.4, 4), offset: 0.4 }, { boxShadow: halo(0, 7) }], { duration: 600, delay: 150, easing: 'ease-out' });
   }
 
   // ==================== ปัดการ์ด: ขวา = รับงาน (ช่าง Electrical) / ซ้าย = พิมพ์แชทในใบงาน ====================
@@ -8023,11 +8280,14 @@
     const n = pendingChatImages.length;
     document.getElementById('chatImgPreviewBar').classList.toggle('hidden', n === 0);
     document.getElementById('chatPendingCount').textContent = n > 1 ? `พร้อมส่ง ${n} รูป` : 'พร้อมส่งรูปภาพ';
-    document.getElementById('chatPendingImgs').innerHTML = pendingChatImages.map((src, idx) => `
+    const pendingBox = document.getElementById('chatPendingImgs');
+    const prevPending = pendingBox.children.length;
+    pendingBox.innerHTML = pendingChatImages.map((src, idx) => `
       <div class="relative shrink-0 w-10 h-10 rounded-lg overflow-hidden border border-tint-100">
         <img src="${safeMediaSrc(src)}" class="w-full h-full object-cover" />
         ${n > 1 ? `<button type="button" onclick="removeChatPendingImage(${idx})" aria-label="ลบรูปนี้" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] px-1 rounded-bl-lg">✕</button>` : ''}
       </div>`).join('');
+    jtPopNewThumbs(pendingBox, prevPending);
   }
 
   function clearChatPendingImage() {
@@ -8073,7 +8333,15 @@
         ).join('');
       }
     }
+    const wasOpen = !tray.classList.contains('hidden');
     tray.classList.toggle('hidden', !open);
+    if (open && !wasOpen) {
+      jtCancelExit(tray);
+      jtAnim(tray, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 280 });
+      jtStagger(document.getElementById('chatStickerGrid').children, { opacity: 0, transform: 'scale(.8)' }, { max: 12, step: 18, duration: 260, delay: 40 });
+    } else if (!open && wasOpen) {
+      jtExit(tray, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], 180);
+    }
   }
 
   function sendChatSticker(id) {
@@ -9404,6 +9672,8 @@
 
   function openLightboxFromEl(el) {
     if (!el) return;
+    try { jtLightboxFrom = (!JT_REDUCE && el.tagName === 'IMG' && el.offsetWidth) ? el.getBoundingClientRect() : null; } catch (e) { jtLightboxFrom = null; }
+    jtLightboxFromAt = Date.now();
     const src = el.getAttribute('data-src') || el.src;
     const caption = el.getAttribute('data-caption') || 'รูปภาพความละเอียดสูง';
     openLightbox(src, caption);
@@ -10071,6 +10341,17 @@
     loadSavedDeviceProfile();
     setupLineLoginUi();
     try { jtWatchPopups(); jtWatchPress(); } catch (e) {}
+    try {
+      jtWatchComposerFocus();
+      jtWatchImageLoads();
+      jtSyncTabs();
+      // หน้าล็อกอิน: เปลี่ยนกลุ่มงานแล้วช่องเด้งรับเบาๆ
+      const roleSel = document.getElementById('loginRole');
+      if (roleSel) roleSel.addEventListener('change', () => jtTap(roleSel));
+      // ขนาดปุ่มแบบพิมพ์/แบบรูปภาพเปลี่ยนได้ (หมุนจอ/ฟอนต์โหลดเสร็จ): วางพื้นขาวใหม่
+      window.addEventListener('resize', () => { const seg = document.getElementById('modeSeg'); if (seg && seg.classList.contains('has-thumb')) jtSegThumb(true); }, { passive: true });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const seg = document.getElementById('modeSeg'); if (seg && seg.classList.contains('has-thumb')) jtSegThumb(true); });
+    } catch (e) {}
 
     // เปิดใน LINE เพื่อส่งชื่อ/รูปให้แอปบน iPhone: ทำแค่นั้น ไม่เข้าแอป
     const lineHandoffToken = lineHandoffTokenFromUrl();

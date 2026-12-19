@@ -163,6 +163,30 @@ Rules for new UI:
   - After login, the computer menu and columns stagger in.
   - Hovering lifts buttons slightly and grows the round avatars a little. Online dots send out a soft ripple.
   - All of it is skipped under reduced motion. It never reads the layout of job cards.
+- **Motion everywhere (round 3)**, for phones, iPhones and computers:
+  - `JT_REDUCE` follows the system "reduce motion" setting live, without a reload. Check it inside handlers; don't
+    cache it at startup.
+  - Exits: `jtExit(el, keyframes, ms)` plays an exit and adds `.jt-exiting`, which keeps a `hidden` element showing
+    with clicks off until it ends. `jtCancelExit(el)` stops it when the element reopens. State changes at once: the
+    code hides the element first, and the motion follows. Used by the phone team chat and the sticker tray.
+  - Login: the field label turns blue and nudges right on focus (`.fi .jt-f`). The role select taps (`jtTap`), a
+    picked avatar pops, and an empty name shakes the card.
+  - Phone tab bar: `jtSyncTabs()` slides a soft pill (`.jt-tabpill`) to the active tab. The order is: settings open,
+    summary open, chat open, composer in use, else list. It uses the tab's index, never its position. On iPhone,
+    tapping a button inside the composer doesn't count as leaving it (`jtWatchComposerFocus`).
+  - Composer: a white thumb slides between text and photo mode (`#modeSeg .jt-seg-thumb`, `jtSegThumb()` reads one
+    button). A picked category pops. Sending empty shakes the field (`jtShake`). A sent job shows a check mark on the
+    button for 0.7 s (`.jt-done`); new photos make it clear at once. "New job" on phones pulses a blue ring made with
+    `box-shadow`, because older iPhones draw `outline` with square corners.
+  - New photo thumbnails pop in (`jtPopNewThumbs`). Photos from the web fade in the first time each URL loads
+    (`jtWatchImageLoads`, remembers up to 600 URLs and forgets the oldest first).
+  - Full-screen photo (`jtLightboxIn`): zooms out of the tapped thumbnail when the shapes are within 15%, otherwise it
+    grows in the middle. Only the backdrop colour fades. A newer open cancels an older one that is still waiting
+    (`jtLbSeq`).
+  - Close-job steppers nudge the number up or down (`jtNudgeNum`). A new material row fades in.
+  - Phone list: when the filter changes or the search is cleared, the top 6 cards flow in (`jtListViewChanged`). It
+    never runs per keystroke or during the first skeleton reveal. The empty state fades in once.
+  - Not used on purpose: cards revealing as you scroll. They would lag behind the thumb in a tool used all day.
 
 ## 5. Icons
 
