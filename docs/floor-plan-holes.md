@@ -237,6 +237,10 @@ Rules for drawing an ELE Summary onto the plan (owner, 2026-12-16):
     Our green mains do not count.
   - Otherwise (no blue Power main of the same size, e.g. C11, C09, C03) write its own main: `Set`, the construction breaker and the dates, e.g. 15A 220V
     S.P. on 22–23 → `Set15/s 22,23`.
+  - **A Set the same size as a red Lighting main stays its own main** (owner, 2026-12-19, "ไม่ต้อง"): TCF x R
+    CUP Taster / Latte Art (Set30/T with a red Lighting `30/T`), Khaopraneat and Coffee X Rice keep their own
+    `Set30/T dd` main. **In every new event, when a Set has a Lighting main of its size but no blue Power main of its
+    size, ask the owner again before drawing**, e.g. "ให้เอา Set30/T ของ <บูธ> ไปต่อท้าย 30/T ที่เป็นไฟแสงสว่างสีแดงได้ไหมครับ?"
 
 The owner checked these worked examples from the Coffee & Rice Fest sheet and said they are right (2026-12-16):
 
