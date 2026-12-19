@@ -301,6 +301,11 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   pit under a neighbouring booth only when that is much closer. Lines that run through other booths, along booth
   walls or over names cost extra.
 - **No label or symbol may cover a pit dot or a booth name.**
+- **Main lines must not lie on the booth grid lines** (owner, 2026-12-19: "เมนยังทับเส้นกริด"): a line on a
+  booth line, or within 20 cm of it, reads as one line with it on paper. The line from the pit may come either
+  way: along the pit's row then up/down the comb, or out from the comb across to the pit's column then up/down
+  into the pit, whichever stays off the booth lines (and out of other booths) better. `check_ele.py` flags a main
+  line lying on a booth line for more than 0.5 m.
 - **A booth's mains go inside that booth. If there is no room, always in front of the booth, in the aisle**
   (owner, 2026-12-18): right by its own booth (within 0.6 m), clearly nearer it than any other booth (by at
   least 0.1 m) so it is plain whose they are, never across its own wall, never on another booth, and off the

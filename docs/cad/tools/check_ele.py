@@ -13,6 +13,7 @@ booth by booth with what the ELE sheet asks for:
   * Socket 15Amp is a main too: "15/s" + its symbol, with a line from a pit
   * Socket 24 Hrs. is one green 15/s[24] main per island of STD booths for up to 3 sockets (one per 3 above); Socket15A 24 Hrs. 2รู is a blue "15/s" + its symbol each
   * a sub-pit feeds at most 5 mains and 200 A
+  * no main line lies on a booth grid line for more than 0.5 m
   * a green 15/s[24] has its "[24]" in red; no bright green left in the symbols
   * a booth with an installation drawing (Utility Service ✓) has a red frame and a red name
   * our own green mains (NCC, dark green ACI 94) per group of touching STD booths: up to 3 booths one 30/s, more a 30/s and a 15/s
@@ -486,6 +487,30 @@ for t in msp.query('TEXT MTEXT'):
         problems.append([own, 'installation drawing but the name is not red', _plain_name(t)])
     if is_red and own not in design:
         problems.append([own, 'red name on a booth without an installation drawing', _plain_name(t)])
+
+# ---- main lines must not lie on the booth grid lines (owner 2026-12-19: "เมนยังทับเส้นกริด") ----
+WALLS = []
+for e in msp:
+    if e.dxf.layer not in ('2x2', '3x3'):
+        continue
+    if e.dxftype() == 'LINE':
+        WALLS.append(((e.dxf.start.x, e.dxf.start.y), (e.dxf.end.x, e.dxf.end.y)))
+    elif e.dxftype() == 'LWPOLYLINE':
+        _pts = [(p_[0], p_[1]) for p_ in e.get_points()]
+        if e.closed:
+            _pts.append(_pts[0])
+        WALLS += list(zip(_pts, _pts[1:]))
+on_grid = 0
+for a_, b_ in lines:
+    run_ = 0.0
+    for p_, q_ in WALLS:
+        if abs(a_[0] - b_[0]) < 1e-6 and abs(p_[0] - q_[0]) < 1e-6 and abs(a_[0] - p_[0]) < 0.06:
+            run_ = max(run_, min(max(a_[1], b_[1]), max(p_[1], q_[1])) - max(min(a_[1], b_[1]), min(p_[1], q_[1])))
+        if abs(a_[1] - b_[1]) < 1e-6 and abs(p_[1] - q_[1]) < 1e-6 and abs(a_[1] - p_[1]) < 0.06:
+            run_ = max(run_, min(max(a_[0], b_[0]), max(p_[0], q_[0])) - max(min(a_[0], b_[0]), min(p_[0], q_[0])))
+    if run_ > 0.5:
+        on_grid += 1
+        problems.append(['?', 'main line on a booth grid line', round(run_, 2), [round(v, 2) for v in a_ + b_]])
 
 dims = len(msp.query('DIMENSION'))
 if dims:

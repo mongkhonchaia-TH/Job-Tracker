@@ -553,6 +553,28 @@ def route(rows, busx, px, py):
     return segs
 
 
+def route_out(rows, busx, px, py):
+    """The other L (owner 2026-12-19, lines off the booth grid): the comb only spans its labels; from the comb
+    the line goes straight across to the pit's column, then up/down into the pit's circle.  None when that is
+    the same as route() (the pit level with the labels, or the bus line over the pit)."""
+    ticks = []
+    for parts, h, is_main, x, cy, w, _ in rows:
+        if is_main:
+            end = x - BUSGAP * 0.5 if busx < x else x + w + BUSGAP * 0.5
+            ticks.append(((busx, cy), (end, cy)))
+    ys = [t[0][1] for t in ticks]
+    lo, hi = min(ys), max(ys)
+    if abs(px - busx) <= PIT_R or lo - PIT_R <= py <= hi + PIT_R:
+        return None
+    y0 = lo if py < lo else hi
+    segs = list(ticks)
+    if hi - lo > 1e-6:
+        segs.append(((busx, lo), (busx, hi)))
+    segs.append(((busx, y0), (px, y0)))
+    segs.append(((px, y0), (px, py + PIT_R if py < y0 else py - PIT_R)))
+    return segs
+
+
 def _seg_len(segs):
     return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in segs)
 
@@ -611,18 +633,23 @@ def walls_near(region):
     return out
 
 
-def _along_walls(a, b, walls):
-    """Length of a line that runs on top of a booth wall (it would hide the wall and read as one)."""
+WALL_NEAR = 0.2     # a main line closer than this to a booth outline reads as lying on it when printed
+                    # (owner 2026-12-19: "เมนยังทับเส้นกริด")
+
+
+def _along_walls(a, b, walls, near=None):
+    """Length of a line that runs on top of, or right next to, a booth wall (it would hide the wall and read as
+    one)."""
     run = 0.0
     if abs(a[0] - b[0]) < 1e-9:
         lo, hi = sorted((a[1], b[1]))
         for kind, c, w0, w1 in walls:
-            if kind == 'v' and abs(c - a[0]) < 0.1:
+            if kind == 'v' and abs(c - a[0]) < (near or WALL_NEAR):
                 run += max(0.0, min(hi, w1) - max(lo, w0))
     elif abs(a[1] - b[1]) < 1e-9:
         lo, hi = sorted((a[0], b[0]))
         for kind, c, w0, w1 in walls:
-            if kind == 'h' and abs(c - a[1]) < 0.1:
+            if kind == 'h' and abs(c - a[1]) < (near or WALL_NEAR):
                 run += max(0.0, min(hi, w1) - max(lo, w0))
     return run
 
@@ -665,23 +692,28 @@ def block_candidates(spec, region, box, obst, pit, k, out_pen):
                 rows, busx, rect, labels = block_geom(spec, bx, top, k, side)
                 if _overlaps(rect, obst) or (out_pen and _straddles(rect, box)):
                     continue
-                segs = route(rows, busx, px, py)
-                main_line = segs[-2:] if len(segs) > 1 else segs
-                bad = False
-                for a, b in main_line:                 # the line must not run through its own labels
-                    if _seg_hits(a[0], a[1], b[0], b[1], (labels[0] + 0.01, labels[1] + 0.01, labels[2] - 0.01, labels[3] - 0.01)):
-                        bad = True
-                        break
-                if bad:
+                best = None
+                for segs in (route(rows, busx, px, py), route_out(rows, busx, px, py)):
+                    if segs is None:
+                        continue
+                    main_line = segs[-2:] if len(segs) > 1 else segs
+                    inner = (labels[0] + 0.01, labels[1] + 0.01, labels[2] - 0.01, labels[3] - 0.01)
+                    if any(_seg_hits(a[0], a[1], b[0], b[1], inner) for a, b in main_line):
+                        continue                       # the line must not run through its own labels
+                    c_ = _seg_len(segs)
+                    for a, b in segs:
+                        c_ += 6.0 * _along_walls(a, b, walls)   # right next to a booth line
+                        c_ += 30.0 * _along_walls(a, b, walls, 0.06)   # on it
+                        c_ += 4.0 * sum(_inside_len(a, b, o) for o in others)   # through another booth
+                        c_ += 10.0 * sum(1 for t in names if _seg_hits(a[0], a[1], b[0], b[1], t))  # over a name
+                        for o in obst:                 # crossing a name, a symbol or another dot costs extra
+                            if _seg_hits(a[0], a[1], b[0], b[1], o):
+                                c_ += 1.5
+                    if best is None or c_ < best[0]:
+                        best = (c_, segs)
+                if best is None:
                     continue
-                cost = _seg_len(segs)
-                for a, b in segs:
-                    cost += 3.0 * _along_walls(a, b, walls)
-                    cost += 2.0 * sum(_inside_len(a, b, o) for o in others)   # through another booth
-                    cost += 10.0 * sum(1 for t in names if _seg_hits(a[0], a[1], b[0], b[1], t))  # over a name
-                    for o in obst:                     # crossing a name, a symbol or another dot costs extra
-                        if _seg_hits(a[0], a[1], b[0], b[1], o):
-                            cost += 1.5
+                cost, segs = best
                 if not (box[0] <= rect[0] and rect[2] <= box[2] and box[1] <= rect[1] and rect[3] <= box[3]):
                     fc = front_cost(rect, box, fronts)
                     if fc is None:
@@ -815,13 +847,13 @@ def layout_booth(box, tb, spec_variants, sym_toks, pits, outer_ok=True):
             cands = []
             for spec in spec_variants:
                 for name_, px, py, pcost in pits:      # pit cost: inside the booth 0, outside more
-                    for c in block_candidates(spec, region, box, obst, (px, py), k, out_pen)[:20]:
+                    for c in block_candidates(spec, region, box, obst, (px, py), k, out_pen)[:60]:
                         cands.append((c[0] + pcost, c, spec, (name_, px, py)))
             cands.sort(key=lambda c: c[0])
             # the main labels keep their size as long as possible: shrink the symbols first
             for ks in [v for v in K_STEPS if v <= k]:
                 ts = (tx, ty - 0.45 * ks)
-                for _, c, spec, pit in cands[:40]:
+                for _, c, spec, pit in cands[:160]:
                     seg_obst = [(min(a[0], b[0]) - 0.06, min(a[1], b[1]) - 0.06, max(a[0], b[0]) + 0.06,
                                  max(a[1], b[1]) + 0.06) for a, b in c[7]]
                     g = place_symbols(sym_toks, region, box, obst + [c[6]] + seg_obst, ts, ks, out_pen)
