@@ -86,7 +86,7 @@ When the owner talks about pits (หลุม) such as `4D2`, about an event flo
 ## Helper models
 
 The owner wants Claude to lead and other AIs to help (2026-12-19). Gemini works now:
-`python docs/cad/tools/ask_gemini.py "question"`. Check every answer yourself before using or reporting it; tell the
+`python docs/cad/tools/ask_gemini.py "question"`, model **Gemini Helium** (`gemini-helium`, the owner's choice). Check every answer yourself before using or reporting it; tell the
 owner which points were right and which were wrong. ChatGPT is not set up yet: the saved key for `api.openai.com` is
 not a real key (the owner still has to create one and add credit). Never put a key in a file or ask for it in chat.
 

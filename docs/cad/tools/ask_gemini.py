@@ -15,8 +15,9 @@ import urllib.error
 import urllib.request
 
 URL = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent'
-# free-tier models that answered on 2026-12-19; the Pro models have no free quota (limit 0)
-MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite']
+# Gemini Helium first (owner, 2026-12-19: "ให้ไปใช้ Gemini ฮีเลียม"; free tier, answered on 2026-12-19), then the
+# free flash-lite if it is busy.  The Pro models have no free quota (limit 0).
+MODELS = ['gemini-helium', 'gemini-3.5-flash-lite']
 
 
 def ask(model, text, timeout=120):
