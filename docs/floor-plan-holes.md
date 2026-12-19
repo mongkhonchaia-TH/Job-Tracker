@@ -310,13 +310,13 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
     `MAIN_CABINET`, layer `ELE-CABINET`), scaled to 0.55 × 1.21 m so it fits between the booths and the partition;
   - it stands against the partition right behind the booth, off pillars; the main lines come to its booth side
     like to a pit;
-  - booths within 5 m along the partition share one cabinet, at most 5 mains and 90 A (3 × 30 A) each (my
-    assumption, to confirm with the owner);
+  - booths within 5 m along the partition share one cabinet, at most 5 mains and 90 A (3 × 30 A) each (owner
+    confirmed, 2026-12-19: "ถูกหมดแล้ว");
   - TCF x R: 4 cabinets, for ST11 + ST12, FZ19, FZ20, ST01 (8 mains that went up 6L1, 9L2, 10L1, 13L2, 14L1).
 - **Raw-space booths (status R, พื้นที่เปล่า) with our equipment get our own green main** (owner, 2026-12-19): few
   things → a green **`15/s`**; **more than 3 plugs → a green `30/s`** instead. Dark green ACI 94, layer `ELE-NCC`,
   with a line from a pit like the other mains, first in the booth's stack.
-  - Counted as our equipment (my reading, to confirm): Socket 5Amp, the lights (spotlights, fluorescents, …),
+  - Counted as our equipment (owner confirmed, 2026-12-19): Socket 5Amp, the lights (spotlights, fluorescents, …),
     Socket No Fuse, CN. Plugs: Socket 5Amp and Socket No Fuse.
   - Not counted: Socket 15Amp and the 24-hour sockets (they have mains of their own), CE (a charge on the booth's
     own power), the customer's breakers, water and air.
