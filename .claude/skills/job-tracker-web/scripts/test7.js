@@ -18,6 +18,8 @@ const SAMPLE2 = 'บูธ HA5 รบกวนเก็บเบรกเกอ�
 const SAMPLE3 = 'JK45 นัดติดตั้งอุปกรณ์ตอนบ่ายสามห้าสิบค่ะ';
 
 async function login(page, name, roleValue) {
+  // after a logout the page shows "welcome back" with the remembered person; tap "ไม่ใช่ฉัน" to type a name
+  if (await page.locator('#loginSwitchBtn').isVisible()) await page.locator('#loginSwitchBtn').click();
   await page.fill('#loginName', name);
   await page.selectOption('#loginRole', roleValue);
   await page.locator('button.jt-go').first().evaluate(el => el.click());
@@ -162,7 +164,7 @@ const lastToast = (page) => page.evaluate(() => [...document.querySelectorAll('#
   await page.waitForSelector('#appScreen.hidden', { state: 'attached' }).catch(() => {});
   await shareFromAndroid(page, { text: SAMPLE2 });
   await page.waitForLoadState('load');
-  await page.waitForSelector('#loginName');
+  await page.waitForSelector('#loginScreen:not(.hidden)');
   await login(page, 'แอน', 'กลุ่ม Counter');
   const afterLogin = await until(page, () => document.getElementById('jobBooth').value === 'HA5', null, 6000);
   f = await form(page);
@@ -171,7 +173,7 @@ const lastToast = (page) => page.evaluate(() => [...document.querySelectorAll('#
   // 9) Electrical can't create jobs: told so, nothing changes
   await clearForm(page);
   await page.evaluate(() => handleLogout());
-  await page.waitForSelector('#loginName');
+  await page.waitForSelector('#loginScreen:not(.hidden)');
   await login(page, 'ก๊อฟ', 'Electrical');
   await page.evaluate((t) => applyLineShare({ text: t, files: [] }), SAMPLE1);
   await page.waitForTimeout(300);

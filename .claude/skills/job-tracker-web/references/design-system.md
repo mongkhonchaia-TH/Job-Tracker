@@ -14,7 +14,7 @@ All other rules in `CLAUDE.md` and `SKILL.md` still apply (phone check, desktop 
 | `tailwind.css` | Prebuilt, minified Tailwind 3.4.19. Generated: never edit by hand. |
 | `tailwind/tailwind.config.js` | Tailwind theme (colour palette). `content: ['./index.html']`. |
 | `tailwind/input.css` | Just `@tailwind base; components; utilities;`. |
-| `booth3d.js` | Canvas 2D "3D booth plan" on the login screen and header (`window.JTBooth3D`). |
+| `booth3d.js` | Canvas 2D "3D booth plan" in the header (`window.JTBooth3D`). The login screen has a crew badge instead. |
 | `line-parse.js` | Reads jobs shared from LINE (no UI). |
 | `vendor/motion.js` | Motion (animation library), self-hosted. Used through `jtMotion()`. |
 | `fonts/` | Self-hosted IBM Plex Sans Thai and IBM Plex Mono (`woff2`, split into Thai and Latin ranges). |
@@ -169,8 +169,8 @@ Rules for new UI:
   - Exits: `jtExit(el, keyframes, ms)` plays an exit and adds `.jt-exiting`, which keeps a `hidden` element showing
     with clicks off until it ends. `jtCancelExit(el)` stops it when the element reopens. State changes at once: the
     code hides the element first, and the motion follows. Used by the phone team chat and the sticker tray.
-  - Login: the field label turns blue and nudges right on focus (`.fi .jt-f`). The role select taps (`jtTap`), a
-    picked avatar pops, and an empty name shakes the card.
+  - Login: the field label turns blue and nudges right on focus (`.fi .jt-f`), a picked avatar pops, and an empty
+    name shakes the card. The rest of the login is the crew badge below.
   - Phone tab bar: `jtSyncTabs()` slides a soft pill (`.jt-tabpill`) to the active tab. The order is: settings open,
     summary open, chat open, composer in use, else list. It uses the tab's index, never its position. On iPhone,
     tapping a button inside the composer doesn't count as leaving it (`jtWatchComposerFocus`).
@@ -201,6 +201,28 @@ Rules for new UI:
     underneath.
   - The chips use the app's real status names and dot colours. Keep them in step if those change.
   - Thai text is typed in whole letter clusters (`JI_PROMPT`, `JI_REPLY`), so no vowel or tone mark ever shows alone.
+- **Login: crew badge on a lanyard** (`#loginScreen`):
+  - Layout: computers and tablets wider than 859 px put the badge on the left and the login box on the right
+    (`.jt-login-main` grid). Narrower screens stack the top bar, the badge and the box. `jtBadgeFit()` scales the badge
+    (`--bs`) and its strap (`--strap`) to the space left, down to 0.36 on an iPhone SE.
+  - The badge mirrors the form live (`jtLoginSync()`): name and first letter (Thai clusters kept whole with
+    `Intl.Segmenter`), photo, group, today's date and a clock that ticks only while the login is on screen. Colours
+    follow the group through `data-role` on `#loginScreen` (`--role`, `--role-rgb`, `--role-ink`). No `color-mix` and no
+    `:has()`, for older iPhones.
+  - Groups are three buttons (`#loginRoleTiles .jt-tile`) with a sliding thumb. The real `<select id="loginRole">` stays
+    for the code and the tests, hidden from screen readers. Setting it fires `change` and the buttons follow.
+  - Two states on `#loginCard`: `is-pass` ("ยินดีต้อนรับกลับ" with the remembered person, the login button and
+    "ไม่ใช่ฉัน · เปลี่ยนผู้ใช้") and the form. After switching, "← กลับไปใช้ <ชื่อ>" returns to the pass and
+    "ลืมชื่อในเครื่องนี้" forgets the person. A new person's photo never replaces the remembered person's photo.
+  - Swing (`jtBadge`): a small spring, at most ±12°. Drag or tap the badge; typing and changing group nudge it. It
+    integrates real time in 1/60 s steps, so it settles in the same time on slow screens, and stops drawing at rest.
+    Touch uses `touch-action: pan-y`; `pointercancel` and `lostpointercapture` count as letting go.
+  - Sign-in (`leaveLoginScreen`, about 1.6 s): the app is ready underneath at once and the login stops taking taps
+    (`inert`). The badge turns over (0–0.3 s), a scan line runs (0.26 s), "เข้าเวรแล้ว" is stamped (0.54 s), the badge
+    flies up (0.8 s), then the login hides and everything is reset. WebKit ignores `backface-visibility` here, so the
+    faces swap with a delayed `visibility` change. Logging out mid-exit (`cancelLoginTransition`) restores the page.
+  - Reduced motion: no swing, no flip; the login closes at once.
+  - Tests: `test18.js` (run it in WebKit too: `JT_ENGINE=webkit bash run-tests.sh test18.js`).
 
 ## 5. Icons
 
@@ -231,7 +253,7 @@ Rules for new UI:
   stored in the Supabase Storage bucket `job-media`. Rows keep links. Never put photo data in realtime broadcasts
   (see `CLAUDE.md`).
 - Images in lists use `loading="lazy" decoding="async"`. Thumbnails are `w-16 h-16 object-cover rounded-xl`.
-- Large decorative bitmaps from Figma are not welcome: the header and login art are drawn on a canvas by `booth3d.js`.
+- Large decorative bitmaps from Figma are not welcome: the header art is drawn on a canvas by `booth3d.js` and the login badge is plain HTML and CSS.
   Prefer CSS gradients or SVG and keep each asset small. Staff use phones on mobile data all day.
 
 ## 7. Responsive approach

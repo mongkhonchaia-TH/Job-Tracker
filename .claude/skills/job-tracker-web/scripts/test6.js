@@ -37,6 +37,8 @@ function fakePush() {
 }
 
 async function login(page, name, roleValue) {
+  // after a logout the page shows "welcome back" with the remembered person; tap "ไม่ใช่ฉัน" to type a name
+  if (await page.locator('#loginSwitchBtn').isVisible()) await page.locator('#loginSwitchBtn').click();
   await page.fill('#loginName', name);
   await page.selectOption('#loginRole', roleValue);
   await page.locator('button.jt-go').first().evaluate(el => el.click());

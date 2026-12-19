@@ -72,6 +72,8 @@ const SEED = 120;
 
   // 2) log in for real: header picture starts only once every card is on screen
   await page.evaluate(() => { window.__heroAt = 0; window.__cardsAt = 0; });
+  // after the logout the page shows "welcome back"; tap "ไม่ใช่ฉัน" to type the name again
+  if (await page.locator('#loginSwitchBtn').isVisible()) await page.locator('#loginSwitchBtn').click();
   await page.fill('#loginName', 'ปอน');
   await page.selectOption('#loginRole', 'กลุ่ม Counter');
   await page.locator('button.jt-go').first().evaluate(el => el.click());

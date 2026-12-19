@@ -411,18 +411,22 @@
     .jt-mono, .tabular-nums { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     :focus-visible { outline: 2px solid #5B8CFF; outline-offset: 2px; }
 
-    /* ===================== หน้าล็อกอิน ===================== */
-    .jt-login { position: relative; min-height: 100vh; min-height: 100svh; background: var(--night); color: var(--on-night); isolation: isolate; }
-    #loginGlobe { position: fixed; inset: 0; z-index: 0; transform-origin: 70% 40%;
-      transition: transform 1.25s cubic-bezier(.65, 0, .25, 1), opacity .9s ease .35s; }
-    #loginGlobe canvas { width: 100%; height: 100%; display: block; }
-    .jt-vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none;
-      background: linear-gradient(90deg, rgba(5,7,12,.92) 0%, rgba(5,7,12,.55) 38%, rgba(5,7,12,0) 62%); }
+    /* ===================== หน้าล็อกอิน: บัตรห้อยคอทีมงาน =====================
+       ซ้าย (จอกว้าง) หรือบน (มือถือ) = บัตร CREW ห้อยสายคล้องคอ แกว่งได้ ปัดเล่นได้ ชื่อ/รูป/กลุ่มงานบนบัตรเปลี่ยนตามที่กรอก
+       ขวา (จอกว้าง) หรือล่าง (มือถือ) = กล่องเข้าสู่ระบบ 2 แบบ: "ยินดีต้อนรับกลับ" (เครื่องจำชื่อไว้) กับฟอร์มกรอกใหม่
+       สีตามกลุ่มงาน: Counter ฟ้า, Electrical ส้มทอง, ผู้เยี่ยมชม เขียวอมฟ้า (ใช้ rgba(var(--role-rgb)) ไม่ใช้ color-mix ให้ iPhone รุ่นเก่าใช้ได้) */
+    .jt-login { --role: #5B9BFF; --role-rgb: 91, 155, 255; --role-ink: #2F6FE0;
+      position: relative; min-height: 100vh; min-height: 100svh; color: var(--on-night); isolation: isolate;
+      background: radial-gradient(60% 70% at 28% 40%, rgba(var(--role-rgb), .15), rgba(var(--role-rgb), 0) 70%), var(--night); }
+    .jt-login[data-role="Electrical"] { --role: #F2A33A; --role-rgb: 242, 163, 58; --role-ink: #A8620A; }
+    .jt-login[data-role="ผู้เยี่ยมชม"] { --role: #5EC8C0; --role-rgb: 94, 200, 192; --role-ink: #237A73; }
+    .jt-floor { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .55;
+      background: repeating-linear-gradient(115deg, rgba(91, 155, 255, .045) 0 2px, transparent 2px 46px); }
     .jt-login-main { position: relative; z-index: 2; min-height: 100vh; min-height: 100svh; display: grid;
-      grid-template-columns: minmax(0, 560px); align-content: center; gap: 26px;
-      padding: calc(40px + env(safe-area-inset-top, 0px)) clamp(20px, 6vw, 88px) calc(40px + env(safe-area-inset-bottom, 0px)); }
-    /* ลากนิ้วซ้าย-ขวาเพื่อหมุนผังบูธ (เลื่อนหน้าขึ้นลงและซูมยังทำได้ตามปกติ) */
-    .jt-login-main { touch-action: pan-y pinch-zoom; }
+      grid-template-columns: minmax(0, 1fr) minmax(330px, 400px); grid-template-areas: "stage side";
+      column-gap: clamp(20px, 4vw, 72px); padding-right: clamp(20px, 5vw, 72px); }
+    .jt-login-side { grid-area: side; align-self: center; display: flex; flex-direction: column; gap: 16px;
+      padding: calc(24px + env(safe-area-inset-top, 0px)) 0 calc(24px + env(safe-area-inset-bottom, 0px)); }
     .jt-login-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .jt-brand { display: flex; align-items: center; gap: 12px; }
     .jt-brand b { font-size: 15px; font-weight: 600; }
@@ -432,38 +436,126 @@
     #loginConnStatus.text-emerald-700::before { background: #3DDC97; box-shadow: 0 0 0 4px rgba(61, 220, 151, .16); }
     #loginConnStatus.text-rose-600 { color: #FF9A9A; }
     #loginConnStatus.text-rose-600::before { background: #FF7A7A; }
-    .jt-eyebrow { font: 600 13px var(--mono); letter-spacing: .16em; color: #8FB4FF; }
-    .jt-hl { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.3; font-weight: 700; margin-top: 6px; letter-spacing: -0.01em; }
-    .jt-hl .w { display: inline-block; padding-bottom: 0.08em; }
-    .jt-lead { color: var(--on-night-muted); max-width: 30em; margin-top: 12px; }
-    .jt-login-card { background: rgba(12, 17, 25, .86); border: 1px solid var(--night-line); border-radius: var(--r-lg);
-      padding: 22px; display: flex; flex-direction: column; gap: 16px; max-width: 440px;
-      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+    /* บัตร: แขวนจากขอบบน ย่อขยายตามที่ว่าง (--bs คำนวณใน jtBadgeFit) ความยาวสาย --strap */
+    .jt-stage { grid-area: stage; position: relative; min-height: 100vh; min-height: 100svh; pointer-events: none; }
+    .jt-hang { position: absolute; left: 50%; top: 0; width: 0; transform-origin: 0 0; transform: scale(var(--bs, 1));
+      transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
+    .jt-swing { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+    .jt-strap { position: absolute; left: -14px; top: 0; width: 28px; height: var(--strap, 120px); overflow: hidden;
+      background: linear-gradient(90deg, rgba(0, 0, 0, .3), rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0) 65%, rgba(0, 0, 0, .3)), var(--role);
+      clip-path: polygon(0 0, 100% 0, 68% 100%, 32% 100%); }
+    .jt-strap::after { content: 'JOB TRACKER · CREW · JOB TRACKER · CREW · JOB TRACKER · CREW'; position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+      writing-mode: vertical-rl; font: 700 8.5px var(--mono); letter-spacing: 2px; color: rgba(255, 255, 255, .62); white-space: nowrap; }
+    .jt-clip { position: absolute; left: -16px; top: calc(var(--strap, 120px) - 6px); width: 32px; height: 24px; border-radius: 6px 6px 4px 4px;
+      background: linear-gradient(180deg, #DDE3EE, #8E99AE); box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
+    .jt-badge { position: absolute; left: -125px; top: calc(var(--strap, 120px) + 12px); width: 250px; height: 340px; perspective: 900px;
+      pointer-events: auto; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .jt-badge:active { cursor: grabbing; }
+    .jt-bcard { position: relative; width: 100%; height: 100%; -webkit-transform-style: preserve-3d; transform-style: preserve-3d;
+      transition: transform .3s cubic-bezier(.65, 0, .25, 1); }
+    .jt-bface { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden;
+      transform: translateZ(0); background: linear-gradient(170deg, #FAFBFE, #E3E8F2); color: #0B1428;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .4); }
+    .jt-bback { transform: rotateY(180deg) translateZ(0); background: linear-gradient(170deg, #0F1830, #070B14); color: var(--on-night); display: grid; place-items: center; }
+    /* iPhone (WebKit) ไม่ซ่อนด้านหลังบัตรให้เสมอ: สลับด้านเองตอนพลิกได้ครึ่งทาง (ด้านหลังซ่อนไว้จนกว่าจะพลิก) */
+    .jt-bback { visibility: hidden; }
+    .jt-login.is-leaving .jt-bback { visibility: visible; transition: visibility 0s linear .15s; }
+    .jt-login.is-leaving .jt-bfront { visibility: hidden; transition: visibility 0s linear .15s; }
+    .jt-bslot { position: absolute; left: 50%; top: 12px; width: 46px; height: 8px; margin-left: -23px; border-radius: 4px; background: #B9C2D3; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); z-index: 1; }
+    .jt-bband { height: 90px; padding: 28px 18px 0; color: #fff; display: flex; justify-content: space-between; align-items: flex-start;
+      background: linear-gradient(120deg, rgba(var(--role-rgb), 1), rgba(var(--role-rgb), .5)), #1A2A55; }
+    .jt-bband b { font: 700 13px var(--mono); letter-spacing: 3px; }
+    .jt-bband span { font-size: 12px; font-weight: 600; opacity: .92; }
+    .jt-bphoto { position: relative; width: 100px; height: 100px; margin: -46px auto 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+      font-size: 42px; font-weight: 700; color: #fff; background: linear-gradient(140deg, var(--role), #1A2A55); border: 5px solid #F4F6FB; box-shadow: 0 8px 20px rgba(0, 0, 0, .25); }
+    .jt-bphoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .jt-bname { text-align: center; font-size: 25px; font-weight: 700; margin-top: 8px; line-height: 1.45; min-height: 36px; padding: 0 14px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .jt-bname.is-empty { color: #8A94AB; font-weight: 600; }
+    .jt-brole { text-align: center; font-size: 13px; font-weight: 600; color: var(--role-ink); }
+    .jt-bfoot { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center;
+      font: 600 11px var(--mono); color: #5B6785; border-top: 1px dashed #C9D1E0; }
+    .jt-bars { display: flex; gap: 2px; height: 22px; }
+    .jt-bars i { width: 2px; background: #0B1428; }
+    .jt-bars i:nth-child(3n) { width: 4px; }
+    .jt-bars i:nth-child(5n) { width: 1px; }
+    .jt-gleam { position: absolute; inset: -40%; pointer-events: none; opacity: .55;
+      background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .55) 50%, transparent 60%); }
+    .jt-bbacktxt { text-align: center; color: var(--role); }
+    .jt-bbacktxt div { font-size: 14px; color: var(--on-night-muted); margin-top: 6px; }
+    .jt-bscan { position: absolute; left: 10%; right: 10%; top: 18%; height: 3px; border-radius: 2px; background: var(--role); box-shadow: 0 0 18px var(--role); opacity: 0; }
+    .jt-bstamp { position: absolute; left: 50%; top: 56%; padding: 6px 16px; border: 3px solid #2FD27A; border-radius: 10px; color: #2FD27A;
+      font-size: 22px; font-weight: 700; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(1.6); }
+    .jt-stage-hint { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); text-align: center; font-size: 12.5px; color: var(--on-night-muted); }
+
+    /* กล่องเข้าสู่ระบบ */
+    .jt-login-card { position: relative; background: rgba(11, 16, 26, .92); border: 1px solid var(--night-line); border-radius: 22px;
+      padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06); }
+    .jt-login-card::before { content: ''; position: absolute; left: 22px; right: 22px; top: -1px; height: 1px;
+      background: linear-gradient(90deg, rgba(var(--role-rgb), 0), var(--role), rgba(var(--role-rgb), 0)); }
+    #loginCard.is-pass .jt-formonly, #loginCard:not(.is-pass) .jt-passonly { display: none; }
+    .jt-formonly { display: flex; flex-direction: column; gap: 14px; }
+    .jt-pass { text-align: center; padding: 4px 0 0; }
+    .jt-pass-k { margin: 0; font-size: 14px; font-weight: 500; color: var(--on-night-muted); }
+    .jt-pass-name { font-size: 28px; font-weight: 700; line-height: 1.45; margin: 2px 0 8px; overflow-wrap: anywhere; }
+    .jt-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: rgba(var(--role-rgb), .14); color: var(--role); border: 1px solid rgba(var(--role-rgb), .35); }
+    .jt-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--role); }
     .jt-f { display: block; font-size: 13px; font-weight: 600; color: var(--on-night-muted); margin-bottom: 6px; }
     .jt-f em { color: #FF7A7A; font-style: normal; }
     .jt-inp { width: 100%; height: 50px; border-radius: var(--r-md); background: #070B12; color: var(--on-night);
       border: 1px solid rgba(255, 255, 255, .12); padding: 0 14px; font-size: 16px; outline: none;
       transition: border-color .15s, box-shadow .15s; }
     .jt-inp::placeholder { color: #6B7584; }
-    .jt-inp:focus { border-color: #5B8CFF; box-shadow: 0 0 0 3px rgba(91, 140, 255, .25); }
-    select.jt-inp { appearance: none; -webkit-appearance: none; padding-right: 40px; background-repeat: no-repeat; background-position: right 14px center;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%239AA4B2' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
-    select.jt-inp option { background: #0C1119; color: var(--on-night); }
-    .jt-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .jt-photo img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 1px solid var(--night-line); background: #1A2230; }
-    .jt-btn2 { height: 40px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid rgba(255, 255, 255, .16); background: transparent;
+    .jt-inp:focus { border-color: var(--role); box-shadow: 0 0 0 3px rgba(var(--role-rgb), .25); }
+    .jt-inp[readonly] { cursor: default; opacity: .85; }
+    /* แถวรูป + ชื่อ: แตะรูปเพื่อถ่าย/เลือกรูปใหม่ */
+    .jt-namerow { display: flex; align-items: flex-end; gap: 14px; }
+    .jt-avwrap { position: relative; flex: none; }
+    .jt-av { position: relative; width: 56px; height: 56px; margin-bottom: 1px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center;
+      color: #fff; font-size: 22px; font-weight: 700; background: linear-gradient(140deg, var(--role), #1A2A55); cursor: pointer; }
+    .jt-av::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--role); opacity: .85; pointer-events: none; }
+    .jt-av img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .jt-av img.is-none { display: none; }
+    .jt-av .jt-cam { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+      background: #0B1220; border: 1px solid rgba(255, 255, 255, .16); color: var(--on-night); }
+    .jt-av:focus-visible { outline-offset: 7px; }
+    .jt-avmenu { position: absolute; z-index: 5; left: -6px; top: calc(100% + 12px); display: flex; gap: 8px; padding: 8px; border-radius: 14px;
+      background: #0E1626; border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); white-space: nowrap; }
+    .jt-avmenu.hidden { display: none; }
+    .jt-btn2 { position: relative; min-height: 44px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .04);
       font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; color: var(--on-night); }
-    .jt-btn2:hover { background: rgba(255, 255, 255, .06); }
-    /* ปุ่มถ่ายรูป/เลือกรูป: ช่องเลือกไฟล์ข้างในกด Tab ถึงได้ ให้กรอบสีฟ้าขึ้นที่ตัวปุ่ม */
-    .jt-btn2 { position: relative; }
+    .jt-btn2:hover { background: rgba(255, 255, 255, .08); }
+    /* ช่องเลือกไฟล์ข้างในกด Tab ถึงได้ ให้กรอบสีฟ้าขึ้นที่ตัวปุ่ม */
     .jt-btn2:has(input:focus-visible) { outline: 2px solid #5B8CFF; outline-offset: 2px; }
+    /* กลุ่มงาน 3 ปุ่ม (ค่าเดียวกับช่องเลือก #loginRole ที่ซ่อนไว้) แถบไฮไลต์เลื่อนตามปุ่มที่เลือก */
+    .jt-tiles { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-radius: 12px; }
+    .jt-tile { position: relative; z-index: 1; min-height: 60px; padding: 8px 4px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .1);
+      background: rgba(255, 255, 255, .03); color: var(--on-night); text-align: center; cursor: pointer; transition: border-color .3s, transform .12s; }
+    .jt-tile b { display: block; font-size: 14px; line-height: 1.35; font-weight: 700; transition: color .3s; }
+    .jt-tile small { display: block; font-size: 11.5px; line-height: 1.4; color: var(--on-night-muted); }
+    .jt-tile[aria-pressed="true"] { border-color: transparent; }
+    .jt-tile[aria-pressed="true"] b { color: var(--role); }
+    .jt-tile:active { transform: scale(.96); }
+    .jt-tthumb { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: calc((100% - 16px) / 3); border-radius: 12px; pointer-events: none;
+      background: rgba(var(--role-rgb), .14); border: 1.5px solid var(--role); box-shadow: 0 0 22px rgba(var(--role-rgb), .28);
+      transform: translateX(calc(var(--i, 0) * (100% + 8px))); transition: transform .3s cubic-bezier(.34, 1.35, .64, 1); }
     .jt-go { position: relative; overflow: hidden; height: 54px; border: 0; border-radius: var(--r-md); background: var(--tint); color: #fff;
       font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
-      transition: background-color .15s, transform .12s; }
+      box-shadow: 0 12px 30px rgba(29, 95, 224, .38), inset 0 1px 0 rgba(255, 255, 255, .2); transition: background-color .15s, transform .12s; }
     .jt-go:hover { background: #2E6EF0; }
     .jt-go:active { transform: scale(.97); opacity: 1; }
     .jt-go .jt-shine { position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
       background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); }
+    .jt-ghost { width: 100%; min-height: 46px; margin-top: -4px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .03);
+      color: var(--on-night); font-size: 14px; font-weight: 600; }
+    .jt-ghost:hover { background: rgba(255, 255, 255, .07); }
+    .jt-formfoot { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: -6px; }
+    .jt-formfoot.hidden { display: none; }
+    .jt-quiet { background: none; border: 0; color: var(--on-night-muted); font-size: 13.5px; min-height: 44px; padding: 0 8px; border-radius: 10px; }
+    .jt-quiet:hover { color: var(--on-night); }
+    .jt-quiet.jt-forget { color: #FF9A9A; }
     /* เข้าสู่ระบบด้วย LINE (สีเขียวของ LINE) */
     .jt-line { position: relative; overflow: hidden; height: 52px; width: 100%; border: 0; border-radius: var(--r-md); background: #06C755; color: #fff;
       font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background-color .15s, transform .12s; }
@@ -481,35 +573,36 @@
     .jt-hand h2 { margin: 16px 0 8px; font-size: 20px; font-weight: 700; line-height: 1.4; }
     .jt-hand p { font-size: 15px; line-height: 1.6; color: #9AA4B2; }
     .jt-hand .jt-line { margin-top: 24px; }
-    .jt-inp[readonly] { cursor: default; opacity: .85; }
-    .jt-or { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 12px; color: var(--on-night-muted); }
+    .jt-or { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 12px; color: var(--on-night-muted); }
     .jt-or.hidden { display: none; }
     .jt-or::before, .jt-or::after { content: ''; flex: 1; height: 1px; background: var(--night-line); }
-    .jt-quiet { background: none; border: 0; color: var(--on-night-muted); font-size: 13px; padding: 4px 8px; align-self: center; }
-    .jt-quiet:hover { color: var(--on-night); }
-    .jt-saved { padding: 12px; border-radius: var(--r-md); background: rgba(91, 140, 255, .1); border: 1px solid rgba(91, 140, 255, .25); }
-    .jt-saved img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255, 255, 255, .2); }
-    .jt-saved .jt-saved-k { font-size: 11px; font-weight: 600; color: #8FB4FF; }
-    .jt-saved .jt-saved-h { font-size: 11px; color: var(--on-night-muted); }
-    .jt-saved button { padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255, 122, 122, .4); background: transparent; color: #FF9A9A; font-size: 11px; font-weight: 600; flex: none; }
+
+    /* กดเข้าสู่ระบบ: หน้าเว็บแสดงทันที หน้าล็อกอินลอยทับแบบกดทะลุได้ บัตรพลิก > แสงสแกน > ตรา "เข้าเวรแล้ว" > บัตรลอยขึ้น
+       แถบฟ้าไล่ขึ้นจนเป็นสีพื้นของหน้าเว็บ (ไม่จางทั้งหน้า: iPhone จะแบนบัตรตอนพลิกถ้ามีชั้นที่จางอยู่ด้านบน) */
     #horizon { position: fixed; left: 0; right: 0; top: 0; height: 260vh; z-index: 3; pointer-events: none; transform: translateY(100vh);
       background: linear-gradient(180deg, rgba(29,95,224,0) 0%, rgba(18,52,170,.55) 5%, #0E2C8F 11%, #2456E8 20%, #7FA2F2 30%, #D6E0F4 41%, var(--bg) 50%, var(--bg) 100%); }
-    /* ตอนกดเข้าสู่ระบบ: หน้าล็อกอินลอยทับหน้าเว็บ (กดทะลุได้) ผังบูธเลื่อนขึ้น แถบฟ้าไล่ขึ้นมาจนเป็นสีพื้นของหน้าเว็บ */
     .jt-login.is-leaving { position: fixed; inset: 0; z-index: 39; pointer-events: none; overflow: hidden; }
     .jt-login.is-leaving * { pointer-events: none !important; }
-    .jt-login.is-leaving.is-go #loginGlobe { transform: translateY(-28%) scale(1.18); opacity: 0; }
-    .jt-login.is-leaving.is-go #horizon { transition: transform 1.3s cubic-bezier(.65, 0, .25, 1) .1s; transform: translateY(-136vh); }
-    .jt-login.is-leaving .jt-login-main { transition: opacity .3s ease, filter .3s ease; }
-    .jt-login.is-leaving.is-go .jt-login-main { opacity: 0; filter: blur(6px); }
-    @media (max-width: 760px) {
-      .jt-vignette { background: linear-gradient(180deg, rgba(5,7,12,0) 0%, rgba(5,7,12,0) 34%, rgba(5,7,12,.85) 50%, var(--night) 62%); }
-      /* แถวโลโก้อยู่บนสุดในลำดับปกติ (ไม่ลอยทับ) หัวข้อกับกล่องล็อกอินชิดล่าง: จอเล็กมากจะเลื่อนลงได้แทนที่ข้อความจะซ้อนกัน */
-      .jt-login-main { align-content: stretch; grid-template-rows: auto 1fr auto; gap: 18px; padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(22px + env(safe-area-inset-bottom, 0px)); }
-      .jt-login-top { position: static; }
-      .jt-login-main > :nth-child(2) { align-self: end; }
-      .jt-hl { font-size: 30px; margin-top: 0; }
-      .jt-eyebrow, .jt-lead { display: none; }
-      .jt-login-card { padding: 16px; gap: 13px; max-width: none; }
+    .jt-login.is-leaving .jt-bcard { transform: rotateY(180deg); }
+    .jt-login.is-scan .jt-bscan { animation: jt-scan .3s ease-in-out forwards; }
+    .jt-login.is-stamp .jt-bstamp { animation: jt-stamp .24s cubic-bezier(.3, 1.4, .6, 1) forwards; }
+    @keyframes jt-scan { 0% { opacity: 1; transform: translateY(0); } 88% { opacity: 1; transform: translateY(215px); } 100% { opacity: 0; transform: translateY(215px); } }
+    @keyframes jt-stamp { to { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); } }
+    .jt-login.is-leaving.is-go .jt-hang { transform: translateY(-125vh) scale(var(--bs, 1)); transition: transform .6s cubic-bezier(.6, 0, .4, 1); }
+    .jt-login.is-leaving #loginCard, .jt-login.is-leaving .jt-login-top, .jt-login.is-leaving .jt-stage-hint { transition: opacity .25s ease, transform .3s ease; }
+    .jt-login.is-leaving.is-go #loginCard, .jt-login.is-leaving.is-go .jt-login-top, .jt-login.is-leaving.is-go .jt-stage-hint { opacity: 0; transform: translateY(12px); }
+    .jt-login.is-leaving.is-go #horizon { transition: transform .85s cubic-bezier(.65, 0, .25, 1); transform: translateY(-136vh); }
+
+    /* มือถือ/แท็บเล็ตแนวตั้ง: แถบโลโก้ > บัตร (ย่อตามที่ว่าง) > กล่องเข้าสู่ระบบ */
+    @media (max-width: 859px) {
+      .jt-login-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(150px, 1fr) auto; grid-template-areas: "top" "stage" "card";
+        column-gap: 0; row-gap: 6px; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+      .jt-login-side { display: contents; }
+      .jt-login-top { grid-area: top; }
+      #loginCard { grid-area: card; width: 100%; max-width: 480px; justify-self: center; padding: 18px; gap: 13px; }
+      .jt-stage { min-height: 150px; }
+      .jt-stage-hint { display: none; }
+      .jt-pass-name { font-size: 24px; }
       .jt-inp { height: 48px; }
       .jt-go { height: 52px; }
     }
@@ -649,7 +742,9 @@
     #mobileTabBar .jt-tab-plus { transform-origin: 50% 50%; }
 
     @media (prefers-reduced-motion: reduce) {
-      #loginGlobe, .jt-login.is-leaving .jt-login-main, .jt-bar i { transition: none !important; }
+      .jt-hang, .jt-bcard, .jt-tthumb, .jt-tile, .jt-tile b, .jt-bar i,
+      .jt-login.is-leaving #loginCard, .jt-login.is-leaving .jt-login-top, .jt-login.is-leaving .jt-stage-hint { transition: none !important; }
+      .jt-bscan, .jt-bstamp { animation: none !important; }
       .jt-st.is-late::before { animation: none; }
       .jt-skel { animation: none; }
       .job-slot.jt-newglow::after, .jt-st-swap::after { animation: none; display: none; }
@@ -1149,81 +1244,112 @@
   </div>
 </div>
 
-<!-- LOGIN SCREEN: กลางคืน + ผังบูธ 3 มิติหมุนช้าๆ (วาดเองใน booth3d.js) -->
-<div id="loginScreen" class="jt-login">
-  <div id="loginGlobe" aria-hidden="true"><canvas></canvas></div>
-  <div class="jt-vignette" aria-hidden="true"></div>
+<!-- LOGIN SCREEN: บัตรห้อยคอทีมงาน (แกว่งได้ ปัดเล่นได้) + กล่องเข้าสู่ระบบ -->
+<div id="loginScreen" class="jt-login" data-role="กลุ่ม Counter">
+  <div class="jt-floor" aria-hidden="true"></div>
   <div class="jt-login-main">
-    <div class="jt-login-top rv">
-      <div class="jt-brand">
-        <span class="jt-logo"><svg class="shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
-        <b>ระบบรับ-ปิดใบงาน</b>
+    <!-- บัตรเป็นของตกแต่ง (ข้อมูลเดียวกับในกล่องเข้าสู่ระบบ) โปรแกรมอ่านหน้าจอจึงข้าม -->
+    <div id="loginStage" class="jt-stage" aria-hidden="true">
+      <div id="loginHang" class="jt-hang"><div id="loginSwing" class="jt-swing">
+        <span class="jt-strap"></span><span class="jt-clip"></span>
+        <div id="loginBadge" class="jt-badge"><div class="jt-bcard">
+          <div class="jt-bface jt-bfront">
+            <span class="jt-bslot"></span>
+            <div class="jt-bband"><b>CREW</b><span id="badgeDate"></span></div>
+            <div class="jt-bphoto"><span id="badgeInitial">?</span><img id="badgeImg" alt="" hidden /></div>
+            <div id="badgeName" class="jt-bname is-empty">ชื่อของคุณ</div>
+            <div id="badgeRole" class="jt-brole">Counter · ส่ง / ตามงาน</div>
+            <div class="jt-bfoot"><span id="badgeClock">CREW · --:--</span><span class="jt-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+            <div id="badgeGleam" class="jt-gleam"></div>
+          </div>
+          <div class="jt-bface jt-bback">
+            <div class="jt-bbacktxt"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg><div id="badgeBackText">กำลังสแกนบัตร…</div></div>
+            <span class="jt-bscan"></span><span class="jt-bstamp">เข้าเวรแล้ว</span>
+          </div>
+        </div></div>
+      </div></div>
+      <div class="jt-stage-hint">ลองปัดบัตรเล่นได้</div>
+    </div>
+
+    <div class="jt-login-side">
+      <div class="jt-login-top rv">
+        <div class="jt-brand">
+          <span class="jt-logo"><svg class="shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+          <b>ระบบรับ-ปิดใบงาน</b>
+        </div>
+        <p id="loginConnStatus" class="text-xs font-medium text-amber-600 mt-0.5" role="status">กำลังเชื่อมต่อระบบเรียลไทม์...</p>
       </div>
-      <p id="loginConnStatus" class="text-xs font-medium text-amber-600 mt-0.5" role="status">กำลังเชื่อมต่อระบบเรียลไทม์...</p>
-    </div>
+      <h1 id="loginHeadline" class="sr-only">เข้าสู่ระบบ ระบบรับ-ปิดใบงาน</h1>
 
-    <div>
-      <div class="jt-eyebrow rv">JOB TRACKER</div>
-      <h1 id="loginHeadline" class="jt-hl" aria-label="ทุกใบงาน ถึงทีมช่างทันที"><span class="w" aria-hidden="true">ทุกใบงาน</span><br><span class="w" aria-hidden="true">ถึงทีมช่าง</span><span class="w" aria-hidden="true">ทันที</span></h1>
-      <p class="jt-lead rv">ส่งใบงาน รับงาน ปิดงาน และคุยกับทีม ได้จากทุกเครื่องในเวลาเดียวกัน</p>
-    </div>
+      <div id="loginCard" class="jt-login-card rv">
+        <!-- เครื่องจำชื่อไว้แล้ว: "ยินดีต้อนรับกลับ" กดเข้าสู่ระบบได้เลย -->
+        <div id="savedProfileBanner" class="hidden jt-pass fi">
+          <img id="bannerAvatar" class="hidden" src="" alt="" />
+          <h2 class="jt-pass-k">ยินดีต้อนรับกลับ</h2>
+          <div id="bannerNameRole" class="jt-pass-name"></div>
+          <span class="jt-chip"><i></i><span id="bannerRoleChip">Counter</span></span>
+        </div>
 
-    <div id="loginCard" class="jt-login-card rv">
-      <div id="savedProfileBanner" class="hidden jt-saved fi">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-3 min-w-0">
-            <img id="bannerAvatar" src="" alt="" />
-            <div class="min-w-0">
-              <div class="jt-saved-k">จำโปรไฟล์ประจำเครื่องนี้แล้ว</div>
-              <div id="bannerNameRole" class="text-sm font-bold truncate"></div>
-              <div class="jt-saved-h">กดปุ่มเข้าสู่ระบบด้านล่างได้ทันที</div>
+        <div class="jt-formonly">
+          <!-- เข้าสู่ระบบด้วย LINE: ใช้ชื่อและรูปโปรไฟล์จาก LINE (ยังต้องเลือกกลุ่มงานเอง) แสดงเมื่อตั้งค่า LIFF ID แล้ว -->
+          <div id="lineLoginBox" class="hidden fi">
+            <button type="button" id="lineLoginBtn" onclick="startLineLogin()" class="jt-line">
+              <svg class="shrink-0" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5 1.1-.5 6-3.5 8.2-6.1C21.4 14.1 22 12.6 22 11c0-4.4-4.5-8-10-8z"/><text x="12" y="13.6" text-anchor="middle" font-size="5.6" font-weight="700" font-family="sans-serif" fill="#06C755">LINE</text></svg>
+              <span id="lineLoginBtnText">เข้าสู่ระบบด้วย LINE</span>
+            </button>
+            <div id="lineLoginStatus" class="jt-line-st hidden" role="status"></div>
+            <div id="lineOrSep" class="jt-or"><span>หรือกรอกชื่อเอง</span></div>
+          </div>
+
+          <div class="fi jt-namerow">
+            <div class="jt-avwrap">
+              <button type="button" id="avatarBtn" class="jt-av" aria-label="เปลี่ยนรูปโปรไฟล์" aria-expanded="false" aria-controls="avatarMenu" onclick="toggleAvatarMenu()">
+                <span id="avatarInitial" aria-hidden="true">?</span>
+                <img id="avatarPreview" class="is-none" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%238E8E93'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E" alt="รูปโปรไฟล์" />
+                <span class="jt-cam" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></span>
+              </button>
+              <div id="avatarMenu" class="jt-avmenu hidden" role="group" aria-label="รูปโปรไฟล์ (บันทึกในเครื่องอัตโนมัติ)">
+                <label class="cursor-pointer jt-btn2">
+                  <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>ถ่ายรูป
+                  <input type="file" accept="image/*" capture="user" class="sr-only" onchange="handleAvatarUpload(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" />
+                </label>
+                <label class="cursor-pointer jt-btn2">
+                  เลือกรูป
+                  <input id="loginAvatarInput" type="file" accept="image/*" class="sr-only" onchange="handleAvatarUpload(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" />
+                </label>
+              </div>
+            </div>
+            <div class="min-w-0 flex-1">
+              <label id="loginNameLabel" class="jt-f" for="loginName">ชื่อเล่นผู้ใช้งาน <em>*</em></label>
+              <input id="loginName" type="text" autocomplete="nickname" aria-describedby="loginNameErr" onkeydown="if(event.key==='Enter') handleLogin()" placeholder="เช่น พี่ปอน, ก๊อฟ, อ๊อฟ, Big" class="jt-inp" />
             </div>
           </div>
-          <button onclick="clearSavedDeviceProfile()" type="button">ล้างค่าจำ</button>
+          <div id="loginNameErr" class="hidden text-[13px]" style="color:#FF9A9A; margin-top:-6px;" role="alert">กรุณากรอกชื่อเล่นก่อนเข้าสู่ระบบ</div>
+
+          <div class="fi">
+            <span id="loginRoleLabel" class="jt-f">กลุ่มงาน <em>*</em></span>
+            <!-- ค่าจริงอยู่ในช่องเลือกนี้ (ซ่อนไว้) ปุ่ม 3 ปุ่มด้านล่างเปลี่ยนค่าให้ -->
+            <select id="loginRole" class="sr-only" aria-hidden="true" tabindex="-1">
+              <option value="กลุ่ม Counter">กลุ่ม Counter (ส่งใบงาน / แก้ไข / ยกเลิก / กดตามงาน)</option>
+              <option value="Electrical">Electrical (รับใบงาน / ปิดงาน)</option>
+              <option value="ผู้เยี่ยมชม">ผู้เยี่ยมชม (ดูสถานะอย่างเดียว)</option>
+            </select>
+            <div id="loginRoleTiles" class="jt-tiles" role="group" aria-labelledby="loginRoleLabel">
+              <span class="jt-tthumb" aria-hidden="true"></span>
+              <button type="button" class="jt-tile" data-role="กลุ่ม Counter" aria-pressed="true"><b>Counter</b><small>ส่ง / ตามงาน</small></button>
+              <button type="button" class="jt-tile" data-role="Electrical" aria-pressed="false"><b>Electrical</b><small>รับ / ปิดงาน</small></button>
+              <button type="button" class="jt-tile" data-role="ผู้เยี่ยมชม" aria-pressed="false"><b>ผู้เยี่ยมชม</b><small>ดูอย่างเดียว</small></button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" onclick="handleLogin()" class="jt-go fi"><span class="jt-shine" aria-hidden="true"></span><span class="jt-go-l">เข้าสู่ระบบ</span><svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button type="button" id="loginSwitchBtn" class="jt-ghost jt-passonly fi" onclick="switchLoginUser()">ไม่ใช่ฉัน · เปลี่ยนผู้ใช้</button>
+        <div id="loginSavedFoot" class="jt-formfoot jt-formonly hidden">
+          <button type="button" id="loginBackBtn" class="jt-quiet" onclick="backToSavedProfile()">← กลับไปใช้ <span id="loginBackName"></span></button>
+          <button type="button" class="jt-quiet jt-forget" onclick="clearSavedDeviceProfile()">ลืมชื่อในเครื่องนี้</button>
         </div>
       </div>
-
-      <!-- เข้าสู่ระบบด้วย LINE: ใช้ชื่อและรูปโปรไฟล์จาก LINE (ยังต้องเลือกกลุ่มงานเอง) แสดงเมื่อตั้งค่า LIFF ID แล้ว -->
-      <div id="lineLoginBox" class="hidden fi">
-        <button type="button" id="lineLoginBtn" onclick="startLineLogin()" class="jt-line">
-          <svg class="shrink-0" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5 1.1-.5 6-3.5 8.2-6.1C21.4 14.1 22 12.6 22 11c0-4.4-4.5-8-10-8z"/><text x="12" y="13.6" text-anchor="middle" font-size="5.6" font-weight="700" font-family="sans-serif" fill="#06C755">LINE</text></svg>
-          <span id="lineLoginBtnText">เข้าสู่ระบบด้วย LINE</span>
-        </button>
-        <div id="lineLoginStatus" class="jt-line-st hidden" role="status"></div>
-        <div id="lineOrSep" class="jt-or"><span>หรือกรอกชื่อเอง</span></div>
-      </div>
-
-      <div class="fi">
-        <label id="loginNameLabel" class="jt-f" for="loginName">ชื่อเล่นผู้ใช้งาน <em>*</em></label>
-        <input id="loginName" type="text" autocomplete="nickname" aria-describedby="loginNameErr" onkeydown="if(event.key==='Enter') handleLogin()" placeholder="เช่น พี่ปอน, ก๊อฟ, อ๊อฟ, Big" class="jt-inp" />
-        <div id="loginNameErr" class="hidden text-[13px] mt-1.5" style="color:#FF9A9A;" role="alert">กรุณากรอกชื่อเล่นก่อนเข้าสู่ระบบ</div>
-      </div>
-
-      <div class="fi">
-        <label class="jt-f" for="loginRole">กลุ่มงาน / สิทธิ์การใช้งาน <em>*</em></label>
-        <select id="loginRole" class="jt-inp">
-          <option value="กลุ่ม Counter">กลุ่ม Counter (ส่งใบงาน / แก้ไข / ยกเลิก / กดตามงาน)</option>
-          <option value="Electrical">Electrical (รับใบงาน / ปิดงาน)</option>
-          <option value="ผู้เยี่ยมชม">ผู้เยี่ยมชม (ดูสถานะอย่างเดียว)</option>
-        </select>
-      </div>
-
-      <div class="fi">
-        <span class="jt-f">รูปโปรไฟล์ (บันทึกในเครื่องอัตโนมัติ)</span>
-        <div class="jt-photo">
-          <img id="avatarPreview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%238E8E93'/%3E%3Ctext x='50' y='62' font-size='45' text-anchor='middle' fill='white' font-family='sans-serif'%3E👤%3C/text%3E%3C/svg%3E" alt="รูปโปรไฟล์" />
-          <label class="cursor-pointer jt-btn2">
-            <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>ถ่ายรูป
-            <input type="file" accept="image/*" capture="user" class="sr-only" onchange="handleAvatarUpload(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" />
-          </label>
-          <label class="cursor-pointer jt-btn2">
-            เลือกรูป
-            <input id="loginAvatarInput" type="file" accept="image/*" class="sr-only" onchange="handleAvatarUpload(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.click();}" />
-          </label>
-        </div>
-      </div>
-
-      <button type="button" onclick="handleLogin()" class="jt-go fi"><span class="jt-shine" aria-hidden="true"></span>เข้าสู่ระบบ<svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     </div>
   </div>
   <div id="horizon" aria-hidden="true"></div>
@@ -3826,11 +3952,14 @@
       const avatarSrc = safeImgSrc(savedProfile.avatar);
       document.getElementById('avatarPreview').src = avatarSrc;
       document.getElementById('bannerAvatar').src = avatarSrc;
-      document.getElementById('bannerNameRole').textContent = `${savedProfile.name} (${savedProfile.role || 'กลุ่ม Counter'})`;
+      document.getElementById('bannerNameRole').textContent = savedProfile.name;
       banner.classList.remove('hidden');
+      loginSavedName = savedProfile.name;
     } else {
       banner.classList.add('hidden');
+      loginSavedName = '';
     }
+    jtLoginSync();
   }
 
   function clearSavedDeviceProfile() {
@@ -3842,6 +3971,8 @@
     document.getElementById('loginRole').value = 'กลุ่ม Counter';
     document.getElementById('avatarPreview').src = DEFAULT_AVATAR_SVG;
     document.getElementById('savedProfileBanner').classList.add('hidden');
+    loginSavedName = '';
+    jtLoginSync();
   }
 
   function handleAvatarUpload(e) {
@@ -3851,8 +3982,11 @@
       const av = document.getElementById('avatarPreview');
       av.src = base64;
       jtAnim(av, [{ transform: 'scale(.6)', opacity: 0.4 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 380, easing: JT_SPRING });
+      toggleAvatarMenu(false);
+      // รูปที่จำไว้ในเครื่องเปลี่ยนเฉพาะเมื่อชื่อในฟอร์มคือคนเดียวกัน (กด "เปลี่ยนผู้ใช้" แล้วคนใหม่เลือกรูป ไม่ทับรูปคนเดิม)
       const saved = JSON.parse(localStorage.getItem('jt_saved_profile') || 'null');
-      if (saved) {
+      const formName = document.getElementById('loginName').value.trim();
+      if (saved && (currentUser ? currentUser.name === saved.name : formName === saved.name)) {
         saved.avatar = base64;
         try { localStorage.setItem('jt_saved_profile', JSON.stringify(saved)); } catch (err) {}
       }
@@ -3964,7 +4098,7 @@
     document.getElementById('lineOrSep')?.classList.add('hidden');
     const input = document.getElementById('loginName');
     input.readOnly = true;
-    input.placeholder = 'กด "เข้าสู่ระบบด้วย LINE" ด้านบนก่อน';
+    input.placeholder = 'กดปุ่ม LINE ด้านบนก่อน';
     input.setAttribute('autocomplete', 'off');
     const label = document.getElementById('loginNameLabel');
     if (label) label.innerHTML = 'ชื่อจาก LINE <em>*</em>';
@@ -4085,9 +4219,11 @@
       document.getElementById('avatarPreview').src = safeImgSrc(avatar);
     }
     document.getElementById('savedProfileBanner')?.classList.add('hidden');
+    jtLoginSync();
+    jtBadge.kick(1.2);
     if (!name && LINE_ONLY) { setLineStatus('LINE ไม่ได้ส่งชื่อมา กดปุ่ม LINE อีกครั้ง', 'error'); return; }
     setLineStatus(name ? `✓ ได้ชื่อและรูปจาก LINE แล้ว: ${name} — เลือกกลุ่มงาน แล้วกด "เข้าสู่ระบบ"` : '✓ เชื่อมกับ LINE แล้ว — กรอกชื่อ เลือกกลุ่มงาน แล้วกด "เข้าสู่ระบบ"', 'ok');
-    const role = document.getElementById('loginRole');
+    const role = document.getElementById('loginRoleTiles');
     try { role.scrollIntoView({ block: 'center', behavior: JT_REDUCE ? 'auto' : 'smooth' }); } catch (e) {}
     const M = jtMotion();
     if (M) { try { M.animate(role, { boxShadow: ['0 0 0 0 rgba(6,199,85,0)', '0 0 0 4px rgba(6,199,85,.45)', '0 0 0 0 rgba(6,199,85,0)'] }, { duration: 1.4, repeat: 1 }); } catch (e) {} }
@@ -4310,65 +4446,311 @@
     return (!JT_REDUCE && window.Motion && typeof window.Motion.animate === 'function') ? window.Motion : null;
   }
   const JT_EASE = [0.22, 1, 0.36, 1];
-  let loginGlobeCtl = null;
   let heroGlobeCtl = null;
   let loginLeaveTimer = 0;
   let loginShineTimer = 0;
+  let loginLeaveSteps = [];
+  let loginClockTimer = 0;
+  let loginSavedName = ''; // ชื่อที่เครื่องนี้จำไว้ (ปุ่ม "กลับไปใช้ …" ในฟอร์ม)
 
-  // ตำแหน่งผังบูธบนจอ: { cx, cy } จุดกลางฮอลล์ และ r รัศมีที่ฮอลล์กินพื้นที่ (พิกเซล)
-  function loginGlobePlace(W, H) {
-    if (W > 760) return { cx: W * 0.7, cy: H * 0.5, r: Math.min(W * 0.29, H * 0.5) };
-    return { cx: W * 0.64, cy: Math.min(H * 0.18, W * 0.38), r: W * 0.44 };
-  }
   function heroGlobePlace(W, H) {
     if (W > 760) { const r = Math.min(W * 0.17, 240); return { cx: W - r * 1.2, cy: H * 0.6, r }; }
     return { cx: W * 0.76, cy: H * 0.45, r: W * 0.36 };
   }
-  function startLoginGlobe() {
-    if (!window.JTBooth3D) return;
+
+  // ==================== หน้าล็อกอิน: บัตรห้อยคอทีมงาน ====================
+  // บัตรเป็นของตกแต่ง: ชื่อ รูป กลุ่มงานบนบัตรอ่านจากช่องในกล่องเข้าสู่ระบบ (#loginName, #avatarPreview, #loginRole) เสมอ
+  const JT_ROLE_INFO = {
+    'กลุ่ม Counter': { short: 'Counter', what: 'ส่ง / ตามงาน', i: 0 },
+    'Electrical': { short: 'Electrical', what: 'รับ / ปิดงาน', i: 1 },
+    'ผู้เยี่ยมชม': { short: 'ผู้เยี่ยมชม', what: 'ดูอย่างเดียว', i: 2 }
+  };
+  let jtSegmenter = null;
+  // ตัวอักษรแรกของชื่อ (ภาษาไทยเอาสระ/วรรณยุกต์ที่ติดมาด้วย เช่น "ก๊อฟ" ได้ "ก๊")
+  function jtFirstLetter(s) {
+    s = String(s || '').trim();
+    if (!s) return '';
     try {
-      if (!loginGlobeCtl) loginGlobeCtl = JTBooth3D.create(document.querySelector('#loginGlobe canvas'), loginGlobePlace, {});
-      loginGlobeCtl.start();
-      wireLoginPlan();
+      if (!jtSegmenter && window.Intl && Intl.Segmenter) jtSegmenter = new Intl.Segmenter('th', { granularity: 'grapheme' });
+      if (jtSegmenter) { const it = jtSegmenter.segment(s)[Symbol.iterator]().next(); if (!it.done) return it.value.segment.toUpperCase(); }
+    } catch (e) {}
+    return Array.from(s)[0].toUpperCase();
+  }
+  // ยังเป็นรูปเริ่มต้น (รูปคนสีเทา): แสดงตัวอักษรแรกของชื่อแทน
+  function isDefaultAvatarSrc(src) {
+    const s = String(src || '');
+    if (!s || s === DEFAULT_AVATAR_SVG) return true;
+    if (s.indexOf('data:image/svg+xml') !== 0) return false;
+    try { return decodeURIComponent(s) === decodeURIComponent(DEFAULT_AVATAR_SVG); } catch (e) { return false; }
+  }
+  function jtSetText(id, t) {
+    const el = document.getElementById(id);
+    if (el && el.textContent !== t) el.textContent = t;
+  }
+
+  // อัปเดตทุกอย่างที่ขึ้นกับชื่อ/รูป/กลุ่มงาน/สถานะ "ยินดีต้อนรับกลับ": ปุ่มกลุ่มงาน สีหน้าจอ บัตร รูปวงกลม
+  function jtLoginSync() {
+    const ls = document.getElementById('loginScreen');
+    const sel = document.getElementById('loginRole');
+    if (!ls || !sel) return;
+    const role = JT_ROLE_INFO[sel.value] ? sel.value : 'กลุ่ม Counter';
+    const info = JT_ROLE_INFO[role];
+    if (ls.dataset.role !== role) ls.dataset.role = role;
+    document.querySelectorAll('#loginRoleTiles .jt-tile').forEach(b => {
+      const on = String(b.dataset.role === role);
+      if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on);
+    });
+    const tiles = document.getElementById('loginRoleTiles');
+    if (tiles) tiles.style.setProperty('--i', String(info.i));
+    const pass = !document.getElementById('savedProfileBanner').classList.contains('hidden');
+    document.getElementById('loginCard').classList.toggle('is-pass', pass);
+    jtSetText('bannerRoleChip', info.short);
+
+    const name = document.getElementById('loginName').value.trim();
+    const letter = jtFirstLetter(name) || '?';
+    const bn = document.getElementById('badgeName');
+    jtSetText('badgeName', name || 'ชื่อของคุณ');
+    bn.classList.toggle('is-empty', !name);
+    jtSetText('badgeRole', `${info.short} · ${info.what}`);
+    jtSetText('avatarInitial', letter);
+    jtSetText('badgeInitial', letter);
+
+    const av = document.getElementById('avatarPreview');
+    const src = av.getAttribute('src') || '';
+    const none = isDefaultAvatarSrc(src) || av.dataset.broken === src;
+    av.classList.toggle('is-none', none);
+    const bi = document.getElementById('badgeImg');
+    if (none) {
+      bi.hidden = true;
+      if (bi.getAttribute('src')) bi.removeAttribute('src');
+    } else if (bi.getAttribute('src') !== src) {
+      bi.hidden = true;
+      bi.src = src;
+      if (bi.complete && bi.naturalWidth) bi.hidden = false;
+    }
+
+    const foot = document.getElementById('loginSavedFoot');
+    if (foot) foot.classList.toggle('hidden', pass || !loginSavedName);
+    jtSetText('loginBackName', loginSavedName);
+  }
+
+  // วันที่/เวลาบนบัตร
+  function jtBadgeClock() {
+    const d = new Date();
+    jtSetText('badgeClock', 'CREW · ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
+    let ds = '';
+    try { ds = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }); } catch (e) {}
+    jtSetText('badgeDate', ds);
+  }
+  function startLoginClock() {
+    jtBadgeClock();
+    if (loginClockTimer) return;
+    loginClockTimer = setInterval(() => {
+      const ls = document.getElementById('loginScreen');
+      if (!ls || ls.classList.contains('hidden')) { stopLoginClock(); return; }
+      if (!document.hidden) jtBadgeClock();
+    }, 20000);
+  }
+  function stopLoginClock() {
+    clearInterval(loginClockTimer);
+    loginClockTimer = 0;
+  }
+
+  // ขนาดบัตรตามที่ว่าง: จอกว้างบัตรอยู่กลางคอลัมน์ซ้าย สายยาวลงมาจากขอบบน
+  // มือถือ: สายสั้น บัตรย่อตามความสูงที่เหลือ (ฟอร์มสูงกว่า "ยินดีต้อนรับกลับ" บัตรจึงเล็กลงเอง)
+  let jtBadgeDropPx = 440;
+  function jtBadgeFit() {
+    const st = document.getElementById('loginStage');
+    const ls = document.getElementById('loginScreen');
+    if (!st || !ls || ls.classList.contains('hidden')) return;
+    const H = st.clientHeight, W = st.clientWidth;
+    if (!H || !W) return;
+    const CARD = 352; // บัตร 340 + ช่องคลิป
+    let s, strap;
+    if (window.innerWidth >= 860) {
+      s = Math.max(0.5, Math.min(1, (H - 40) / (CARD + 110), (W - 24) / 270));
+      strap = Math.max(56, H / (2 * s) - CARD / 2 - 12);
+    } else {
+      strap = 34;
+      s = Math.max(0.36, Math.min(1, (H - 6) / (strap + CARD + 8), (W - 24) / 270));
+    }
+    const bs = s.toFixed(3), sp = Math.round(strap) + 'px';
+    if (ls.style.getPropertyValue('--bs') !== bs) ls.style.setProperty('--bs', bs);
+    if (ls.style.getPropertyValue('--strap') !== sp) ls.style.setProperty('--strap', sp);
+    jtBadgeDropPx = Math.round(strap + CARD + 60);
+  }
+
+  // บัตรแกว่งแบบสปริง: ปัดซ้าย-ขวาได้ (ไม่เกิน ±12 องศา) แตะแล้วแกว่ง แสงวาบบนบัตรเลื่อนตามมุม
+  // คำนวณเฉพาะตอนบัตรยังขยับ หยุดนิ่งแล้วไม่ใช้เครื่องเลย
+  const jtBadge = (function () {
+    const MAX = 12 * Math.PI / 180;
+    let th = 0, v = 0, y = 0, vy = 0, last = 0, raf = 0;
+    let dragging = false, lastX = 0, moved = 0, frozen = false;
+    let swing = null, gleam = null, ls = null;
+    const clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+    function paint(shown) {
+      if (!swing) return;
+      swing.style.transform = (y || shown) ? `translate3d(0, ${(y * jtBadgeDropPx).toFixed(1)}px, 0) rotate(${shown.toFixed(4)}rad)` : '';
+      if (gleam) gleam.style.transform = shown ? `translateX(${(shown * 260).toFixed(1)}%)` : '';
+    }
+    function frame(now) {
+      raf = 0;
+      if (!swing || frozen || ls.classList.contains('hidden')) return;
+      // เวลาจริงที่ผ่านไป (แบ่งเป็นช่วงสั้นๆ) — จอที่วาดช้า (มือถือประหยัดแบต) บัตรก็หยุดในเวลาเท่าเดิม
+      let left = Math.min(0.1, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      while (left > 0) {
+        const dt = Math.min(left, 1 / 60);
+        left -= dt;
+        if (!dragging) { v += (-26 * th - 2.6 * v) * dt; th += v * dt; }
+        vy += (-90 * y - 11 * vy) * dt; y += vy * dt;
+      }
+      th = clamp(th, -MAX * 2, MAX * 2);
+      if (!dragging && Math.abs(th) + Math.abs(v) + Math.abs(y) + Math.abs(vy) < 0.0015) { th = v = y = vy = 0; paint(0); return; }
+      paint(clamp(th, -MAX, MAX));
+      raf = requestAnimationFrame(frame);
+    }
+    function run() {
+      if (raf || frozen || JT_REDUCE || !swing) return;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+    function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+    function rest() { stop(); frozen = false; dragging = false; th = v = y = vy = 0; paint(0); }
+    function init() {
+      ls = document.getElementById('loginScreen');
+      swing = document.getElementById('loginSwing');
+      gleam = document.getElementById('badgeGleam');
+      const badge = document.getElementById('loginBadge');
+      if (!ls || !swing || !badge) { swing = null; return; }
+      badge.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (JT_REDUCE || frozen) return;
+        dragging = true; lastX = e.clientX; moved = 0;
+        try { badge.setPointerCapture(e.pointerId); } catch (err) {}
+        run();
+      });
+      badge.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        lastX = e.clientX; moved += Math.abs(dx);
+        th = clamp(th - dx * 0.0045, -MAX, MAX);
+        v = -dx * 0.25;
+      });
+      // ปล่อยนิ้ว/ระบบแย่งการแตะไป (iPhone ดึงแถบแจ้งเตือน ปัดขอบจอ): บัตรแกว่งกลับเอง · แตะเฉยๆ บัตรแกว่ง
+      const up = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        if (e && e.type === 'pointerup' && moved < 4) v += (th >= 0 ? 1 : -1) * 1.4;
+        run();
+      };
+      badge.addEventListener('pointerup', up);
+      badge.addEventListener('pointercancel', up);
+      badge.addEventListener('lostpointercapture', up);
+    }
+    return {
+      init,
+      rest,
+      kick(dv) { if (!swing || JT_REDUCE || frozen) return; v += dv; run(); },
+      // บัตรหล่นลงมาจากด้านบน (ตอนหน้าล็อกอินเปิด)
+      drop() {
+        if (!swing) return;
+        stop(); frozen = false;
+        if (JT_REDUCE) { rest(); return; }
+        th = -0.3; v = 0; y = -1; vy = 0;
+        paint(clamp(th, -MAX, MAX));
+        run();
+      },
+      // ซ่อนไว้ด้านบนก่อนอินโทรจบ (ไม่ให้เห็นบัตรนิ่งแวบหนึ่งก่อนหล่น)
+      park() { if (!swing || JT_REDUCE) return; stop(); y = -1; th = 0; paint(0); },
+      // หยุดแกว่งก่อนพลิกบัตรตอนเข้าสู่ระบบ
+      freeze() { stop(); frozen = true; dragging = false; th = v = y = vy = 0; paint(0); }
+    };
+  })();
+
+  function jtLoginStateAnim() {
+    jtBadge.kick(0.9);
+    const M = jtMotion();
+    if (!M) return;
+    try {
+      const card = document.getElementById('loginCard');
+      const items = Array.from(card.querySelectorAll(card.classList.contains('is-pass') ? '#savedProfileBanner, .jt-go, #loginSwitchBtn' : '.jt-formonly > :not(.hidden), .jt-go, #loginSavedFoot:not(.hidden)'));
+      if (items.length) M.animate(items, { opacity: [0, 1], y: [10, 0] }, { duration: 0.32, delay: M.stagger(0.035), ease: JT_EASE });
     } catch (e) {}
   }
-  // หน้าล็อกอิน: ลากเพื่อหมุนผังบูธ เมาส์ชี้บูธแล้วบูธสว่าง แตะบูธแล้วมีใบงานวิ่งไปบูธนั้น (เป็นภาพเฉยๆ ไม่ได้ส่งใบงานจริง)
-  // กดบนกล่องล็อกอิน ปุ่ม หรือช่องกรอก: ไม่ยุ่งกับผังบูธ
-  let loginPlanWired = false;
-  function wireLoginPlan() {
-    if (loginPlanWired) return;
-    const ls = document.getElementById('loginScreen');
-    const main = ls && ls.querySelector('.jt-login-main');
-    const canvas = document.querySelector('#loginGlobe canvas');
-    if (!ls || !main || !canvas) return;
-    loginPlanWired = true;
-    let active = false;
-    const isUI = (t) => !!(t && t.closest && t.closest('button, input, select, textarea, a, label, .jt-login-card'));
-    const send = (type, e, onUI) => {
-      if (!loginGlobeCtl || !loginGlobeCtl.pointer || ls.classList.contains('hidden') || ls.classList.contains('is-leaving')) return false;
-      const r = canvas.getBoundingClientRect();
-      try { return loginGlobeCtl.pointer(type, e.clientX - r.left, e.clientY - r.top, e.pointerType, !!onUI); } catch (err) { return false; }
-    };
-    ls.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || isUI(e.target)) return;
-      active = true;
-      send('down', e);
-    });
-    ls.addEventListener('pointermove', (e) => {
-      if (!active && e.pointerType !== 'mouse') return;
-      const over = send('move', e, isUI(e.target));
-      main.style.cursor = active ? '' : (over ? 'pointer' : '');
-    });
-    window.addEventListener('pointerup', (e) => { if (active) { active = false; send('up', e); } });
-    window.addEventListener('pointercancel', (e) => { if (active) { active = false; send('cancel', e); } });
-    ls.addEventListener('pointerleave', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      active = false;
-      main.style.cursor = '';
-      send('leave', e);
-    });
+
+  // "ไม่ใช่ฉัน · เปลี่ยนผู้ใช้": ไปที่ฟอร์มว่าง (ชื่อที่จำไว้ยังอยู่ จนกว่าคนใหม่จะเข้าสู่ระบบ)
+  function switchLoginUser() {
+    toggleAvatarMenu(false);
+    document.getElementById('savedProfileBanner').classList.add('hidden');
+    lineVerifiedName = '';
+    setLineStatus('');
+    document.getElementById('loginName').value = '';
+    document.getElementById('loginNameErr').classList.add('hidden');
+    document.getElementById('avatarPreview').src = DEFAULT_AVATAR_SVG;
+    jtLoginSync();
+    jtLoginStateAnim();
   }
-  function stopLoginGlobe() { if (loginGlobeCtl) loginGlobeCtl.stop(); }
+  // "← กลับไปใช้ …": กลับไปที่ชื่อที่เครื่องนี้จำไว้
+  function backToSavedProfile() {
+    toggleAvatarMenu(false);
+    setLineStatus('');
+    document.getElementById('loginNameErr').classList.add('hidden');
+    loadSavedDeviceProfile();
+    jtLoginStateAnim();
+  }
+
+  // แตะรูปวงกลม: เมนูเล็ก "ถ่ายรูป / เลือกรูป" (ปุ่มในเมนูคือช่องเลือกไฟล์ของเบราว์เซอร์โดยตรง iPhone จึงเปิดกล้อง/คลังรูปได้)
+  function toggleAvatarMenu(force) {
+    const m = document.getElementById('avatarMenu');
+    const b = document.getElementById('avatarBtn');
+    if (!m || !b) return;
+    const open = typeof force === 'boolean' ? force : m.classList.contains('hidden');
+    if (open === !m.classList.contains('hidden')) return;
+    m.classList.toggle('hidden', !open);
+    b.setAttribute('aria-expanded', String(open));
+    if (open) jtAnim(m, [{ opacity: 0, transform: 'translateY(-6px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
+
+  // ผูกปุ่มกลุ่มงาน ช่องชื่อ รูป บัตร (เรียกครั้งเดียวตอนเปิดหน้า)
+  function jtLoginInit() {
+    const ls = document.getElementById('loginScreen');
+    const sel = document.getElementById('loginRole');
+    if (!ls || !sel) return;
+    jtBadge.init();
+    document.querySelectorAll('#loginRoleTiles .jt-tile').forEach(b => b.addEventListener('click', () => {
+      if (sel.value === b.dataset.role) { jtBadge.kick(0.5); return; }
+      sel.value = b.dataset.role;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }));
+    sel.addEventListener('change', () => { jtLoginSync(); jtBadge.kick(1.1); });
+    const nameEl = document.getElementById('loginName');
+    let lastLetter = '';
+    nameEl.addEventListener('input', () => {
+      document.getElementById('loginNameErr').classList.add('hidden');
+      jtLoginSync();
+      const l = jtFirstLetter(nameEl.value);
+      if (l !== lastLetter) { lastLetter = l; jtBadge.kick(0.35); }
+    });
+    const av = document.getElementById('avatarPreview');
+    av.addEventListener('error', () => { av.dataset.broken = av.getAttribute('src') || ''; jtLoginSync(); });
+    av.addEventListener('load', () => { if (av.dataset.broken) { delete av.dataset.broken; jtLoginSync(); } });
+    const bi = document.getElementById('badgeImg');
+    bi.addEventListener('load', () => { if (bi.getAttribute('src')) bi.hidden = false; });
+    bi.addEventListener('error', () => { bi.hidden = true; });
+    try { new MutationObserver(() => { jtLoginSync(); jtBadge.kick(0.9); }).observe(av, { attributes: true, attributeFilter: ['src'] }); } catch (e) {}
+    document.addEventListener('pointerdown', (e) => { if (!(e.target && e.target.closest && e.target.closest('.jt-avwrap'))) toggleAvatarMenu(false); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !document.getElementById('avatarMenu').classList.contains('hidden')) { toggleAvatarMenu(false); document.getElementById('avatarBtn').focus(); }
+    });
+    const stage = document.getElementById('loginStage');
+    try { new ResizeObserver(() => jtBadgeFit()).observe(stage); } catch (e) {}
+    window.addEventListener('resize', jtBadgeFit, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !ls.classList.contains('hidden')) jtBadgeClock(); });
+    jtBadgeClock();
+    // อินโทรจะเล่นก่อน: ซ่อนบัตรไว้ด้านบน รอหล่นลงมาตอนหน้าล็อกอินเริ่ม
+    if (document.documentElement.classList.contains('jt-intro-on')) { jtBadgeFit(); jtBadge.park(); }
+  }
   // ผังบูธบนหัวเว็บเริ่มขยับหลังการ์ดใบงานชุดแรกขึ้นครบแล้ว (ถ้าขยับพร้อมกัน มือถือช้าจะแสดงใบงานช้าลงราว 2 วินาที)
   // รอนานเกิน 12 วินาทีก็เริ่มเลย · ออกจากระบบก่อนถึงเวลา: ไม่เริ่ม
   var heroGlobeWaiting = false;
@@ -4649,14 +5031,15 @@
   function playLoginIntro() {
     const ls = document.getElementById('loginScreen');
     if (!ls || ls.classList.contains('hidden')) return;
-    startLoginGlobe();
+    jtLoginSync();
+    jtBadgeFit();
+    startLoginClock();
     const M = jtMotion();
-    if (!M) return;
+    if (!M) { jtBadge.rest(); return; }
+    jtBadge.drop(); // บัตรหล่นลงมาแล้วแกว่ง
     try {
-      M.animate('#loginGlobe', { opacity: [0, 1], scale: [1.06, 1] }, { duration: 1.4, ease: JT_EASE });
       M.animate('#loginScreen .rv', { opacity: [0, 1], y: [14, 0] }, { duration: 0.6, delay: M.stagger(0.08, { startDelay: 0.15 }), ease: JT_EASE });
-      M.animate('#loginHeadline .w', { opacity: [0, 1], y: ['0.35em', 0], filter: ['blur(10px)', 'blur(0px)'] }, { duration: 0.7, delay: M.stagger(0.09, { startDelay: 0.3 }), ease: JT_EASE });
-      M.animate('#loginCard .fi', { opacity: [0, 1], y: [10, 0] }, { duration: 0.5, delay: M.stagger(0.06, { startDelay: 0.55 }) });
+      M.animate('#loginCard .fi', { opacity: [0, 1], y: [10, 0] }, { duration: 0.5, delay: M.stagger(0.06, { startDelay: 0.4 }) });
       clearTimeout(loginShineTimer);
       loginShineTimer = setTimeout(() => {
         const sh = document.querySelector('#loginScreen .jt-shine');
@@ -4666,31 +5049,50 @@
     } catch (e) {}
   }
 
-  // กดเข้าสู่ระบบ: หน้าเว็บแสดงทันที (ใช้งาน/ทดสอบได้เลย) หน้าล็อกอินลอยทับแบบกดทะลุได้ 1.3 วินาที
-  // ผังบูธเลื่อนขึ้น แถบฟ้าไล่ขึ้นจนเป็นสีพื้น แล้วหัวเว็บเลื่อนลงมา แผ่นเนื้อหาเลื่อนขึ้น
+  function setLoginGoLabel(t) {
+    const l = document.querySelector('#loginScreen .jt-go-l');
+    if (l && l.textContent !== t) l.textContent = t;
+  }
+  function clearLoginLeaveSteps() {
+    loginLeaveSteps.forEach(clearTimeout);
+    loginLeaveSteps = [];
+  }
+  // คืนหน้าล็อกอินเป็นแบบปกติ (บัตรหน้าตรง ไม่มีแสงสแกน/ตรา ปุ่มเขียนว่า "เข้าสู่ระบบ")
+  function resetLoginLeaveLook(ls) {
+    ls.classList.remove('is-leaving', 'is-go', 'is-scan', 'is-stamp');
+    jtSetText('badgeBackText', 'กำลังสแกนบัตร…');
+    setLoginGoLabel('เข้าสู่ระบบ');
+  }
+
+  // กดเข้าสู่ระบบ: หน้าเว็บแสดงทันที (ใช้งาน/ทดสอบได้เลย) หน้าล็อกอินลอยทับแบบกดทะลุได้ราว 1.6 วินาที
+  // บัตรพลิก > แสงสแกน > ตรา "เข้าเวรแล้ว" > บัตรลอยขึ้น แถบฟ้าไล่ขึ้นจนเป็นสีพื้น แล้วหัวเว็บเลื่อนลงมา แผ่นเนื้อหาเลื่อนขึ้น
   function leaveLoginScreen(animated) {
     const ls = document.getElementById('loginScreen');
     clearTimeout(loginLeaveTimer);
     clearTimeout(loginShineTimer);
+    clearLoginLeaveSteps();
+    toggleAvatarMenu(false);
     const finish = () => {
       loginLeaveTimer = 0;
+      clearLoginLeaveSteps();
       ls.classList.add('hidden');
-      ls.classList.remove('is-leaving', 'is-go');
+      resetLoginLeaveLook(ls);
       ls.inert = false;
-      stopLoginGlobe();
+      stopLoginClock();
+      jtBadge.rest();
     };
     if (!animated || !jtMotion() || ls.classList.contains('hidden')) { finish(); return false; }
-    const g = document.getElementById('loginGlobe');
-    g.style.transform = '';
-    g.style.opacity = '';
+    jtBadge.freeze();
     ls.inert = true;
-    ls.classList.add('is-leaving');
-    try { if (loginGlobeCtl && loginGlobeCtl.celebrate) loginGlobeCtl.celebrate(); } catch (e) {} // ไฟบูธติดเป็นคลื่น
+    setLoginGoLabel('กำลังสแกนบัตร…');
     prepareAppEntrance();
-    void ls.offsetWidth; // ให้เบราว์เซอร์เห็นสถานะเริ่มต้นก่อน การเลื่อนจึงเริ่มจากจุดเดิม
-    ls.classList.add('is-go');
-    window.scrollTo(0, 0);
-    loginLeaveTimer = setTimeout(() => { finish(); playAppEntrance(); }, 1300);
+    void ls.offsetWidth; // ให้เบราว์เซอร์เห็นบัตรหน้าตรงก่อน การพลิกจึงเริ่มจากจุดเดิม
+    ls.classList.add('is-leaving');
+    const step = (ms, fn) => loginLeaveSteps.push(setTimeout(fn, ms));
+    step(260, () => ls.classList.add('is-scan'));
+    step(540, () => { jtSetText('badgeBackText', 'ยืนยันตัวตนแล้ว'); setLoginGoLabel('เข้าเวรแล้ว ✓'); ls.classList.add('is-stamp'); });
+    step(800, () => { ls.classList.add('is-go'); window.scrollTo(0, 0); });
+    loginLeaveTimer = setTimeout(() => { finish(); playAppEntrance(); }, 1620);
     return true;
   }
 
@@ -4746,8 +5148,9 @@
     if (loginLeaveTimer) {
       clearTimeout(loginLeaveTimer);
       loginLeaveTimer = 0;
+      clearLoginLeaveSteps();
       const ls = document.getElementById('loginScreen');
-      ls.classList.remove('is-leaving', 'is-go');
+      resetLoginLeaveLook(ls);
       ls.inert = false;
     }
     clearAppEntrance();
@@ -10582,6 +10985,7 @@
     document.body.removeAttribute('data-theme');
     detectDisplayRefreshRate();
     loadPreferences();
+    jtLoginInit();
     loadSavedDeviceProfile();
     setupLineLoginUi();
     try { jtWatchPopups(); jtWatchPress(); } catch (e) {}
@@ -10589,9 +10993,6 @@
       jtWatchComposerFocus();
       jtWatchImageLoads();
       jtSyncTabs();
-      // หน้าล็อกอิน: เปลี่ยนกลุ่มงานแล้วช่องเด้งรับเบาๆ
-      const roleSel = document.getElementById('loginRole');
-      if (roleSel) roleSel.addEventListener('change', () => jtTap(roleSel));
       // ขนาดปุ่มแบบพิมพ์/แบบรูปภาพเปลี่ยนได้ (หมุนจอ/ฟอนต์โหลดเสร็จ): วางพื้นขาวใหม่
       window.addEventListener('resize', () => { const seg = document.getElementById('modeSeg'); if (seg && seg.classList.contains('has-thumb')) jtSegThumb(true); }, { passive: true });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const seg = document.getElementById('modeSeg'); if (seg && seg.classList.contains('has-thumb')) jtSegThumb(true); });

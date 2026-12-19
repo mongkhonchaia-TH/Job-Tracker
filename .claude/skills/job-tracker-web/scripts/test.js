@@ -107,7 +107,7 @@ function makePngBuffer() {
   record('B gets team chat', chatMs >= 0, `${chatMs}ms`);
 
   // ---- follow-up alert -> persistent modal on electrical
-  await tap(A.page, `button:has-text("ตามงาน")`);
+  await tap(A.page, `button[onclick^="sendFollowUpAlert"]`);
   const alertMs = await timeUntil(B.page, () => !document.getElementById('persistentAlertModal').classList.contains('hidden'));
   record('B gets urgent follow-up modal', alertMs >= 0, `${alertMs}ms`);
   if (alertMs >= 0) await tap(B.page, 'button:has-text("รับทราบและหยุดเสียงเตือน")');
