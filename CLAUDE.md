@@ -79,7 +79,7 @@ When the owner talks about pits (หลุม) such as `4D2`, about an event flo
 - the owner's drawing rules for mains: one label per main, lines from pits, Socket 15Amp, 24-hour sockets by the
   colour of their symbol, green NCC mains per STD group, dark-green symbols, a red frame and name for a booth with an
   installation drawing, and mains inside the booth or else in the aisle in front of it; green 24-hour sockets one main per island of up to 3,
-  `+Set` only under a blue Power main of the same size (never Lighting), the PDF on one A3 sheet, at most 5 mains and 200 A per sub-pit, bigger water symbols, a symbol for each 5A 24-hour socket.
+  `+Set` only under a blue Power main of the same size (never Lighting), the PDF: page 1 the whole plan on A3, then A3 pages at 1:200, no red page frames, at most 5 mains and 200 A per sub-pit, bigger water symbols, a symbol for each 5A 24-hour socket.
   Every plan that comes with an ELE Excel: the Excel is the source of truth, apply every rule, check in detail. The tools are in `docs/cad/tools/` (`draw_ele.py`, then `check_ele.py` must print `problems 0`).
 
 ## Talking with the owner

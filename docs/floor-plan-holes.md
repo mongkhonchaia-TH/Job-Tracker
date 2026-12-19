@@ -327,12 +327,13 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   lights) is drawn as RGB 0,127,0, the same as our green mains. The green quantity numbers too (ACI 94). Other
   colours of the legend stay as they are.
 - **A booth with an installation drawing gets a red frame and a red name** (owner, 2026-12-18): ELE column
-  "Utility Service" ✓ (Wingdings `ü` in the sheet). The frame is a red rectangle on the booth outline (layer
-  `ELE-DESIGN`, 0.5 mm); every name text of that booth turns red. "รอ" (drawing still to come) is not marked.
+  "Utility Service" ✓ (Wingdings `ü` in the sheet). The frame is a red rectangle on the booth outline (layer `ELE-DESIGN`), **the same line width as
+  the booth outlines (Default), only red** (owner, 2026-12-19; it was 0.5 mm before); every name text of that booth turns red. "รอ" (drawing still to come) is not marked.
 - **Delete the dimensions** (the booth-distance measurements such as `9.09`, `5.5`, `3`): all DIMENSION
   entities.
-- **The PDF is one A3 sheet** with the whole plan (owner, 2026-12-18), no page frames or red page lines. At Hall
-  5–6 that is 1:500 portrait; the PDF is vector, so zoom in to read.
+- **The PDF** (owner, 2026-12-19): **page 1 is the whole plan on one A3 sheet**, the next pages are **A3 at 1:200**
+  so the labels can be read, and **no red page frames or lines** anywhere. (One A3 sheet alone was tried on
+  2026-12-18: at Hall 5–6 that is 1:500, labels 0.8 mm on paper, and the owner said it was not clear.)
 - **Every event: the ELE Excel is the source of truth** (owner, 2026-12-18). Whenever a plan comes with its ELE
   file, draw everything by all the rules here and check it in detail before sending.
 - Before sending, `check_ele.py` compares the drawn DXF with the ELE sheet booth by booth: labels, colours, Set

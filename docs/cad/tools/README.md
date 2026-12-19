@@ -9,7 +9,7 @@ python booths.py plan.dxf texts.json booths.json     # 2. each booth's box (from
 python ele.py    ele.xlsx ele.json                   # 3. the ELE Summary rows
 python draw_ele.py plan.dxf booths.json ele.json out.dxf report.json   # 4. draw
 python check_ele.py out.dxf booths.json ele.json check.json         # 5. check the drawing against the ELE sheet
-python print_pdf.py out.dxf out.pdf x0,y0,x1,y1 500 "title"         # 6. one A3 sheet, 1:500 or what fits (vector)
+python print_pdf.py out.dxf out.pdf x0,y0,x1,y1 200 "title"         # 6. PDF: page 1 whole plan on A3, then A3 at 1:200
 python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a region, 30 px per metre
 ```
 
@@ -26,7 +26,7 @@ python rplan.py  out.dxf view.png x0,y0,x1,y1 30     # optional: picture of a re
   Green 24-hour sockets: one green `15/s[24]` per island for up to 3 (`report.json` → `h24_islands`). `+Set` is a
   row joined under a blue Power main of the same size (`SETROW`), else the booth gets a `Set..` main. At most 5 mains / 200 A per sub-pit (`PIT_MAX_MAINS`,
   `PIT_MAX_AMPS`): `split_mains` splits a booth's mains into blocks on different pits.
-- `print_pdf.py` prints the whole plan on one A3 sheet (vector), the scale chosen to fit.
+- `print_pdf.py`: page 1 the whole plan on one A3 sheet, then A3 pages at 1:200; no page frames (vector).
 - `check_ele.py` reads only the finished DXF and must print `problems 0` before the plan is sent.
 - New layers: `ELE-STD-FILL`, `ELE-SYMBOL`, `ELE-POWER`, `ELE-LIGHTING`, `ELE-MAIN`, `ELE-NCC` (dark green), `ELE-DESIGN` (red frame of a booth with an installation drawing). Symbol blocks come from
   `../make_symbol_blocks.py`.

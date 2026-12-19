@@ -32,7 +32,8 @@ for name, aci in [('ELE-STD-FILL', 7), ('ELE-SYMBOL', NCC_ACI), ('ELE-POWER', 5)
     if name not in doc.layers:
         doc.layers.add(name, color=aci)
 doc.layers.get('ELE-MAIN').dxf.lineweight = 35      # main lines: blue, 0.35 mm, as on the owner's plans
-doc.layers.get('ELE-DESIGN').dxf.lineweight = 50    # red frame of a booth that has an installation drawing
+doc.layers.get('ELE-DESIGN').dxf.lineweight = -3    # red frame of a booth with an installation drawing: the same
+#   line width as the booth outlines (Default), only red (owner 2026-12-19)
 
 # the symbols' bright green (as on the owner's legend) becomes the same dark green as our mains, easier to read
 # when printed (owner 2026-12-18)
