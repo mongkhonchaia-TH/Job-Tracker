@@ -248,7 +248,8 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   **Changed by the owner on 2026-12-18:** Set 15A may not go on the 30/s Power main nor on the red Lighting main,
   so C03 is now blue `30/s`, red `15/s` and its own `Set15/s 22,23`.
 - **A13** (Socket 15A 2 ช่อง × 2, construction 15A on 23, no breaker of its own): one Socket 15Amp symbol with "2",
-  and `Set15/s 23`.
+  and `Set15/s 23`. **Replaced by the 2026-12-18 rules:** each Socket 15Amp is a blue `15/s` main, and the Set 15A
+  joins a blue `15/s` of its size, so A13 is two blue `15/s` (+ symbol) with `+Set 23` under the first.
 - **B04**: CE10, a Socket 24 Hrs., a Socket 15Amp, blue `15/s` and `15/s[24]`.
 
 **Booth fill colours for STD booths (owner, 2026-12-18):**
@@ -367,6 +368,13 @@ The owner checked these worked examples from the Coffee & Rice Fest sheet and sa
   pictures) so it stays sharp at any zoom, line widths drawn as at 1:200 so the zoomed view looks like the 1:200
   print. No page frames or red page lines. (Tried before: one A3 at a round 1:500, said not clear; overview +
   six 1:200 pages, replaced by this.)
+- **Open questions for the owner, TCF x R (re-check with Gemini, 2026-12-19):** E16–E27 have STD items (ฟลู 1 +
+  ปลั๊ก 1) but a blank status: filled light blue, no green group main; treat them as STD? New Rice For All (blank
+  status, zone ไฟส่วนกลาง, 16 × S.P. HALO 4W of ours + the customer's 30/s Power and 30/s Lighting): does it get our
+  green main? FZ02 orders CN × 2 but its date cell says "เปลี่ยนเป็น CE": CN or CE? Not on the plan: Best Coffee Shop
+  × 2, E29.1–E29.6, the wash point behind the Hall 5–6 loading area (Water 13mm Basin × 2), one row whose booth cell
+  holds a company name (24 Hr socket, Socket 15A, CE 1). C09's Conn. CABLE 3P × 3 has no symbol. No fill decided for
+  FLU 4 / ปลั๊ก 2 (21 booths) and FLU 6 / ปลั๊ก 3 (G07).
 - **Every event: the ELE Excel is the source of truth** (owner, 2026-12-18). Whenever a plan comes with its ELE
   file, draw everything by all the rules here and check it in detail before sending.
 - **The equipment drawn comes from the table sent with that plan, every time** (owner, 2026-12-19: "อุปกรณ์ที่จะลง
