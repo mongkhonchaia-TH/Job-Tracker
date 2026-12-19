@@ -83,6 +83,13 @@ When the owner talks about pits (หลุม) such as `4D2`, about an event flo
   a main only up a pit inside its own booth (outside only if the booth has none), no pit behind a hall partition (line L at TCF x R: a 30/T main distribution cabinet instead), a green 15/s for a raw-space (R) booth with our equipment (30/s with more than 3 plugs).
   Every plan that comes with an ELE Excel: the Excel is the source of truth (the equipment drawn comes only from the table sent with that plan, every time), apply every rule, check in detail. The tools are in `docs/cad/tools/` (`draw_ele.py`, then `check_ele.py` must print `problems 0`).
 
+## Helper models
+
+The owner wants Claude to lead and other AIs to help (2026-12-19). Gemini works now:
+`python docs/cad/tools/ask_gemini.py "question"`. Check every answer yourself before using or reporting it; tell the
+owner which points were right and which were wrong. ChatGPT is not set up yet: the saved key for `api.openai.com` is
+not a real key (the owner still has to create one and add credit). Never put a key in a file or ask for it in chat.
+
 ## Talking with the owner
 
 - Reply in Thai, in plain words, with short steps they can follow (exact SQL to paste in the Supabase SQL Editor, where
