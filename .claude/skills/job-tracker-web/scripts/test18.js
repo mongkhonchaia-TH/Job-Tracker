@@ -163,6 +163,12 @@ async function waitFor(page, fn, arg, ms = 5000) {
   await P.waitForTimeout(300);
   s = await look(P);
   record('visitor: stamp and button say "เข้าระบบแล้ว" (not "on shift")', s.leaving.includes('is-stamp') && s.label === 'เข้าระบบแล้ว ✓' && await P.evaluate(() => document.getElementById('badgeStamp').textContent === 'เข้าระบบแล้ว'), JSON.stringify({ l: s.leaving, label: s.label }));
+  const stampBox = await P.evaluate(() => {
+    const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+    const t = r('badgeBackText'), m = r('badgeStamp'), c = (() => { const b = document.querySelector('.jt-bback').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })();
+    return { t, m, c, overlap: !(t[3] <= m[1] || m[3] <= t[1] || t[2] <= m[0] || m[2] <= t[0]), inside: m[1] >= c[1] && m[3] <= c[3] };
+  });
+  record('the stamp does not cover the words on the back of the badge, and stays on the badge', !stampBox.overlap && stampBox.inside, JSON.stringify(stampBox));
   const gone = await waitFor(P, () => document.getElementById('loginScreen').classList.contains('hidden'), null, 3000);
   s = await look(P);
   record('login page gone after the exit, everything put back for next time', gone && s.leaving.length === 0 && s.label === 'เข้าสู่ระบบ' && !s.inert, JSON.stringify({ l: s.leaving, label: s.label }));
@@ -302,7 +308,7 @@ async function waitFor(page, fn, arg, ms = 5000) {
   const N = await device(browser, lineMock, 'N', IPHONE);
   s = await look(N.page);
   const ro = await N.page.evaluate(() => ({ ro: document.getElementById('loginName').readOnly, ph: document.getElementById('loginName').placeholder }));
-  record('LINE-only: LINE button shown, name comes from LINE (read-only, short hint)', s.lineVisible && ro.ro && ro.ph === 'กดปุ่ม LINE ด้านบนก่อน', JSON.stringify(ro));
+  record('LINE-only: LINE button shown, name comes from LINE (read-only, short hint)', s.lineVisible && ro.ro && ro.ph === 'กดปุ่ม LINE ก่อน', JSON.stringify(ro));
   L = await layout(N.page);
   record('LINE-only form on the phone: fits, login button on screen', !L.overflowX && L.bad.length === 0 && L.goBottom <= L.H, JSON.stringify(L));
   await N.page.tap('button.jt-go');
@@ -340,6 +346,16 @@ async function waitFor(page, fn, arg, ms = 5000) {
   record('LINE-only: "back" then sign in as the remembered LINE person', (await look(N.page)).user === 'ลีน่า ในไลน์|Electrical');
   record('LINE-only page: no errors', N.errors.length === 0, N.errors.join(' | '));
   await N.ctx.close();
+
+  // the hint in the name box fits on a narrow phone (320 px), not cut off
+  const NS = await device(browser, lineMock, 'NS', { ...devices['iPhone SE'] });
+  const fit = await NS.page.evaluate(() => {
+    const inp = document.getElementById('loginName'); const cs = getComputedStyle(inp);
+    const c = document.createElement('canvas').getContext('2d'); c.font = cs.font;
+    return { text: Math.ceil(c.measureText(inp.placeholder).width), room: Math.floor(inp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) };
+  });
+  record('LINE-only hint fits in the name box on a 320 px phone', fit.text <= fit.room, JSON.stringify(fit));
+  await NS.ctx.close();
 
   // ---------- 8) found in an independent review ----------
   const RV = await device(browser, lineMock, 'R', IPHONE, { saved: { name: 'เก่ง', role: 'Electrical', avatar: '', savedAt: Date.now(), line: true } });

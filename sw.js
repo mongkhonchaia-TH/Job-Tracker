@@ -115,6 +115,8 @@ self.addEventListener('fetch', (event) => {
       return;
     }
     if (url.pathname.endsWith('/sw.js')) return;
+    // เลขรุ่นของเว็บ: ถามเว็บจริงทุกครั้ง ไม่ใช้สำเนา (สำเนาเก่าจะทำให้ป้าย "มีเวอร์ชันใหม่" ขึ้นผิด)
+    if (url.pathname.endsWith('/version.txt')) return;
     event.respondWith(networkFirst(request, url.origin + url.pathname));
     return;
   }

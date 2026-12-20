@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="1c5057ffaef1" />
+  <meta name="jt-build" content="e72d0730826b" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -487,7 +487,7 @@
     .jt-bbacktxt { text-align: center; color: var(--role); }
     .jt-bbacktxt div { font-size: 14px; color: var(--on-night-muted); margin-top: 6px; }
     .jt-bscan { position: absolute; left: 10%; right: 10%; top: 18%; height: 3px; border-radius: 2px; background: var(--role); box-shadow: 0 0 18px var(--role); opacity: 0; }
-    .jt-bstamp { position: absolute; left: 50%; top: 56%; padding: 6px 16px; border: 3px solid #2FD27A; border-radius: 10px; color: #2FD27A;
+    .jt-bstamp { position: absolute; left: 50%; top: 80%; padding: 6px 16px; border: 3px solid #2FD27A; border-radius: 10px; color: #2FD27A;
       font-size: 22px; font-weight: 700; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(1.6); }
     .jt-stage-hint { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); text-align: center; font-size: 12.5px; color: var(--on-night-muted); }
 
@@ -4144,7 +4144,7 @@
     document.getElementById('lineOrSep')?.classList.add('hidden');
     const input = document.getElementById('loginName');
     input.readOnly = true;
-    input.placeholder = 'กดปุ่ม LINE ด้านบนก่อน';
+    input.placeholder = 'กดปุ่ม LINE ก่อน';
     input.setAttribute('autocomplete', 'off');
     const label = document.getElementById('loginNameLabel');
     if (label) label.innerHTML = 'ชื่อจาก LINE <em>*</em>';
@@ -10638,8 +10638,14 @@
     if (!force && (document.hidden || Date.now() - jtUpdate.lastCheck < 60000)) return false;
     jtUpdate.busy = true; jtUpdate.lastCheck = Date.now();
     try {
-      const res = await fetch(jtVersionUrl(), { cache: 'no-store' });
-      const v = res.ok ? (await res.text()).trim() : '';
+      // Wi-Fi ต่ออยู่แต่ไม่มีคำตอบ: เลิกรอใน 15 วินาที รอบหน้าจะได้ถามใหม่
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 15000);
+      let v = '';
+      try {
+        const res = await fetch(jtVersionUrl(), { cache: 'no-store', signal: ctl.signal });
+        v = res.ok ? (await res.text()).trim() : '';
+      } finally { clearTimeout(t); }
       if (/^[0-9a-f]{8,64}$/.test(v) && v !== jtUpdate.running) { jtUpdate.found = v; showUpdateBar(); return true; }
     } catch (e) { /* เน็ตหลุด ไว้ถามใหม่รอบหน้า */ } finally { jtUpdate.busy = false; }
     return false;
@@ -10680,23 +10686,29 @@
   async function reloadForNewVersion() {
     if (jtUpdate.reloading) return;
     jtUpdate.reloading = true;
+    const sending = () => pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress;
     try {
       // กำลังส่งใบงาน/แชท/รูปอยู่: รอให้เสร็จก่อน (iPhone ไม่ถามก่อนออกจากหน้า งานที่ส่งค้างจะหาย)
       const waitUntil = Date.now() + 60000;
-      while ((pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress) && Date.now() < waitUntil) {
-        setUpdateButton('รอส่งงานให้เสร็จ…', true);
-        await new Promise((r) => setTimeout(r, 500));
+      for (;;) {
+        while (sending() && Date.now() < waitUntil) {
+          setUpdateButton('รอส่งงานให้เสร็จ…', true);
+          await new Promise((r) => setTimeout(r, 500));
+        }
+        // รอนานเกินไป: เลิกรอ ให้กดใหม่ได้ภายหลัง
+        if (sending()) { jtUpdate.reloading = false; setUpdateButton('โหลดใหม่', false); return; }
+        setUpdateButton('กำลังโหลด…', true);
+        // ดึงหน้าเว็บใหม่ไว้ก่อน (รอได้นานกว่าตอนเปิดแอป) ให้ service worker เก็บรุ่นใหม่ไว้
+        // เน็ตช้าในฮอลล์จะได้ไม่เปิดกลับมาเป็นรุ่นเดิม
+        try {
+          const ctl = new AbortController();
+          const t = setTimeout(() => ctl.abort(), 20000);
+          await fetch(new URL('./', location.href.split(/[?#]/)[0]).href, { cache: 'no-store', signal: ctl.signal });
+          clearTimeout(t);
+        } catch (e) {}
+        // ระหว่างดึงหน้าใหม่ มีคนกดส่งงาน: รอให้ส่งเสร็จก่อนค่อยโหลดใหม่
+        if (!sending()) break;
       }
-      if (pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress) { setUpdateButton('โหลดใหม่', false); return; }
-      setUpdateButton('กำลังโหลด…', true);
-      // ดึงหน้าเว็บใหม่ไว้ก่อน (รอได้นานกว่าตอนเปิดแอป) ให้ service worker เก็บรุ่นใหม่ไว้
-      // เน็ตช้าในฮอลล์จะได้ไม่เปิดกลับมาเป็นรุ่นเดิม
-      try {
-        const ctl = new AbortController();
-        const t = setTimeout(() => ctl.abort(), 20000);
-        await fetch(new URL('./', location.href.split(/[?#]/)[0]).href, { cache: 'no-store', signal: ctl.signal });
-        clearTimeout(t);
-      } catch (e) {}
       location.reload();
       // ถ้ายังอยู่หน้าเดิม (เช่น กดอยู่หน้านี้ต่อ ตอนถามว่ามีงานที่ยังพิมพ์ไม่เสร็จ) ให้ปุ่มกดได้อีก
       setTimeout(() => { jtUpdate.reloading = false; setUpdateButton('โหลดใหม่', false); }, 3000);

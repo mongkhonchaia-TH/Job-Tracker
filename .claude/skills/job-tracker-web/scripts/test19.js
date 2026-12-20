@@ -34,9 +34,14 @@ function record(name, ok, info = '') {
   await ctx.route(mock.APP_ORIGIN + '/version.txt', (route) => {
     site.versionAsks++;
     if (site.fails) return route.abort('internetdisconnected');
+    if (site.hang) return new Promise(() => {}); // never answers
     return route.fulfill({ status: 200, contentType: 'text/plain', body: site.version + '\n' });
   });
-  await ctx.route(mock.APP_ORIGIN + '/', (route) => { site.pageGets++; return route.fallback(); });
+  await ctx.route(mock.APP_ORIGIN + '/', async (route) => {
+    site.pageGets++;
+    if (site.pageDelay && route.request().resourceType() !== 'document') await new Promise(r => setTimeout(r, site.pageDelay));
+    return route.fallback();
+  });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(mock.APP_ORIGIN + '/');
@@ -153,6 +158,50 @@ function record(name, ok, info = '') {
   await page.evaluate(() => { checkForNewVersion(false); checkForNewVersion(false); checkForNewVersion(true); });
   await page.waitForTimeout(400);
   record('repeated checks, and checks after a new version was found, send nothing extra', site.versionAsks === before, `extra asks ${site.versionAsks - before}`);
+
+  // 11) sending took longer than the 60 s wait: the button gives up, and tapping it again later still works
+  await page.evaluate(() => { document.getElementById('jobDetails').value = ''; pendingWriteOps.set('slow-op', {}); });
+  await page.tap('#jtUpdateBar .jt-ub-go');
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { window.__realNow = Date.now; const n = Date.now; Date.now = () => n() + 61000; });
+  await page.waitForTimeout(1200);
+  const gaveUp = await page.evaluate(() => { Date.now = window.__realNow; const g = document.querySelector('#jtUpdateBar .jt-ub-go'); return { text: g.textContent, disabled: g.disabled, busy: jtUpdate.reloading }; });
+  record('after waiting 60 s for a slow send, "reload" can be tapped again', gaveUp.text === 'โหลดใหม่' && !gaveUp.disabled && gaveUp.busy === false, `"${gaveUp.text}", still reloading ${gaveUp.busy}`);
+
+  // 12) a job is sent while it is fetching the new page (slow hall Wi-Fi): it waits for the send instead of reloading
+  await page.evaluate(() => pendingWriteOps.delete('slow-op'));
+  site.pageDelay = 2500;
+  let navs = 0;
+  const onNav = (f) => { if (f === page.mainFrame()) navs++; };
+  page.on('framenavigated', onNav);
+  await page.tap('#jtUpdateBar .jt-ub-go');
+  await page.waitForTimeout(600);
+  const fetching = await page.evaluate(() => document.querySelector('#jtUpdateBar .jt-ub-go').textContent);
+  await page.evaluate(() => pendingWriteOps.set('late-op', {})).catch(() => {});
+  await page.waitForTimeout(3500);
+  const midway = navs === 0 ? await page.evaluate(() => document.querySelector('#jtUpdateBar .jt-ub-go').textContent).catch(() => '') : '';
+  record('a job sent while it fetches the new page: no reload until it is sent', navs === 0 && /รอส่งงาน/.test(midway), `tapped "${/กำลังโหลด/.test(fetching) ? 'กำลังโหลด…' : fetching}", reloads ${navs}, button "${midway}"`);
+  site.pageDelay = 0;
+  const nav12 = page.waitForNavigation({ waitUntil: 'load', timeout: 15000 }).then(() => true, () => false);
+  await page.evaluate(() => pendingWriteOps.delete('late-op')).catch(() => {});
+  record('…and when that job is sent, it reloads', navs > 0 || await nav12);
+  page.off('framenavigated', onNav);
+  await page.waitForSelector('#appScreen:not(.hidden), #loginScreen:not(.hidden)');
+
+  // 13) a check that hangs (Wi-Fi connected but no answer) gives up, so later checks can run
+  site.version = stamp; site.hang = true;
+  const asks13 = site.versionAsks;
+  let navs13 = 0;
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) navs13++; });
+  page.evaluate(() => { jtUpdate.found = ''; return checkForNewVersion(true); }).catch(() => {});
+  await page.waitForTimeout(1000);
+  const sent13 = site.versionAsks - asks13;
+  const busy13 = await page.evaluate(() => jtUpdate.busy);
+  await page.waitForTimeout(15800);
+  const stuck = await page.evaluate(() => jtUpdate.busy);
+  const falseBar = await barShown();
+  site.hang = false;
+  record('a version check with no answer gives up within 15 s, without using an old saved answer', sent13 === 1 && busy13 === true && stuck === false && navs13 === 0 && !falseBar, `banner ${falseBar}, reloads ${navs13}, asked ${sent13}, checking after 1 s: ${busy13}, after 17 s: ${stuck}`);
 
   record('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();
