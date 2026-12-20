@@ -155,6 +155,17 @@ The owner approved this split (agreed by Claude and Gemini):
 - **Claude independent reviewer**: a fresh subagent that has not seen the work; a final, unbiased code review.
 - **Real person + real phone** (the owner or staff): the last check, on a real iPhone and Android, right after a
   merge.
+- **Claude Haiku 5.5 helper** (Agent tool, `model: "haiku"`), approved by the owner: finding and summarizing only, so
+  Claude's own context doesn't fill up.
+  - Search the long `index.html` for where a button, text or function is used, and report only the places.
+  - Read long test output and report which checks failed, with their messages.
+  - List the Thai text staff see, for Gemini to check in one round.
+  - Never let it review, decide, or edit code. Claude checks anything it reports that a change depends on.
+- **Claude Sonnet 5.5 backup reviewer** (Agent tool, `model: "sonnet"`), approved by the owner: only on a day Gemini's
+  quota is used up, as a second independent review next to the Claude independent reviewer.
+  - Give it the same things as the independent reviewer (the diff, the test results and this file), not Claude's
+    reasoning.
+  - Don't use it to build the web page or for tiny changes; Claude does those itself.
 - This split is a starting point, not a fixed rule.
   - After each task, note who found real problems and who was wrong.
   - Move work towards whoever does it better, and tell the owner when the split changes.
@@ -175,8 +186,12 @@ The owner approved this split (agreed by Claude and Gemini):
   - Use no other model, such as Flash or Pro.
 - **Limits**: the free plan allows about 20 requests a day for this model. Put a whole round in one message.
   - If the API answers 503 (busy), wait and retry.
-  - If it answers 429 with a daily quota, it resets the next day. Carry on with the Claude independent reviewer (and
-    ChatGPT, when it is back) and tell the owner.
+  - If it answers 429 with a daily quota (`PerDay` in the message), stop at once: retrying can't help,
+    and `gemini-4-helium` shares the same quota. It resets the next day (about 15:00 Thai time). Carry on with
+    the Claude independent reviewer and the Claude Sonnet 5.5 backup reviewer (and ChatGPT, when it is back) and tell
+    the owner.
+  - A 429 without `PerDay` is the per-minute size limit (big diffs plus the resent conversation): wait the
+    `retryDelay` it gives, then retry once.
 
 ### ChatGPT (on hold)
 
