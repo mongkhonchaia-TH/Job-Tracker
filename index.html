@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="e72d0730826b" />
+  <meta name="jt-build" content="d58dd70094f8" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -1991,6 +1991,8 @@
   const lastLeaveAlertAt = new Map();
   const pendingWriteOps = new Map();
   const pendingChatOps = new Map();
+  // แชทที่กำลังอัปโหลดรูป/บันทึกลงฐานข้อมูลอยู่ (ปุ่ม "โหลดใหม่" รอให้เสร็จก่อน)
+  let chatSendsInFlight = 0;
   const jobWriteQueues = new Map();
   const followUpCooldowns = new Map();
   const incompleteJobIds = new Set();   // ใบงานที่ในเครื่องยังไม่มีรูปครบ (รับมาแบบย่อ) ต้องโหลดเต็มอีกครั้ง
@@ -9132,6 +9134,7 @@
     if (isLocalImageData(msgData.image)) chatMedia.set(msgData.image, 'media');
     if (isLocalImageData(msgData.avatar)) chatMedia.set(msgData.avatar, 'avatars');
     const chatUpload = chatMedia.size ? uploadMediaMap(chatMedia) : Promise.resolve(new Map());
+    chatSendsInFlight++;
     withDbRetry(async () => {
       const urlMap = await chatUpload;
       if (urlMap.has(msgData.image)) msgData.image = urlMap.get(msgData.image);
@@ -9151,7 +9154,7 @@
         }
         if (hasHeavyImage) broadcastEvent('chat_media_ready', { msgId });
       }
-    });
+    }).finally(() => { chatSendsInFlight = Math.max(0, chatSendsInFlight - 1); });
   }
 
   // วาดเฉพาะข้อความที่เพิ่มหรือเปลี่ยน ข้อความเดิมใช้ของเดิม (เดิมสร้างใหม่ทั้งกล่องทุกครั้งที่มีข้อความเข้า)
@@ -10686,7 +10689,7 @@
   async function reloadForNewVersion() {
     if (jtUpdate.reloading) return;
     jtUpdate.reloading = true;
-    const sending = () => pendingWriteOps.size > 0 || activeCompressions > 0 || isResettingInProgress;
+    const sending = () => pendingWriteOps.size > 0 || activeCompressions > 0 || chatSendsInFlight > 0 || isResettingInProgress;
     try {
       // กำลังส่งใบงาน/แชท/รูปอยู่: รอให้เสร็จก่อน (iPhone ไม่ถามก่อนออกจากหน้า งานที่ส่งค้างจะหาย)
       const waitUntil = Date.now() + 60000;

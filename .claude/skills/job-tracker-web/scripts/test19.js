@@ -42,6 +42,11 @@ function record(name, ok, info = '') {
     if (site.pageDelay && route.request().resourceType() !== 'document') await new Promise(r => setTimeout(r, site.pageDelay));
     return route.fallback();
   });
+  // a chat message that is slow to save (slow hall Wi-Fi)
+  await ctx.route('**/rest/v1/chat_messages*', async (route) => {
+    if (site.chatDelay && route.request().method() === 'POST') await new Promise(r => setTimeout(r, site.chatDelay));
+    return route.fallback();
+  });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(mock.APP_ORIGIN + '/');
@@ -202,6 +207,36 @@ function record(name, ok, info = '') {
   const falseBar = await barShown();
   site.hang = false;
   record('a version check with no answer gives up within 15 s, without using an old saved answer', sent13 === 1 && busy13 === true && stuck === false && navs13 === 0 && !falseBar, `banner ${falseBar}, reloads ${navs13}, asked ${sent13}, checking after 1 s: ${busy13}, after 17 s: ${stuck}`);
+
+  // 14) a chat message is still being saved when "reload" is tapped: it waits, the message is kept, then it reloads
+  await page.waitForSelector('#appScreen:not(.hidden)');
+  await page.waitForTimeout(1500);
+  site.chatDelay = 4000;
+  await page.evaluate(() => { jtUpdate.found = 'abcdef123456'; showUpdateBar(); });
+  await page.waitForTimeout(600);
+  // the photo upload before the save is slow: the save starts 4 s later (as with a photo on slow Wi-Fi)
+  await page.evaluate(() => {
+    const real = withDbRetry;
+    withDbRetry = async (fn) => { await new Promise(r => setTimeout(r, 4000)); return real(fn); };
+    document.getElementById('chatInput').value = 'แชทระหว่างโหลดใหม่'; sendChatMessage();
+    withDbRetry = real;
+  });
+  await page.waitForTimeout(200);
+  let navs14 = 0;
+  const onNav14 = (f) => { if (f === page.mainFrame()) navs14++; };
+  page.on('framenavigated', onNav14);
+  const nav14 = page.waitForNavigation({ waitUntil: 'load', timeout: 20000 }).then(() => true, () => false);
+  await page.tap('#jtUpdateBar .jt-ub-go');
+  await page.waitForTimeout(1500);
+  const wait14 = navs14 === 0 ? await page.evaluate(() => document.querySelector('#jtUpdateBar .jt-ub-go').textContent).catch(() => '') : '';
+  record('a chat message still being saved: "reload" waits for it', navs14 === 0 && /รอส่งงาน/.test(wait14), `reloads ${navs14}, button "${wait14}"`);
+  const reloaded14 = await nav14;
+  site.chatDelay = 0;
+  page.off('framenavigated', onNav14);
+  await page.waitForSelector('#appScreen:not(.hidden)');
+  await page.waitForTimeout(2500);
+  const kept = await page.evaluate(async () => { const { data } = await sb.from('chat_messages').select('id,data'); return (data || []).some(r => r.data && r.data.text === 'แชทระหว่างโหลดใหม่'); });
+  record('…then it reloads, and the chat message was saved', reloaded14 && kept, `reloaded ${reloaded14}, message kept ${kept}`);
 
   record('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();
