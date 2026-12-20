@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="d58dd70094f8" />
+  <meta name="jt-build" content="9a8dccafbf95" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -853,39 +853,67 @@
     .jt-legend b { font-family: inherit; }
     .jt-sheet { margin-top: 0; border-radius: 0; }
 
-    /* ===================== จอคอม 3 คอลัมน์ ===================== */
+    /* ===================== จอคอม 3 คอลัมน์: "ใบงานบนผังฮอลล์" =====================
+       พื้นเป็นตารางจางๆ เหมือนกระดาษผังงาน สีหลักน้ำเงิน ส้มใช้กับ "ล่าช้า" อย่างเดียว
+       ใบงานตรงกลางเป็นใบสั่งงาน (ป้ายบูธแบบเทปพิมพ์ฉลาก เส้นปรุคั่นแชท ตราประทับตอนปิดงาน) คอลัมน์ขวามีหน้าปัดเข็มงานวันนี้ */
+    .jt-stamp, .jt-chat-empty { display: none; }
     @media (min-width: 1280px) {
-      :root { --dn-w: 76px; --d-pad: 20px; --d-top: 124px; --c1: 360px; --c3: 332px; --d-gap: 16px; }
-      #appScreen { padding-left: var(--dn-w); }
+      :root { --dn-w: 76px; --d-pad: 20px; --d-top: 112px; --c1: 360px; --c3: 320px; --d-gap: 16px;
+        --dk-canvas: #F3F5F8; --dk-line: #DCE3EC; --dk-line2: #C8D2DF; --dk-ink: #172030; --dk-muted: #566479; --dk-blue: #1D5FE0; --dk-wash: #EDF3FE;
+        --dk-wait: #B45309; --dk-wait-s: #FEF3C7; --dk-doing: #263244; --dk-doing-s: #E8EDF3; --dk-late: #C2410C; --dk-late-s: #FFEDD5; --dk-late-x: #EA580C;
+        --dk-done: #0E7A47; --dk-done-s: #E7F5EC; --dk-cancel: #BE123C; --dk-cancel-s: #FFE4E6; }
+      body { background-color: var(--dk-canvas); color: var(--dk-ink);
+        background-image: linear-gradient(rgba(200, 210, 223, .38) 1px, transparent 1px), linear-gradient(90deg, rgba(200, 210, 223, .38) 1px, transparent 1px);
+        background-size: 40px 40px; background-position: -1px -1px; }
+      #appScreen { padding-left: var(--dn-w); background: transparent; }
+      #appHero.jt-hero { background: transparent; }
 
       /* เมนูไอคอนซ้าย */
       #deskNav { position: fixed; z-index: 36; left: 0; top: 0; bottom: 0; width: var(--dn-w); display: flex; flex-direction: column;
-        align-items: center; gap: 6px; padding: 18px 0 16px; background: var(--bg); }
-      .dn-logo { width: 40px; height: 40px; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center; margin-bottom: 16px; }
-      .dn-btn { position: relative; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: #8C8C88; }
-      .dn-btn:hover { background: #EBEBE9; color: #111; }
-      .dn-btn.is-active { background: #fff; color: #111; box-shadow: 0 0 0 1px var(--hair), 0 1px 3px rgba(17, 17, 17, .06); }
-      .dn-badge { position: absolute; top: 3px; right: 3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
-        background: var(--accent); color: #fff; font-size: 10px; font-weight: 600; line-height: 17px; text-align: center; }
+        align-items: center; gap: 6px; padding: 18px 0 16px; background: #E9EEF5; border-right: 1px solid var(--dk-line); }
+      .dn-logo { width: 40px; height: 40px; border-radius: 12px; background: var(--dk-blue); color: #fff; display: grid; place-items: center; margin-bottom: 16px;
+        box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
+      .dn-btn { position: relative; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; color: #6A778B; }
+      .dn-btn:hover { background: #DFE6EF; color: var(--dk-ink); }
+      .dn-btn.is-active { background: #fff; color: var(--dk-blue); box-shadow: 0 0 0 1px var(--dk-line); }
+      .dn-badge { position: absolute; top: 3px; right: 3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 6px;
+        background: var(--dk-blue); color: #fff; font-size: 10px; font-weight: 600; line-height: 17px; text-align: center; }
       .dn-space { flex: 1; }
-      .dn-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; margin-bottom: 4px; box-shadow: 0 0 0 1px var(--hair); }
+      .dn-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; margin-bottom: 4px; box-shadow: 0 0 0 1px var(--dk-line); }
 
-      /* หัวเว็บ: แถวเส้นทาง (เล็ก) + หัวข้อใหญ่ + ปุ่มด้านขวา */
+      /* หัวเว็บ: แถวเส้นทาง (เล็ก) + หัวข้อใหญ่กับปุ่มนับงานวันนี้ + ปุ่มด้านขวา */
       #appHero { height: var(--d-top); overflow: visible; }
       #appHero > .relative { max-width: none; margin: 0; height: 100%; padding: 14px var(--d-pad) 0 !important; display: grid;
         grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; column-gap: 16px; }
       #appHero > .relative > .ha:first-child { grid-column: 1 / -1; }
       #appHero .jt-logo, #currentUserDisplay, #headerUserAvatar, #headerUserAvatar + button { display: none; }
-      #appHero h1 { font-size: 13px !important; font-weight: 400; color: var(--ink-muted); }
-      #appHero h1::after { content: ' / ใบงาน'; color: #111; }
+      #appHero h1 { font-size: 13px !important; font-weight: 400; color: var(--dk-muted); }
+      #appHero h1::after { content: ' / ใบงาน'; color: var(--dk-ink); }
       #heroToday { display: none; }
-      #deskTitleRow { display: block; align-self: center; margin: 0; min-width: 0; }
-      .jt-desk-title { font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; color: #111; }
-      .jt-desk-sub { margin-top: 4px; font-size: 14px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #deskTitleRow { display: flex; align-items: center; gap: 18px; align-self: center; margin: 0; min-width: 0; }
+      .jt-desk-title { font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.015em; color: var(--dk-ink); }
+      .jt-desk-sub { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; min-width: 0; font-size: 14px; color: var(--dk-muted); white-space: nowrap; }
+      .ds-total { margin-right: 6px; }
+      .ds-total b { color: var(--dk-ink); font: 600 15px var(--mono); }
+      .ds-stub { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; font-size: 13px; font-weight: 500;
+        background: #fff; border: 1px solid var(--dk-line); color: var(--dk-ink); box-shadow: 0 1px 0 rgba(23, 32, 48, .06); }
+      .ds-stub:hover { border-color: var(--dk-line2); }
+      .ds-stub b { font: 600 13px var(--mono); }
+      .ds-stub i { width: 7px; height: 7px; border-radius: 2px; }
+      .ds-stub.is-wait i { background: var(--dk-wait); }
+      .ds-stub.is-doing i { background: var(--dk-doing); }
+      .ds-stub.is-done i { background: var(--dk-done); }
+      .ds-stub.is-late { background: var(--dk-late); border-color: var(--dk-late); color: #fff; }
+      .ds-stub.is-late i { background: #fff; }
       #heroBtnRow { margin: 0; align-self: center; justify-content: flex-end; flex-wrap: nowrap; }
       #heroBtnRow > button:not(#deskNewJobBtn):not(#btnResetJobs) { display: none !important; }
       #heroBtnRow .jt-hbtn { min-height: 40px; padding: 8px 16px; }
       #deskNewJobBtn { display: inline-flex; }
+      /* ปุ่มบนหัวเว็บ: ขอบชัด มีเงาล่างเหมือนปุ่มกดจริง กดแล้วยุบลง */
+      .jt-hbtn { border-radius: 8px; border-color: var(--dk-line2); box-shadow: 0 2px 0 rgba(23, 32, 48, .10); }
+      .jt-hbtn.is-primary { background: var(--dk-blue); border-color: var(--dk-blue); box-shadow: 0 2px 0 #12409E; }
+      .jt-hbtn.is-primary:hover { background: #1A55CC; }
+      .jt-hbtn:active { translate: 0 1px; box-shadow: 0 1px 0 rgba(23, 32, 48, .10); }
 
       /* เนื้อหา: 3 คอลัมน์ สูงเต็มจอ แต่ละคอลัมน์เลื่อนในตัวเอง */
       #appScreen main.jt-sheet { margin: 0; background: transparent; z-index: auto; }
@@ -896,107 +924,231 @@
         grid-template-columns: var(--c1) minmax(0, 1fr) var(--c3); grid-template-rows: auto auto minmax(0, 1fr);
         grid-template-areas: "head thread info" "filt thread info" "list thread info";
         gap: 0 var(--d-gap); align-items: stretch; height: calc(100vh - var(--d-top) - var(--d-pad)); }
-      #appScreen main > div > .grid::before { content: ''; grid-column: 1; grid-row: 1 / 4; background: #fff; border: 1px solid var(--hair); border-radius: 24px; }
+      #appScreen main > div > .grid::before { content: ''; grid-column: 1; grid-row: 1 / 4; background: #fff; border: 1px solid var(--dk-line); border-radius: 14px;
+        box-shadow: 0 1px 0 rgba(23, 32, 48, .04); }
       #appScreen main > div > .grid > div.flex-col, #jobsSection { display: contents; }
 
-      /* คอลัมน์ซ้าย */
-      #jobsHead { grid-area: head; z-index: 1; margin: 0; padding: 18px 18px 12px; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
-      #listTitle { font-size: 16px !important; font-weight: 600 !important; }
+      /* คอลัมน์ซ้าย: หัวข้อ + ค้นหา */
+      #jobsHead { grid-area: head; z-index: 1; margin: 0; padding: 16px 16px 10px; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; }
+      #listTitle { font-size: 15px !important; font-weight: 600 !important; }
+      #filteredCountBadge { border-radius: 6px; font-family: var(--mono); border-color: var(--dk-line); }
       #jobsHead > .relative { width: 100%; }
-      #kpiSection { grid-area: filt; z-index: 1; min-width: 0; padding: 0 14px 6px; }
-      #deskIndex { grid-area: list; z-index: 1; display: block; min-height: 0; overflow-y: auto; padding: 0 10px 12px; overscroll-behavior: contain; }
-      .di-label { padding: 12px 8px 6px; font-size: 12px; color: var(--ink-muted); }
-      .di-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; text-align: left; }
-      .di-row:hover { background: #F7F7F5; }
-      .di-row.is-sel { background: #F1F1EF; }
-      .di-av { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; padding: 0 3px;
-        font: 600 12px/1.05 var(--mono); color: #111; text-align: center; word-break: break-all; }
-      .di-av.is-ink { background: #111; color: #fff; }
+      #searchInput { border-radius: 8px; background: var(--dk-canvas); border-color: var(--dk-line); }
+      #searchInput:focus { background: #fff; }
+      #searchInput:placeholder-shown + button { display: none; }
+      .jt-kbd { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px;
+        border: 1px solid var(--dk-line2); border-bottom-width: 2px; background: #fff; font: 600 11px/17px var(--mono); color: var(--dk-muted); text-align: center; pointer-events: none; }
+      #searchInput:placeholder-shown ~ .jt-kbd { display: block; }
+      #searchInput:focus ~ .jt-kbd { display: none; }
+
+      /* ตัวกรอง: แถวสถานะ 6 ช่องติดกัน (ตัวเลขบน คำสั้นล่าง) + แถวประเภทงาน */
+      #kpiSection { grid-area: filt; z-index: 1; min-width: 0; padding: 0 16px 8px; }
+      #categoryCards.jt-chips { display: block; overflow: visible; padding: 0; background: none; border-radius: 0; }
+      .fk-st { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--dk-line); border-radius: 8px; overflow: hidden; background: var(--dk-canvas); }
+      .fk-st .glass-category-tile { min-width: 0; padding: 7px 2px 6px; border-radius: 0; display: flex; flex-direction: column; align-items: center; gap: 1px;
+        background: transparent; border-left: 1px solid var(--dk-line); font-size: 11.5px; font-weight: 500; color: var(--dk-muted); white-space: nowrap; }
+      .fk-st .glass-category-tile:first-child { border-left: 0; }
+      .fk-st .glass-category-tile:focus-visible { outline-offset: -2px; }
+      .fk-st .glass-category-tile:hover { background: #fff; }
+      .fk-st .jt-count { font: 600 16px/1.1 var(--mono); color: var(--dk-ink); }
+      .fk-st .is-late:not(.is-zero) .jt-count { color: var(--dk-late); }
+      .fk-st .is-zero .jt-count { color: var(--dk-muted); font-weight: 500; }
+      .fk-st .glass-category-tile.is-active { background: var(--dk-wash); color: var(--dk-blue); box-shadow: inset 0 -2px 0 var(--dk-blue); }
+      .fk-st .glass-category-tile.is-active .jt-count { color: var(--dk-blue); }
+      .fk-ty { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 5px; margin-top: 8px; }
+      .fk-lab { margin-right: 2px; font-size: 11.5px; color: var(--dk-muted); }
+      .fk-ty .glass-category-tile { min-height: 26px; padding: 0 6px; display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 5px; border-radius: 6px;
+        border: 1px solid var(--dk-line); background: #fff; font-size: 12px; font-weight: 500; color: var(--dk-ink); white-space: nowrap; }
+      .fk-ty .glass-category-tile:hover { border-color: var(--dk-line2); }
+      .fk-ty .jt-count { font: 600 11px var(--mono); color: var(--dk-muted); }
+      .fk-ty .glass-category-tile.is-active { border-color: var(--dk-blue); background: var(--dk-wash); color: var(--dk-blue); }
+      /* จอสัมผัสขนาดคอม: ตัวนับบนหัวและปุ่มประเภทงานกดง่าย (พื้นที่กดสูงอย่างน้อย 44px) */
+      @media (pointer: coarse) {
+        .ds-stub { position: relative; z-index: 2; }
+        .ds-stub::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 46px; translate: 0 -50%; }
+        .fk-ty .glass-category-tile { min-height: 44px; }
+      }
+
+      /* คอลัมน์ซ้าย: รายการใบงาน (แถวคั่นเส้นบาง แถวที่เลือก = พื้นฟ้า + กรอบน้ำเงิน งานช้า = แถบลายเตือนที่ขอบ) */
+      #deskIndex { grid-area: list; z-index: 1; display: block; min-height: 0; overflow-y: auto; padding: 0 8px 12px; overscroll-behavior: contain; }
+      .di-label { display: none; }
+      .di-row { position: relative; width: 100%; display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 8px; text-align: left; }
+      .di-row + .di-row::before, #deskIndexList > .di-label + .di-row::before { content: ''; position: absolute; left: 62px; right: 10px; top: 0; border-top: 1px solid #EDF1F6; }
+      .di-row:hover { background-color: #F6F8FB; }
+      .di-row.is-sel { background-color: var(--dk-wash); box-shadow: inset 0 0 0 1.5px var(--dk-blue); }
+      .di-row.is-sel::before, .di-row.is-sel + .di-row::before { display: none; }
+      body.dk-chat #deskIndexList .di-row.is-sel { background-color: transparent; box-shadow: inset 0 0 0 1px var(--dk-line2); }
+      .di-row.is-late { background-image: repeating-linear-gradient(135deg, var(--dk-late-x) 0 5px, #fff 5px 10px); background-size: 4px calc(100% - 12px); background-position: 0 6px; background-repeat: no-repeat; }
+      .di-av { flex: none; width: 42px; height: 34px; border-radius: 6px; display: grid; place-items: center; overflow: hidden; padding: 0 3px;
+        background: var(--cat, #EEF2F7); box-shadow: inset 0 0 0 1px rgba(23, 32, 48, .08), 0 1px 0 rgba(23, 32, 48, .06);
+        font: 600 12px/1 var(--mono); color: var(--dk-ink); text-align: center; word-break: break-all; }
+      .di-av.is-ink { width: 38px; height: 38px; border-radius: 50%; background: var(--dk-ink); color: #fff; }
+      .di-row.is-done .di-av, .di-row.is-cancel .di-av { filter: saturate(.4); opacity: .8; }
       .di-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
       .di-top, .di-bot { display: flex; align-items: center; gap: 8px; min-width: 0; }
-      .di-top b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .di-top time { flex: none; font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-      .di-prev { flex: 1; min-width: 0; font-size: 13px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .di-tag { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-      .di-tag.is-wait { background: #FFF1EA; color: #B8410F; }
-      .di-tag.is-doing { background: #F1F1EF; color: #111; }
-      .di-tag.is-late { background: var(--accent); color: #fff; }
-      .di-tag.is-done { background: #E7F5EC; color: #0E7A47; }
-      .di-tag.is-cancel { background: #F1F1EF; color: #8C8C88; }
-      .di-unread { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff;
-        font-size: 11px; font-weight: 600; line-height: 20px; text-align: center; }
-      .di-empty { padding: 28px 10px; text-align: center; font-size: 13px; color: var(--ink-muted); }
+      .di-top b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--dk-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .di-row.is-cancel .di-top b { text-decoration: line-through; color: var(--dk-muted); }
+      .di-top time { flex: none; font: 500 11.5px var(--mono); color: var(--dk-muted); }
+      .di-age { flex: none; font: 600 11.5px var(--mono); color: var(--dk-muted); }
+      .di-age:empty { display: none; }
+      .di-age.is-late { color: var(--dk-late); }
+      .di-prev { flex: 1; min-width: 0; font-size: 12.5px; color: var(--dk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .di-unread { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 6px; background: var(--dk-blue); color: #fff;
+        font: 600 11px/20px var(--mono); text-align: center; }
+      .di-empty { padding: 28px 10px; text-align: center; font-size: 13px; color: var(--dk-muted); }
+      /* ป้ายสถานะ: มีสวิตช์เล็กๆ ในป้าย ปุ่มสวิตช์อยู่ 3 ระดับ รอรับ = ล่าง / กำลังทำ = กลาง / ปิดแล้ว = บน (ล่าช้า = เอียง) */
+      .di-st { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px 0 5px; border-radius: 5px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+      .di-st.is-wait { background: var(--dk-wait-s); color: var(--dk-wait); }
+      .di-st.is-doing { background: var(--dk-doing-s); color: var(--dk-doing); }
+      .di-st.is-late { background: var(--dk-late); color: #fff; }
+      .di-st.is-done { background: var(--dk-done-s); color: var(--dk-done); }
+      .di-st.is-cancel { background: var(--dk-cancel-s); color: var(--dk-cancel); }
+      .di-sw { position: relative; flex: none; width: 6px; height: 12px; border-radius: 2px; background: rgba(0, 0, 0, .14); }
+      .di-sw > i { position: absolute; left: -1px; bottom: 0; width: 8px; height: 5px; border-radius: 1.5px; background: currentColor; }
+      .is-doing > .di-sw > i, .is-late > .di-sw > i, .is-cancel > .di-sw > i { bottom: 3.5px; }
+      .is-done > .di-sw > i { bottom: 7px; }
+      .is-cancel > .di-sw > i { opacity: .6; scale: .6 1; }
+      .is-late > .di-sw { background: rgba(255, 255, 255, .35); }
+      .is-late > .di-sw > i { rotate: -35deg; }
 
-      /* คอลัมน์กลาง: ใบงานที่เลือกเต็มคอลัมน์ (ใบอื่นซ่อน) */
+      /* คอลัมน์กลาง: ใบสั่งงานที่เลือกเต็มคอลัมน์ (ใบอื่นซ่อน) */
       /* contain: size = ความสูงของเนื้อหาไม่ดันแถวของคอลัมน์ซ้าย คอลัมน์นี้สูงเท่าพื้นที่เสมอ */
       #jobsList { grid-area: thread; display: block; min-height: 0; overflow: hidden; contain: size; }
       #jobsList > [data-job-card]:not(.is-open), #jobsList > [data-leaving] { display: none !important; }
       #jobsList > :not([data-job-card]) { margin-bottom: 12px; }
-      #jobsList > .job-slot.is-open { height: 100%; border-radius: 24px; }
+      #jobsList > .job-slot.is-open { height: 100%; border-radius: 10px 10px 16px 16px; }
       #jobsList > .is-open .swipe-reveal, #jobsList > .is-open .jt-swipe-hint { display: none; }
       #jobsList > .is-open > .glass-ticket-card { height: 100%; display: flex; flex-direction: column; padding: 0 !important; overflow-x: hidden; overflow-y: auto;
-        content-visibility: visible; border-radius: 24px; box-shadow: none; transform: none; }
+        content-visibility: visible; border-radius: 10px 10px 16px 16px; border: 1px solid var(--dk-line2); transform: none;
+        box-shadow: 0 1px 0 rgba(23, 32, 48, .05), 0 18px 30px -26px rgba(23, 32, 48, .45); }
       #jobsList > .is-open > .glass-ticket-card > [data-rail] { display: none; }
-      #jobsList > .is-open > .glass-ticket-card > .items-start.gap-3 { position: sticky; top: 0; z-index: 2; margin: 0 !important; padding: 18px 22px 16px; background: #fff; border-bottom: 1px solid var(--hair); }
-      #jobsList > .is-open > .glass-ticket-card > p.whitespace-pre-line { align-self: flex-start; max-width: 82%; margin: 20px 22px 10px !important; padding: 12px 16px;
-        background: #F2F2F0; border-radius: 18px 18px 18px 6px; font-size: 15px; }
+      #jobsList > .is-open > .glass-ticket-card > .items-start.gap-3 { position: sticky; top: 0; z-index: 2; margin: 0 !important; padding: 16px 22px 14px;
+        background: #F7F9FB; border-bottom: 1px solid var(--dk-line); }
+      /* ป้ายบูธแบบเทปพิมพ์ฉลาก */
+      #jobsList > .is-open [data-booth-history] { min-width: 64px; padding: 7px 12px 8px; border-radius: 5px; background: var(--dk-ink) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -2px 0 rgba(0, 0, 0, .4), 0 2px 0 rgba(23, 32, 48, .15); }
+      #jobsList > .is-open [data-booth-history] .theme-muted { margin-bottom: 2px; color: #A8B5C8; letter-spacing: .04em; }
+      #jobsList > .is-open [data-booth-history] .jt-booth-num { color: #fff; font-family: var(--mono); letter-spacing: .04em; text-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
+      #jobsList > .is-open .jt-st, #jobsList > .is-open .glass-ticket-card .rounded-full.text-xs { border-radius: 5px !important; }
+      #jobsList > .is-open .jt-st-wait { background: var(--dk-wait-s); color: var(--dk-wait); }
+      #jobsList > .is-open .jt-st-late { background: var(--dk-late-x); color: #fff; }
+      #jobsList > .is-open .jt-st-late::before { background: #fff; }
+      #jobsList > .is-open [data-timer-base] { border-radius: 5px; font-family: var(--mono); }
+      #jobsList > .is-open [data-timer-base].bg-rose-50 { background: var(--dk-late-s) !important; color: var(--dk-late) !important; }
+      /* รายละเอียดงาน: เขียนบนบรรทัดแบบฟอร์ม */
+      #jobsList > .is-open > .glass-ticket-card > p.whitespace-pre-line { position: relative; align-self: stretch; max-width: none; margin: 18px 22px 12px !important; padding: 22px 0 10px;
+        background: linear-gradient(transparent calc(100% - 1px), var(--dk-line) 1px); border-radius: 0; font-size: 16px; line-height: 1.6; color: var(--dk-ink); }
+      #jobsList > .is-open > .glass-ticket-card > p.whitespace-pre-line::before { content: 'รายละเอียดงาน'; position: absolute; left: 0; top: 0; font-size: 11.5px; color: var(--dk-muted); }
       #jobsList > .is-open > .glass-ticket-card > .flex-wrap.gap-2, #jobsList > .is-open > .glass-ticket-card > p.text-xs,
       #jobsList > .is-open > .glass-ticket-card > div.p-3 { margin-left: 22px; margin-right: 22px; }
+      /* กล่องปิดงาน/ยกเลิก + ตราประทับ */
+      /* ตราประทับกดลงที่มุมขวาบนของกล่อง (ครึ่งหนึ่งเลยขอบออกไป) บรรทัดหัวเว้นที่ด้านขวาไว้ ตราจึงไม่ทับตัวหนังสือ */
+      #jobsList > .is-open .jt-closebox { position: relative; border-radius: 8px; margin-top: 22px; }
+      #jobsList > .is-open .jt-closebox > .jt-stamp + div { padding-right: 128px; }
+      #jobsList > .is-open .jt-closebox.is-done { background: #F3FAF6; border: 1px solid #CDE9D8; }
+      #jobsList > .is-open .jt-stamp { display: block; position: absolute; right: 18px; top: -16px; padding: 5px 12px; border: 2.5px solid; border-radius: 6px;
+        outline: 1px solid; outline-offset: -6px; font-size: 15px; font-weight: 700; letter-spacing: .02em; transform: rotate(-5deg); opacity: .86;
+        mix-blend-mode: multiply; pointer-events: none; }
+      #jobsList > .is-open .is-done > .jt-stamp { color: var(--dk-done); }
+      #jobsList > .is-open .is-cancel > .jt-stamp { color: var(--dk-cancel); }
+      /* แชทในใบงาน: คั่นด้วยเส้นปรุแบบรอยฉีก */
       #jobsList > .is-open .glass-chat-surface { display: contents; }
-      #jobsList > .is-open .jt-note-head { order: 3; justify-content: center; margin: 12px 22px 0; padding: 0; background: none !important; border: 0; }
+      #jobsList > .is-open .jt-note-head { position: relative; order: 3; justify-content: center; margin: 18px 0 0; padding: 12px 22px 0; background: none !important;
+        border: 0; border-top: 1.5px dashed var(--dk-line2) !important; }
+      #jobsList > .is-open .jt-note-head::before, #jobsList > .is-open .jt-note-head::after { content: ''; position: absolute; top: -9px; width: 16px; height: 16px;
+        border-radius: 50%; background: var(--dk-canvas); border: 1px solid var(--dk-line2); }
+      #jobsList > .is-open .jt-note-head::before { left: -9px; }
+      #jobsList > .is-open .jt-note-head::after { right: -9px; }
       #jobsList > .is-open [data-ticket-chat-id] { order: 4; flex: 1 1 auto; min-height: 160px; max-height: none; padding: 12px 22px; }
+      #jobsList > .is-open [data-ticket-chat-id] .bg-tint-600 { background: var(--dk-blue); }
+      #jobsList > .is-open .jt-chat-empty { order: 4; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+        min-height: 120px; padding: 12px 22px; font-size: 12.5px; color: var(--dk-muted); text-align: center; }
+      #jobsList > .is-open .jt-chat-empty::before { content: ''; width: 22px; height: 22px; margin-bottom: 4px; background: #9AA8BC;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center / contain no-repeat; }
+      #jobsList > .is-open .jt-chat-empty b { font-size: 14px; font-weight: 600; color: var(--dk-ink); }
       #jobsList > .is-open .jt-actions { order: 5; margin: auto 0 0 !important; padding: 12px 22px 0; border-top: 0 !important; justify-content: flex-start; }
-      #jobsList > .is-open .jt-note-pending { order: 6; margin: 10px 22px 0; border: 0; border-radius: 14px; }
-      #jobsList > .is-open .jt-note-bar { order: 7; margin: 10px 22px 18px; padding: 8px; border: 1px solid var(--hair) !important; border-radius: 18px; }
+      #jobsList > .is-open .jt-act { border-radius: 8px !important; border: 1px solid #CBD5E1; box-shadow: 0 1px 0 rgba(23, 32, 48, .10); }
+      #jobsList > .is-open .jt-act.bg-tint-600 { background: var(--dk-blue); border-color: var(--dk-blue); box-shadow: 0 2px 0 #12409E; }
+      #jobsList > .is-open .jt-note-pending { order: 6; margin: 10px 22px 0; border: 0; border-radius: 10px; }
+      #jobsList > .is-open .jt-note-bar { order: 7; margin: 10px 22px 18px; padding: 8px; border: 1px solid var(--dk-line2) !important; border-radius: 10px; }
       #jobsList > .is-open .jt-note-bar input { background: transparent; }
+      #jobsList > .is-open .jt-note-bar .bg-tint-600 { background: var(--dk-blue); }
 
-      /* คอลัมน์ขวา */
+      /* คอลัมน์ขวา: หน้าปัดงานวันนี้ + ใบงานที่เลือก */
       #glassyStatsSection { grid-area: info; display: block; order: 0 !important; min-height: 0; overflow-y: auto; overscroll-behavior: contain; contain: size;
-        background: #fff; border: 1px solid var(--hair); border-radius: 24px; padding: 22px 20px; }
+        background: #fff; border: 1px solid var(--dk-line); border-radius: 14px; padding: 18px; }
       body.chat-open #glassyStatsSection { order: 0; }
       #deskInfo { display: block; }
-      #glassyKpiGrid { margin-top: 4px; padding: 16px 0 0; border: 0; border-top: 1px solid var(--hair); border-radius: 0; box-shadow: none; }
-      .dinf-head { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-bottom: 16px; text-align: center; }
-      .dinf-av { width: 64px; height: 64px; margin-bottom: 8px; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center;
-        padding: 0 5px; font: 600 15px/1.05 var(--mono); word-break: break-all; }
-      .dinf-head b { font-size: 17px; font-weight: 600; }
-      .dinf-head small { font-size: 13px; color: var(--ink-muted); }
-      .dinf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
-      .dinf-tiles button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px;
-        background: #F5F5F3; color: #111; font-size: 12px; font-weight: 500; }
-      .dinf-tiles button:hover { background: #EDEDEB; }
-      .dinf-tiles button:disabled { opacity: .4; }
-      .dinf-sec { padding: 16px 0; border-bottom: 1px solid var(--hair); }
+      #glassyKpiGrid { margin-top: 4px; padding: 16px 0 0; border: 0; border-radius: 0; box-shadow: none; }
       .dinf-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
-      .dinf-h span { font-size: 14px; font-weight: 600; }
-      .dinf-h small { font-size: 12px; color: var(--ink-muted); }
-      .dinf-prog { padding: 14px 16px; border-radius: 16px; background: #F5F5F3; }
-      .dinf-prog-top { display: flex; align-items: baseline; gap: 6px; }
-      .dinf-prog-top b { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
-      .dinf-prog-top small { font-size: 13px; color: var(--ink-muted); }
-      .dinf-prog-top span { margin-left: auto; font-size: 13px; font-weight: 600; }
-      .dinf-prog i { display: block; height: 6px; margin-top: 10px; border-radius: 999px; background: #E4E4E1; overflow: hidden; }
-      .dinf-prog em { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .6s cubic-bezier(.22, 1, .36, 1); }
-      .dinf-dl { margin-top: 10px; }
-      .dinf-dl div { display: flex; justify-content: space-between; padding: 6px 2px; font-size: 13px; }
-      .dinf-dl dt { color: var(--ink-muted); }
-      .dinf-dl dd { font-weight: 600; font-variant-numeric: tabular-nums; }
-      .dinf-dl dd.is-late { color: var(--accent); }
-      .dinf-person, .dinf-file { display: flex; align-items: center; gap: 10px; padding: 6px 0; min-width: 0; }
+      .dinf-h span { font-size: 13.5px; font-weight: 600; }
+      .dinf-h small { font-size: 12px; color: var(--dk-muted); }
+      .dinf-meter { padding-bottom: 12px; border-bottom: 1px solid var(--dk-line); }
+      .dm { padding: 6px 12px 10px; border: 1px solid var(--dk-line); border-radius: 10px; background: linear-gradient(#FBFCFD, #F3F6F9); box-shadow: inset 0 1px 0 #fff; }
+      .dm-dial { display: block; width: 100%; height: auto; }
+      .dm-track { fill: none; stroke: #E3E8EF; stroke-width: 9; }
+      .dm-arc { fill: none; stroke: var(--dk-blue); stroke-width: 9; transition: stroke-dasharray .56s cubic-bezier(.22, 1, .36, 1); }
+      .dm-ticks line { stroke: #8A96A8; stroke-width: 1; }
+      .dm-ticks line.mj { stroke: var(--dk-ink); stroke-width: 1.6; }
+      .dm-lab text { font: 600 9.5px var(--mono); fill: var(--dk-muted); text-anchor: middle; }
+      .dm-needle { transform-origin: 120px 128px; transform-box: view-box; transition: transform .62s cubic-bezier(.22, 1.18, .38, 1); }
+      .dm-needle line { stroke: var(--dk-ink); stroke-width: 2.2; stroke-linecap: round; }
+      .dm-hub { fill: var(--dk-ink); }
+      .dm-hub2 { fill: #fff; }
+      .dm-sum { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+      .dm-sum b { font: 600 24px var(--mono); color: var(--dk-ink); }
+      .dm-sum span { font-size: 12.5px; color: var(--dk-muted); }
+      .dm-sum em { margin-left: auto; font: 600 14px var(--mono); color: var(--dk-blue); }
+      .dm-read { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+      .dm-read button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; border-radius: 6px; background: #fff; text-align: left;
+        border: 1px solid var(--dk-line); border-top: 2px solid var(--acc, var(--dk-line)); box-shadow: 0 1px 0 rgba(23, 32, 48, .05); }
+      .dm-read button:hover { background: #F6F8FB; }
+      .dm-read .is-wait { --acc: var(--dk-wait); }
+      .dm-read .is-doing { --acc: var(--dk-doing); }
+      .dm-read .is-late { --acc: var(--dk-late-x); }
+      .dm-read span { font-size: 11px; color: var(--dk-muted); }
+      .dm-read b { font: 600 18px/1.1 var(--mono); color: var(--dk-ink); }
+      .dm-read .is-late.is-on { border-color: var(--dk-late-x); background: #FFF7F1; }
+      .dm-read .is-late.is-on b { color: var(--dk-late); }
+      .dinf-job { padding: 14px 0; border-bottom: 1px solid var(--dk-line); }
+      .dinf-jh { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+      .dinf-jh b { display: block; font-size: 14px; }
+      .dinf-jh small { display: block; font-size: 12px; color: var(--dk-muted); }
+      .dinf-jh .di-st { margin-left: auto; }
+      .dinf-dymo { flex: none; padding: 5px 10px 6px; border-radius: 4px; background: var(--dk-ink); color: #fff; font: 600 14px var(--mono); letter-spacing: .05em;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -2px 0 rgba(0, 0, 0, .4); text-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
+      .dinf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .dinf-tiles button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 4px 8px; border-radius: 8px; background: #fff; color: var(--dk-ink);
+        border: 1px solid var(--dk-line2); box-shadow: 0 2px 0 rgba(23, 32, 48, .08); font-size: 12px; font-weight: 500; }
+      .dinf-tiles button:hover { background: #F6F8FB; }
+      .dinf-tiles button:active { translate: 0 1px; box-shadow: 0 1px 0 rgba(23, 32, 48, .08); }
+      .dinf-tiles button:disabled { opacity: .4; }
+      .dinf-sec { padding: 14px 0; border-bottom: 1px solid var(--dk-line); }
+      .dinf-person { display: flex; align-items: center; gap: 10px; padding: 6px 0; min-width: 0; }
       .dinf-pav { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
-      .dinf-pav.is-init { display: grid; place-items: center; background: #EDEDEB; font-size: 14px; font-weight: 600; }
-      .dinf-person b, .dinf-file b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .dinf-person small, .dinf-file small { display: block; font-size: 12px; color: var(--ink-muted); }
-      .dinf-on { font-style: normal; color: #0E7A47; }
-      .dinf-file img { flex: none; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; cursor: pointer; }
-      .dinf-none { font-size: 13px; color: var(--ink-muted); }
+      .dinf-pav.is-init { display: grid; place-items: center; border-radius: 8px; background: #EEF2F7; font-size: 14px; font-weight: 600; }
+      .dinf-person b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .dinf-person small { display: block; font-size: 12px; color: var(--dk-muted); }
+      .dinf-on { font-style: normal; color: var(--dk-done); }
+      .dinf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .dinf-ph { position: relative; margin: 0; aspect-ratio: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px var(--dk-line); }
+      .dinf-ph img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+      .dinf-ph figcaption { position: absolute; left: 4px; bottom: 4px; padding: 0 5px; border-radius: 4px; background: rgba(23, 32, 48, .72); color: #fff; font-size: 10.5px; line-height: 17px; }
+      .dinf-none { font-size: 13px; color: var(--dk-muted); }
 
-      /* แชททีม: เปิดเต็มคอลัมน์กลาง (ปิดแล้วกลับไปที่ใบงาน) */
+      /* แชททีม: เปิดเต็มคอลัมน์กลาง (ปิดแล้วกลับไปที่ใบงาน) ข้อความของเราสีน้ำเงิน คำเตือนงานช้าเป็นการ์ดขาวขอบส้ม */
       #lineChatWidget { top: var(--d-top); bottom: var(--d-pad); left: calc(var(--dn-w) + var(--d-pad) + var(--c1) + var(--d-gap));
-        right: calc(var(--d-pad) + var(--c3) + var(--d-gap)); width: auto; z-index: 30; border-radius: 24px; box-shadow: none; }
+        right: calc(var(--d-pad) + var(--c3) + var(--d-gap)); width: auto; z-index: 30; border-radius: 14px; border-color: var(--dk-line2); box-shadow: none; }
       #lineChatWidget.chat-collapsed { display: none; }
       #lineChatBody { flex: 1 1 auto; height: auto; min-height: 0; }
       body.chat-open #jobsList { visibility: hidden; }
+      #chatMessagesBox .bg-tint-600, #lineChatBody button.bg-tint-600 { background: var(--dk-blue) !important; }
+      #chatMessagesBox .jt-bot-card { --on-night: var(--dk-ink); --on-night-muted: var(--dk-muted); border-radius: 4px 10px 10px 10px; background: #fff;
+        border: 1px solid #F3C9B5; box-shadow: inset 3px 0 0 var(--dk-late-x), 0 1px 0 rgba(23, 32, 48, .06); }
+      #chatMessagesBox .jt-bot-card::after { display: none; }
+      #chatMessagesBox .jt-bot-card .bg-white { border: 1px solid #CBD5E1; }
+      #chatMessagesBox .bg-\[\#0E1526\] { background: var(--dk-late-s) !important; color: var(--dk-late) !important; }
 
       /* ส่งใบงานใหม่: หน้าต่างลอยกลางจอ (กดปุ่ม "ส่งใบงานใหม่") */
       #createJobSection:not(.is-desk-open) { display: none !important; }
@@ -1006,26 +1158,27 @@
       #deskScrim { position: fixed; inset: 0; z-index: 40; background: rgba(17, 17, 17, .28); }
       body.desk-composer #deskScrim { display: block; }
       #composerCloseBtn { display: grid; place-items: center; width: 36px; height: 36px; margin-left: 4px; border-radius: 50%; background: #F1F1EF; color: #111; font-size: 20px; line-height: 1; }
-      /* เมนูซ้าย: พื้นขาวของปุ่มที่เลือกเป็นชิ้นเดียว เลื่อนไปหาปุ่มที่กด */
-      #deskNav .dn-pill { position: absolute; left: calc(50% - 22px); top: 0; width: 44px; height: 44px; border-radius: 14px; background: #fff;
-        box-shadow: 0 0 0 1px var(--hair), 0 1px 3px rgba(17, 17, 17, .06); pointer-events: none;
+      /* เมนูซ้าย: ขีดน้ำเงินด้านซ้ายเลื่อนไปหาปุ่มที่เลือก */
+      #deskNav .dn-pill { position: absolute; left: 0; top: 0; width: 3px; height: 28px; margin-top: 8px; border-radius: 0 3px 3px 0; background: var(--dk-blue); pointer-events: none;
         transition: transform .5s cubic-bezier(.34, 1.4, .64, 1), opacity .2s ease; }
       #deskNav.has-pill .dn-btn { z-index: 1; }
-      #deskNav.has-pill .dn-btn.is-active, #deskNav.has-pill .dn-btn.is-active:hover { background: transparent; box-shadow: none; }
     }
 
     /* ===================== ลูกเล่นการเคลื่อนไหวทั้งเว็บ (ตกแต่งเท่านั้น สคริปต์อยู่ที่ jtWatchPopups) ===================== */
     /* ป๊อปอัปที่กำลังปิด: ยังเห็นอีกครู่ขณะจางหาย แต่กดทะลุได้ และสคริปต์ถือว่าปิดแล้ว (.hidden ยังอยู่) */
     .hidden.jt-closing { display: flex !important; pointer-events: none !important; }
     .jt-closing > *, .jt-closing > .glass-panel { animation: none !important; }
-    .di-row, .dn-btn { transition: background-color .18s ease, color .18s ease; }
+    .dn-btn { transition: background-color .18s ease, color .18s ease; }
+    .di-row { transition: background-color .14s ease, box-shadow .14s ease; }
     /* ชี้เมาส์: ปุ่มลอยขึ้นนิดหนึ่ง รูปวงกลมในรายการขยายเล็กน้อย */
     .jt-hbtn, .dinf-tiles button { transition: background-color .18s ease, color .18s ease, translate .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease; }
-    .di-av, .dinf-pav, .dinf-av { transition: scale .35s cubic-bezier(.34, 1.56, .64, 1); }
+    .di-av, .dinf-pav { transition: scale .35s cubic-bezier(.34, 1.56, .64, 1); }
+    /* ปุ่มบนหัวเว็บลอยขึ้นเฉพาะจอเล็กกว่าคอม (จอคอมใช้ปุ่มแบบกดยุบ มีเงาขอบล่างคงที่) */
+    @media (hover: hover) and (max-width: 1279px) {
+      .jt-hbtn:hover { translate: 0 -2px; box-shadow: 0 8px 18px -10px rgba(17, 17, 17, .35); }
+    }
     @media (hover: hover) {
-      .jt-hbtn:hover, .dinf-tiles button:hover:not(:disabled) { translate: 0 -2px; box-shadow: 0 8px 18px -10px rgba(17, 17, 17, .35); }
       .di-row:hover .di-av, .dinf-person:hover .dinf-pav { scale: 1.08; }
-      .dinf-head:hover .dinf-av { scale: 1.05; }
     }
     /* จุดเขียว "ออนไลน์" มีคลื่นกระจายออกเบาๆ */
     #onlineUsersList .bg-emerald-400 { position: relative; }
@@ -1066,7 +1219,7 @@
       .jt-done::after { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .di-row, .dn-btn, .jt-hbtn, .dinf-tiles button, .di-av, .dinf-pav, .dinf-av, #deskNav .dn-pill { transition: none !important; }
+      .di-row, .dn-btn, .jt-hbtn, .dinf-tiles button, .di-av, .dinf-pav, #deskNav .dn-pill, .dm-needle, .dm-arc { transition: none !important; }
       .jt-hbtn:hover, .dinf-tiles button:hover { translate: none !important; }
       #onlineUsersList .bg-emerald-400::after { animation: none; display: none; }
     }
@@ -1436,7 +1589,7 @@
       <!-- จอคอม: หัวข้อใหญ่ + สรุปสั้นๆ แบบเว็บตัวอย่าง (ข้อความเติมโดย renderDeskSub) -->
       <div id="deskTitleRow" class="ha jt-desk-only">
         <h2 class="jt-desk-title">ใบงาน</h2>
-        <p id="deskSub" class="jt-desk-sub"></p>
+        <div id="deskSub" class="jt-desk-sub" role="group" aria-label="งานวันนี้"></div>
       </div>
 
       <!-- แถบปุ่ม: จอใหญ่แสดงครบ / มือถือ เมนูหลักย้ายไปแถบล่าง เหลือปุ่มเต็มจอและรีเซ็ต -->
@@ -1575,6 +1728,7 @@
               <span class="absolute left-3 inset-y-0 flex items-center pointer-events-none theme-muted"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
               <input id="searchInput" type="text" oninput="debouncedRenderJobs()" placeholder="ค้นหาเลขใบงาน, บูธ, รายละเอียด, ชื่อ..." class="w-full pl-9 pr-9 py-2 rounded-2xl bg-white border border-tint-100 text-base sm:text-sm outline-none focus:ring-2 focus:ring-tint-500/40 transition" />
               <button type="button" aria-label="ล้างคำค้นหา" onclick="document.getElementById('searchInput').value=''; scheduleRenderJobs(true);" class="absolute right-0 inset-y-0 w-11 flex items-center justify-center text-sm theme-muted hover:text-slate-900">✕</button>
+              <kbd class="jt-kbd jt-desk-only" aria-hidden="true" title="กด / เพื่อค้นหา">/</kbd>
             </div>
           </div>
           <!-- จอคอม: รายชื่อใบงานแบบย่อ (คอลัมน์ซ้าย) กดแล้วใบงานเปิดที่คอลัมน์กลาง / แชททีมปักหมุดไว้บนสุด -->
@@ -3847,6 +4001,7 @@
   function renderHeroToday(st) {
     deskStats = st;
     renderDeskSub();
+    deskMeterUpdate();
     const box = document.getElementById('heroToday');
     if (!box) return;
     if (!box.firstElementChild) {
@@ -4487,6 +4642,8 @@
   // ==================== ภาพเคลื่อนไหว (Motion) + ผังบูธ 3 มิติ ====================
   // ทุกอย่างในส่วนนี้เป็นของตกแต่ง: ถ้าไฟล์ Motion/ผังบูธโหลดไม่ได้ หรือเครื่องตั้ง "ลดการเคลื่อนไหว" ไว้ หน้าเว็บทำงานครบเหมือนเดิม
   // เปิด/ปิด "ลดการเคลื่อนไหว" ในเครื่องได้ตลอด (แอปที่ติดตั้งบน iPhone/Android ไม่ต้องเปิดใหม่) จึงอ่านค่าใหม่ทุกครั้งที่เปลี่ยน
+  // ปุ่มวางรูปที่บอกในหน้า: เครื่อง Mac ใช้ ⌘V
+  const JT_PASTE_KEY = /Mac/.test(navigator.platform || '') ? '⌘V' : 'Ctrl+V';
   const JT_REDUCE_MQ = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   let JT_REDUCE = !!(JT_REDUCE_MQ && JT_REDUCE_MQ.matches);
   try { if (JT_REDUCE_MQ) JT_REDUCE_MQ.addEventListener('change', (e) => { JT_REDUCE = e.matches; }); } catch (e) {}
@@ -5279,6 +5436,7 @@
 
   function updateLightweightTimers() {
     const now = Date.now();
+    deskTickAges(now);
     const overdueIds = [];
     document.querySelectorAll('[data-timer-base]').forEach(el => {
       const baseEpoch = Number(el.getAttribute('data-timer-base') || 0);
@@ -5454,7 +5612,7 @@
     const nextFp = computeOnlineFingerprint(onlineUsers);
     if (nextFp === lastOnlineFingerprint) return;
     lastOnlineFingerprint = nextFp;
-    if (currentUser) renderGlassyStats();
+    if (currentUser) { renderGlassyStats(); renderDeskInfo(); }
 
     const container = document.getElementById('onlineUsersList');
     container.innerHTML = onlineUsers.map((u, idx) => {
@@ -7150,7 +7308,10 @@
 
     const box = document.getElementById('categoryCards');
     const before = box ? box.__lastHtml : null;
-    setHtmlIfChanged(box, '<span class="jt-pill" aria-hidden="true"></span>' + categories.map(c => {
+    const desk = isDeskLayout();
+    const order = desk ? deskFilterOrder(categories) : categories;
+    const keepFocus = desk && box && box.contains(document.activeElement) ? document.activeElement.title : '';
+    setHtmlIfChanged(box, desk ? deskFilterHtml(order) : '<span class="jt-pill" aria-hidden="true"></span>' + categories.map(c => {
       const isSelected = selectedFilter === c.name;
       const countCls = isSelected ? 'bg-tint-50 text-tint-700' : (c.alert && c.count > 0 ? 'bg-rose-500 text-white' : 'bg-black/5 text-slate-600');
       return `
@@ -7162,11 +7323,32 @@
         </button>
       `;
     }).join(''));
-    if (box && box.__lastHtml !== before) {
-      scheduleFilterPill(false);
-      rollChangedCounts(box, categories);
+    if (keepFocus && !box.contains(document.activeElement)) {
+      const again = [...box.querySelectorAll('.glass-category-tile')].find(b => b.title === keepFocus);
+      if (again) again.focus({ preventScroll: true });
     }
-    if (box) box.__counts = categories.map(c => c.count);
+    if (box && box.__lastHtml !== before) {
+      if (!desk) scheduleFilterPill(false);
+      if (box.__desk === desk) rollChangedCounts(box, order);
+    }
+    if (box) { box.__counts = order.map(c => c.count); box.__desk = desk; }
+  }
+
+  // จอคอม: ตัวกรองครบ 10 อันในทีเดียว แถวบน = สถานะ 6 ช่อง (ตัวเลขบน คำสั้นล่าง) แถวล่าง = ประเภทงาน 4 ปุ่ม
+  const DESK_FILTER_SHORT = { 'งานทั้งหมด': 'ทั้งหมด', 'รอรับใบงาน': 'รอรับ', 'กำลังทำ': 'กำลังทำ', 'ล่าช้าเกิน 30 นาที': 'ล่าช้า', 'งานเสร็จแล้ว': 'ปิดแล้ว',
+    'ใบงานที่ถูกยกเลิก': 'ยกเลิก', 'งานเร่งด่วน': 'เร่งด่วน', 'งานเพิ่มเติม': 'เพิ่มเติม', 'งานแก้ไข': 'แก้ไข', 'งานนัดหมาย': 'นัดหมาย' };
+  const DESK_FILTER_KEY = { 'งานทั้งหมด': 'all', 'รอรับใบงาน': 'wait', 'กำลังทำ': 'doing', 'ล่าช้าเกิน 30 นาที': 'late', 'งานเสร็จแล้ว': 'done', 'ใบงานที่ถูกยกเลิก': 'cancel' };
+  function deskFilterOrder(categories) {
+    const st = Object.keys(DESK_FILTER_KEY).map(n => categories.find(c => c.name === n)).filter(Boolean);
+    return st.concat(categories.filter(c => !DESK_FILTER_KEY[c.name]));
+  }
+  function deskFilterHtml(order) {
+    const tile = (c) => {
+      const on = selectedFilter === c.name;
+      const k = DESK_FILTER_KEY[c.name];
+      return `<button type="button" onclick="selectCategory('${c.name}')" aria-pressed="${on ? 'true' : 'false'}" title="${c.name}" class="glass-category-tile is-${k || 'type'}${on ? ' is-active' : ''}${c.count ? '' : ' is-zero'}"><b class="jt-count">${c.count}</b><span>${DESK_FILTER_SHORT[c.name] || c.name}</span></button>`;
+    };
+    return `<div class="fk-st">${order.filter(c => DESK_FILTER_KEY[c.name]).map(tile).join('')}</div><div class="fk-ty"><span class="fk-lab">ประเภท</span>${order.filter(c => !DESK_FILTER_KEY[c.name]).map(tile).join('')}</div>`;
   }
 
   // 7) ตัวเลขบนปุ่มหมวดหมุนขึ้น/ลงแบบมิเตอร์เมื่อจำนวนเปลี่ยน (ตัวเลขเดิมเป็นแค่ภาพ ข้อความในปุ่มคือเลขใหม่เสมอ)
@@ -7686,22 +7868,6 @@
     el.textContent = from + suffix;
     requestAnimationFrame(step);
   }
-  // คอลัมน์ขวาจอคอม: ตัวเลขภาพรวมวิ่ง แถบความคืบหน้ายืดไปค่าใหม่
-  let jtPrevDeskNums = null;
-  function jtDeskInfoNumbers(box, st) {
-    const now = [st.done, st.completionPct, st.waiting, st.active, st.overdue];
-    const prev = jtPrevDeskNums;
-    jtPrevDeskNums = now;
-    if (!prev || !box) return;
-    const els = [box.querySelector('.dinf-prog-top b'), box.querySelector('.dinf-prog-top span'), ...box.querySelectorAll('.dinf-dl dd')];
-    els.forEach((el, i) => {
-      if (!el || prev[i] === now[i]) return;
-      jtTweenNum(el, prev[i], now[i], i === 1 ? '%' : '');
-      if (i >= 2) jtPop(el);
-    });
-    const bar = box.querySelector('.dinf-prog em');
-    if (bar && prev[1] !== now[1]) jtAnim(bar, [{ width: Math.max(0, Math.min(100, prev[1])) + '%' }, { width: Math.max(0, Math.min(100, now[1])) + '%' }], { duration: 800 });
-  }
   // ปุ่มส่ง (ลูกศร): ลูกศรพุ่งขึ้นแล้วโผล่กลับจากด้านล่าง
   function jtSendFly(btn) {
     const svg = btn && btn.querySelector('svg');
@@ -8211,7 +8377,8 @@
         ${imgsHtml ? `<div class="flex flex-wrap gap-2 mb-2.5">${imgsHtml}</div>` : ''}
 
         ${isCancelled ? `
-          <div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs mb-2.5">
+          <div class="jt-closebox is-cancel p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs mb-2.5">
+            <span class="jt-stamp" aria-hidden="true">ยกเลิก</span>
             <div class="font-bold text-rose-600">ยกเลิกใบงานโดย: ${escapeHtml(j.cancelledBy)} (${escapeHtml(j.cancelledTimeStr || '')} น.)</div>
             <div class="mt-0.5 theme-muted">เหตุผลการยกเลิก: <b>${escapeHtml(j.cancelReason || '-')}</b></div>
           </div>
@@ -8219,7 +8386,8 @@
 
         ${j.acceptedBy && !isCancelled ? `<p class="text-xs theme-muted mb-2">ผู้รับงาน: <b class="text-tint-700 font-semibold">${escapeHtml(j.acceptedBy)}</b></p>` : ''}
         ${isDone ? `
-          <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-xs mb-2.5">
+          <div class="jt-closebox is-done p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-xs mb-2.5">
+            <span class="jt-stamp" aria-hidden="true">ปิดงานแล้ว</span>
             <div class="font-bold text-emerald-700">ปิดงานโดย: ${escapeHtml(j.completedBy)}</div>
             <div class="mt-0.5 theme-muted">หมายเหตุ: ${escapeHtml(j.closeNote || '-')}</div>
             ${usedItemsText(j) ? `<div class="job-used">🧰 ${j.usedNone ? 'ไม่ได้ใช้ของ' : `<b class="used-k">ของที่ใช้:</b> ${escapeHtml(usedItemsText(j))}`}</div>` : ''}
@@ -8232,7 +8400,7 @@
           <div class="jt-note-head bg-tint-50/70 text-slate-700 px-3 py-1.5 text-[11px] font-medium flex justify-between border-b border-tint-100">
             <span>แชทในใบงานนี้ (${(j.notes || []).length})</span>
           </div>
-          ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${escapeHtml(j.id)}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>` : ''}
+          ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${escapeHtml(j.id)}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>` : `<div class="jt-chat-empty"><b>ยังไม่มีข้อความหน้างาน</b>${currentUser.role !== 'ผู้เยี่ยมชม' ? `<span>พิมพ์คุยกับช่างที่ช่องด้านล่าง วางรูปด้วย ${JT_PASTE_KEY} ก็ได้</span>` : ''}</div>`}
           ${pendingNoteImgs.length ? `
             <div class="jt-note-pending px-2.5 py-1.5 bg-tint-50 border-t border-tint-100 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
@@ -8382,7 +8550,8 @@
       node = list.querySelector(':scope > [data-job-card]');
       deskSelectedJobId = node ? node.getAttribute('data-job-card') : null;
     }
-    const swapped = !!(deskOpenNode && node && deskOpenNode !== node);
+    // ใบเดิมถูกวาดใหม่ (มีข้อความเข้า) ไม่นับว่าเปลี่ยนใบ: เทียบรหัสใบงาน ไม่ใช่ตัวการ์ด
+    const swapped = !!(deskOpenNode && node && deskOpenNode.getAttribute('data-job-card') !== node.getAttribute('data-job-card'));
     if (deskOpenNode !== node) {
       if (deskOpenNode) deskOpenNode.classList.remove('is-open');
       deskOpenNode = node;
@@ -8404,10 +8573,8 @@
     renderDeskInfo();
     // เปลี่ยนใบงานที่เลือก: ใบใหม่เลื่อนเข้า คอลัมน์รายละเอียดค่อยๆ ปรากฏ
     if (swapped && !isChatExpanded) {
-      jtSlideIn(node, 16, 0);
-      const info = document.getElementById('deskInfo');
-      jtStagger(info && info.children, { opacity: 0, transform: 'translateY(14px)' }, { max: 7, step: 50, duration: 420 });
-      jtPop(info && info.querySelector('.dinf-av'));
+      jtAnim(node, [{ opacity: 0.45, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'ease-out' });
+      jtAnim(document.querySelector('#deskInfo .dinf-body'), [{ opacity: 0.55, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 130, easing: 'ease-out' });
     }
   }
 
@@ -8419,25 +8586,46 @@
     const h = d.getHours(), m = d.getMinutes();
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
-  function deskStatusTag(j) {
-    if (j.status === 'ยกเลิกใบงาน') return '<span class="di-tag is-cancel">ยกเลิก</span>';
-    if (j.status === 'งานเสร็จแล้ว') return '<span class="di-tag is-done">เสร็จ</span>';
-    if (isJobOverdue(j)) return '<span class="di-tag is-late">ช้า</span>';
-    if (j.status === 'กำลังทำ') return '<span class="di-tag is-doing">กำลังทำ</span>';
-    return '<span class="di-tag is-wait">รอรับ</span>';
+  // สถานะของใบงานบนจอคอม: ชนิด (สีป้าย/ตำแหน่งสวิตช์) คำสั้น และเวลาเริ่มนับนาที (เฉพาะงานที่ยังไม่ปิด)
+  function deskJobState(j) {
+    if (j.status === 'ยกเลิกใบงาน') return { k: 'cancel', t: 'ยกเลิก' };
+    if (j.status === 'งานเสร็จแล้ว') return { k: 'done', t: 'ปิดแล้ว' };
+    const base = Number(getJobTimerBaseEpoch(j)) || Number(j.createdAt) || 0;
+    const age = base; // งานนัดหมายที่ยังไม่ถึงเวลา: ช่องนาทีว่างไว้ก่อน ตัวจับเวลา 5 วินาทีเติมให้เองเมื่อถึงเวลา
+    if (isJobOverdue(j)) return { k: 'late', t: 'ล่าช้า', age };
+    if (j.status === 'กำลังทำ') return { k: 'doing', t: 'กำลังทำ', age };
+    return { k: 'wait', t: 'รอรับ', age };
+  }
+  // ตำแหน่งปุ่มสวิตช์เล็กในป้ายสถานะ (px จากล่าง) ใช้ตอนสวิตช์ดีดไปตำแหน่งใหม่
+  const DESK_KNOB = { wait: 0, doing: 3.5, late: 3.5, done: 7, cancel: 3.5 };
+  function deskStateChip(s) {
+    return `<span class="di-st is-${s.k}"><i class="di-sw" aria-hidden="true"><i></i></i>${s.t}</span>`;
+  }
+  // นาทีที่ผ่านไปของแถวในรายการซ้าย: เขียนเฉพาะตัวเลข ไม่สร้างแถวใหม่ทุกนาที
+  function deskAgeFill(el, now) {
+    const base = Number(el.getAttribute('data-age')) || 0;
+    const text = base && now >= base ? Math.floor((now - base) / 60000) + ' น.' : '';
+    if (el.textContent !== text) el.textContent = text;
+  }
+  function deskTickAges(now) {
+    if (!isDeskLayout()) return;
+    document.querySelectorAll('#deskIndexList [data-age]').forEach(el => deskAgeFill(el, now));
   }
 
-  // คอลัมน์ซ้าย: รายชื่อใบงานแบบย่อ (บูธ / ชื่อใบงาน / ข้อความล่าสุด / เวลา / สถานะ)
+  // คอลัมน์ซ้าย: รายชื่อใบงานแบบย่อ (ป้ายบูธ / บูธ / ข้อความล่าสุด / เวลา + นาทีที่ผ่านไป / สถานะ)
   // ใช้แถวเดิมซ้ำ สร้างใหม่เฉพาะแถวที่ข้อมูลเปลี่ยน (ไม่วาดทั้งรายการใหม่ทุกครั้งที่มีใบงานเข้า)
-  const deskRowCache = new Map(); // รหัสใบงาน → { html, node }
+  const deskRowCache = new Map(); // รหัสใบงาน → { html, node, k }
   let deskIdxPrimedAt = 0; // เวลาที่รายการซ้ายวาดครั้งแรก (ช่วงแรกไม่เล่นลูกเล่น "ใบงานใหม่")
-  let deskIdxLabel = null; // หมวดที่แสดงอยู่ (เปลี่ยนหมวด = รายการไหลเข้าใหม่)
-  function deskRowHtml(j) {
+  let deskIdxLabel = null; // หมวดที่แสดงอยู่ (เปลี่ยนหมวด = รายการไหลเข้าใหม่) จำไว้ทั้งตอนมีแถวและตอนหมวดว่าง
+  let deskIdxQuery = null; // คำค้นหาตอนวาดครั้งก่อน (พิมพ์/ล้างคำค้น = แถวกลับมาเฉยๆ ไม่ใช่ "ใบงานใหม่")
+  function deskRowHtml(j, s) {
     const notes = j.notes || [];
     const last = notes[notes.length - 1];
     const preview = last ? `${last.sender}: ${last.text || 'ส่งรูป'}` : (j.details || '');
     const cat = getCategoryColorStyle(j);
-    return `<button type="button" class="di-row" data-di="${escapeHtml(String(j.id))}" onclick="openDeskJob(${jsArg(j.id)})"><span class="di-av" style="background:${cat.tint};">${escapeHtml(j.booth || '#')}</span><span class="di-main"><span class="di-top"><b>${escapeHtml(j.booth ? 'บูธ ' + j.booth : j.jobLabel)}</b><time>${deskTime(j.createdAt)}</time></span><span class="di-bot"><span class="di-prev">${escapeHtml(preview)}</span>${deskStatusTag(j)}</span></span></button>`;
+    s = s || deskJobState(j);
+    const age = s.age ? `<em class="di-age is-${s.k}" data-age="${s.age}"></em>` : '';
+    return `<button type="button" class="di-row is-${s.k}" data-di="${escapeHtml(String(j.id))}" onclick="openDeskJob(${jsArg(j.id)})"><span class="di-av" style="--cat:${cat.tint};">${escapeHtml(j.booth || '#')}</span><span class="di-main"><span class="di-top"><b>${escapeHtml(j.booth ? 'บูธ ' + j.booth : j.jobLabel)}</b><time>${deskTime(j.createdAt)}</time>${age}</span><span class="di-bot"><span class="di-prev">${escapeHtml(preview)}</span>${deskStateChip(s)}</span></span></button>`;
   }
   function renderDeskIndex(filtered) {
     if (!isDeskLayout()) return;
@@ -8448,28 +8636,37 @@
     const labelText = filtered.length ? (selectedFilter || 'งานทั้งหมด') : 'ใบงาน';
     if (label.textContent !== labelText) label.textContent = labelText;
     let empty = box.querySelector(':scope > .di-empty');
+    const query = ((document.getElementById('searchInput') || {}).value || '').trim();
+    const searched = deskIdxQuery !== null && deskIdxQuery !== query;
+    deskIdxQuery = query;
+    const view = selectedFilter || 'งานทั้งหมด';
     if (!filtered.length) {
       deskRowCache.forEach(c => c.node.remove());
       deskRowCache.clear();
       if (!empty) { empty = document.createElement('div'); empty.className = 'di-empty'; empty.textContent = 'ไม่มีใบงานในหมวดนี้'; box.appendChild(empty); }
+      deskIdxLabel = view;
       return;
     }
     if (empty) empty.remove();
     const seen = new Set();
     const fresh = [], popped = [];
-    const settled = deskIdxPrimedAt && Date.now() - deskIdxPrimedAt > 2500;
+    const now = Date.now();
+    const settled = deskIdxPrimedAt && now - deskIdxPrimedAt > 2500;
     const nodes = filtered.map(j => {
       const id = String(j.id);
-      const html = deskRowHtml(j);
+      const s = deskJobState(j);
+      const html = deskRowHtml(j, s);
       let c = deskRowCache.get(id);
       if (settled) {
         if (!c) fresh.push(id);
-        else if (c.status !== j.status) popped.push(id);
+        else if (c.k !== s.k) popped.push({ id, from: c.k, to: s.k });
       }
       if (!c || c.html !== html) {
         const tpl = document.createElement('template');
         tpl.innerHTML = html;
         const node = tpl.content.firstElementChild;
+        const age = node.querySelector('[data-age]');
+        if (age) deskAgeFill(age, now);
         if (c) {
           if (c.node.classList.contains('is-sel')) node.classList.add('is-sel');
           c.node.remove();
@@ -8477,7 +8674,7 @@
         c = { html, node };
         deskRowCache.set(id, c);
       }
-      c.status = j.status;
+      c.k = s.k;
       seen.add(id);
       return c.node;
     });
@@ -8487,56 +8684,89 @@
       if (cur === node) cur = cur.nextSibling;
       else box.insertBefore(node, cur);
     }
-    // ลูกเล่น: เปลี่ยนหมวด = รายการไหลเข้าทีละแถว / ใบงานใหม่ = แถวเลื่อนลงมาพร้อมไฮไลต์ / สถานะเปลี่ยน = ป้ายเด้ง
-    if (!deskIdxPrimedAt) deskIdxPrimedAt = Date.now();
-    if (deskIdxLabel !== null && deskIdxLabel !== labelText) {
+    // ลูกเล่น: เปลี่ยนหมวด = รายการไหลเข้าทีละแถว / ใบงานใหม่ = แถวเลื่อนลงมาพร้อมพื้นฟ้าจางๆ / สถานะเปลี่ยน = สวิตช์ในป้ายดีดไปตำแหน่งใหม่
+    if (!deskIdxPrimedAt) deskIdxPrimedAt = now;
+    if (deskIdxLabel !== null && deskIdxLabel !== view) {
       jtStagger(nodes, { opacity: 0, transform: 'translateX(-14px)' }, { max: 10, step: 35, duration: 360 });
     } else {
-      fresh.slice(0, 4).forEach(id => {
+      if (!searched) fresh.slice(0, 4).forEach(id => {
         const c = deskRowCache.get(id);
-        jtAnim(c && c.node, [{ opacity: 0, transform: 'translateY(-12px)', backgroundColor: '#FFF1E6' },
-          { opacity: 1, transform: 'none', backgroundColor: '#FFF1E6', offset: 0.35 }, { backgroundColor: 'rgba(255, 241, 230, 0)' }], { duration: 1600 });
+        jtAnim(c && c.node, [{ opacity: 0, transform: 'translateY(-10px)', backgroundColor: '#EDF3FE' },
+          { opacity: 1, transform: 'none', backgroundColor: '#EDF3FE', offset: 0.2 }, { backgroundColor: 'rgba(237, 243, 254, 0)' }], { duration: 1400 });
       });
-      popped.slice(0, 6).forEach(id => { const c = deskRowCache.get(id); jtPop(c && c.node.querySelector('.di-tag')); });
+      popped.slice(0, 6).forEach(p => deskSwitchSnap(deskRowCache.get(p.id), p.from, p.to));
     }
-    deskIdxLabel = labelText;
+    // ใบงานที่เปิดดูอยู่ถูกปิด/ยกเลิกสดๆ (จากเครื่องไหนก็ได้): ตราประทับกระแทกลงบนใบงานครั้งเดียว
+    if (!isChatExpanded) popped.forEach(p => { if ((p.to === 'done' || p.to === 'cancel') && p.id === deskSelectedJobId) deskStampIn(p.id, 0); });
+    deskIdxLabel = view;
+  }
+  function deskSwitchSnap(c, from, to) {
+    const chip = c && c.node.querySelector('.di-st');
+    if (!chip) return;
+    const knob = chip.querySelector('.di-sw > i');
+    const dy = (DESK_KNOB[to] || 0) - (DESK_KNOB[from] || 0);
+    if (knob && dy) jtAnim(knob, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.34, 1.48, .64, 1)' });
+    jtAnim(chip, [{ opacity: 0.55, filter: 'saturate(.3)' }, { opacity: 1, filter: 'none' }], { duration: 180, easing: 'ease-out' });
+  }
+  function deskStampIn(id, tries) {
+    requestAnimationFrame(() => {
+      const card = document.querySelector(`#jobsList > [data-job-card="${CSS.escape(id)}"]`);
+      const stamp = card && card.querySelector('.jt-stamp');
+      if (!stamp) { if (tries < 8) deskStampIn(id, tries + 1); return; }
+      jtAnim(stamp, [{ opacity: 0, transform: 'rotate(-10deg) scale(1.42)' }, { opacity: 0.92, transform: 'rotate(-4.5deg) scale(.95)', offset: 0.7 },
+        { opacity: 0.86, transform: 'rotate(-5deg) scale(1)' }], { duration: 260, easing: 'cubic-bezier(.22, 1.35, .36, 1)' });
+      jtAnim(stamp.parentElement, [{ transform: 'none' }, { transform: 'translateY(1.5px)' }, { transform: 'none' }], { duration: 120, delay: 160, easing: 'ease-out' });
+    });
   }
 
-  // แชททีมปักหมุดไว้บนสุดของรายการ (เหมือนห้องแชทที่ปักหมุดในเว็บตัวอย่าง)
+  // แชททีมปักหมุดไว้บนสุดของรายการ: ข้อความล่าสุดนับรวมคำเตือนงานช้าจากผู้ช่วยด้วย (ตรงกับตัวเลขยังไม่อ่าน)
+  function deskTeamPreview(last) {
+    if (!last) return 'ยังไม่มีข้อความ';
+    if (last.bot) {
+      const j = jobs.find(x => x.id === last.jobId);
+      if (!j) return 'เตือนงานช้า';
+      const where = j.booth ? `บูธ ${j.booth}` : (j.jobLabel || 'ใบงาน');
+      const what = j.status === 'งานเสร็จแล้ว' ? 'ปิดงานแล้ว' : j.status === 'ยกเลิกใบงาน' ? 'ถูกยกเลิกแล้ว' : 'ล่าช้าเกิน 30 นาที';
+      return `เตือนงานช้า: ${where} ${what}`;
+    }
+    return `${last.sender}: ${last.text || (last.sticker ? 'ส่งสติ๊กเกอร์' : 'ส่งรูป')}`;
+  }
   function renderDeskPinned() {
     if (!isDeskLayout() || !currentUser) return;
     const box = document.getElementById('deskPinned');
     if (!box) return;
-    const last = chatMessages[chatMessages.length - 1];
-    const preview = last ? `${last.sender}: ${last.text || (last.sticker ? 'ส่งสติ๊กเกอร์' : 'ส่งรูป')}` : 'ยังไม่มีข้อความ';
+    const list = getChatRenderList();
+    const last = list[list.length - 1];
     const unread = unreadChatCount > 0 ? `<span class="di-unread">${unreadChatCount > 99 ? '99+' : unreadChatCount}</span>` : '';
-    setHtmlIfChanged(box, `<div class="di-label">ปักหมุด</div>
-      <button type="button" class="di-row di-team${isChatExpanded ? ' is-sel' : ''}" onclick="toggleLineChat(true)">
+    setHtmlIfChanged(box, `<button type="button" class="di-row di-team${isChatExpanded ? ' is-sel' : ''}" onclick="toggleLineChat(true)">
         <span class="di-av is-ink"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
         <span class="di-main">
           <span class="di-top"><b>แชททีม</b><time>${last ? deskTime(last.timestamp) : ''}</time></span>
-          <span class="di-bot"><span class="di-prev">${escapeHtml(preview)}</span>${unread}</span>
+          <span class="di-bot"><span class="di-prev">${escapeHtml(deskTeamPreview(last))}</span>${unread}</span>
         </span>
       </button>`);
   }
 
-  // เมนูซ้าย + แถวปักหมุด: แสดงว่ากำลังดูแชททีมหรือใบงาน
+  // เมนูซ้าย + แถวปักหมุด + คอลัมน์ขวา: แสดงว่ากำลังดูแชททีมหรือใบงาน
   function syncDeskChrome() {
-    if (!isDeskLayout()) return;
+    if (!isDeskLayout()) { document.body.classList.remove('dk-chat'); return; }
     document.querySelectorAll('#deskNav [data-dn]').forEach(b => b.classList.toggle('is-active', (b.getAttribute('data-dn') === 'chat') === !!isChatExpanded));
+    document.body.classList.toggle('dk-chat', !!isChatExpanded);
     jtDeskPill();
     renderDeskPinned();
+    renderDeskInfo();
   }
 
-  // หัวข้อบนสุด: สรุปงานวันนี้หนึ่งบรรทัด
+  // หัวข้อบนสุด: ใบงานวันนี้กี่ใบ + ปุ่มนับ รอรับ / กำลังทำ / ปิดแล้ว / ล่าช้า (กดแล้วกรองรายการ)
   function renderDeskSub() {
     const el = document.getElementById('deskSub');
     if (!el || !deskStats) return;
     const st = deskStats;
-    const text = st.activeBase
-      ? `ใบงานวันนี้ ${st.activeBase} ใบ · รอรับ ${st.waiting} · กำลังทำ ${st.active} · ปิดแล้ว ${st.done}${st.overdue ? ` · ล่าช้า ${st.overdue}` : ''}`
-      : 'ยังไม่มีใบงานวันนี้';
-    if (el.textContent !== text) el.textContent = text;
+    if (!st.activeBase) { setHtmlIfChanged(el, '<span class="ds-total">ยังไม่มีใบงานวันนี้</span>'); return; }
+    const stub = (k, f, t, n) => `<button type="button" class="ds-stub is-${k}" onclick="selectCategory('${f}')" title="ดูเฉพาะ${f}"><i aria-hidden="true"></i>${t}<b>${n}</b></button>`;
+    setHtmlIfChanged(el, `<span class="ds-total">วันนี้ <b>${st.activeBase}</b> ใบ</span>` +
+      stub('wait', 'รอรับใบงาน', 'รอรับ', st.waiting) + stub('doing', 'กำลังทำ', 'กำลังทำ', st.active) +
+      stub('done', 'งานเสร็จแล้ว', 'ปิดแล้ว', st.done) + (st.overdue ? stub('late', 'ล่าช้าเกิน 30 นาที', 'ล่าช้า', st.overdue) : ''));
   }
 
   function deskPersonHtml(name, role) {
@@ -8549,64 +8779,105 @@
     return `<div class="dinf-person">${av}<span class="min-w-0"><b>${escapeHtml(name)}</b><small>${escapeHtml(role)}${u ? ' · <i class="dinf-on">ออนไลน์</i>' : ''}</small></span></div>`;
   }
 
-  // คอลัมน์ขวา: รายละเอียดของใบงานที่เลือก + ภาพรวมวันนี้ + คนในใบงาน + รูปในใบงาน
+  // หน้าปัดเข็ม "งานวันนี้" (คอลัมน์ขวา): สร้างโครงครั้งเดียว แล้วขยับเฉพาะเข็ม ส่วนโค้ง และตัวเลข (เข็มหมุนไปค่าใหม่ ไม่กระโดด)
+  function deskMeterHtml() {
+    const pt = (v, r) => { const a = Math.PI - v / 100 * Math.PI; return [(120 + Math.cos(a) * r).toFixed(1), (128 - Math.sin(a) * r).toFixed(1)]; };
+    let ticks = '';
+    for (let i = 0; i <= 20; i++) {
+      const [x1, y1] = pt(i * 5, 78), [x2, y2] = pt(i * 5, i % 5 ? 71 : 66);
+      ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${i % 5 ? '' : ' class="mj"'}/>`;
+    }
+    const lab = [0, 25, 50, 75, 100].map(v => { const [x, y] = pt(v, 101); return `<text x="${x}" y="${(+y + 3.5).toFixed(1)}">${v}</text>`; }).join('');
+    const [ax, ay] = pt(0, 86), [bx, by] = pt(100, 86);
+    const arc = `M${ax} ${ay} A86 86 0 0 1 ${bx} ${by}`;
+    const read = (k, f, t) => `<button type="button" class="is-${k}" onclick="selectCategory('${f}')" title="ดูเฉพาะ${f}"><span>${t}</span><b>0</b></button>`;
+    return `<section class="dinf-meter">
+        <div class="dinf-h"><span>งานวันนี้</span><small class="dm-left"></small></div>
+        <div class="dm">
+          <svg viewBox="0 0 240 140" class="dm-dial" role="img" aria-label="ปิดงานแล้ว 0%"><path d="${arc}" class="dm-track"/><path d="${arc}" pathLength="100" class="dm-arc" style="stroke-dasharray:0 100"/><g class="dm-ticks">${ticks}</g><g class="dm-lab">${lab}</g><g class="dm-needle" style="transform:rotate(-90deg)"><line x1="120" y1="136" x2="120" y2="54"/></g><circle cx="120" cy="128" r="7" class="dm-hub"/><circle cx="120" cy="128" r="2.4" class="dm-hub2"/></svg>
+          <div class="dm-sum"><span>ปิดแล้ว</span><b>0</b><span class="dm-of"></span><em>0%</em></div>
+          <div class="dm-read">${read('wait', 'รอรับใบงาน', 'รอรับ')}${read('doing', 'กำลังทำ', 'กำลังทำ')}${read('late', 'ล่าช้าเกิน 30 นาที', 'ล่าช้า')}</div>
+        </div>
+      </section><div class="dinf-body"></div>`;
+  }
+  let deskMeterPrev = null;
+  function deskMeterUpdate() {
+    const m = document.querySelector('#deskInfo .dinf-meter');
+    if (!m) return;
+    const st = deskStats || { done: 0, activeBase: 0, completionPct: 0, waiting: 0, active: 0, overdue: 0 };
+    const pct = Math.max(0, Math.min(100, Math.round(Number(st.completionPct) || 0)));
+    const now = [st.done, pct, st.waiting, st.active, st.overdue, st.activeBase];
+    const prev = deskMeterPrev;
+    if (prev && prev.join() === now.join()) return;
+    deskMeterPrev = now;
+    m.querySelector('.dm-needle').style.transform = `rotate(${(pct * 1.8 - 90).toFixed(1)}deg)`;
+    m.querySelector('.dm-arc').style.strokeDasharray = `${pct} 100`;
+    m.querySelector('.dm-dial').setAttribute('aria-label', `ปิดงานแล้ว ${pct}%`);
+    m.querySelector('.dm-left').textContent = st.activeBase ? `เหลือ ${st.waiting + st.active} ใบ` : '';
+    m.querySelector('.dm-of').textContent = `จาก ${st.activeBase} ใบ`;
+    m.querySelector('.dm-read .is-late').classList.toggle('is-on', st.overdue > 0);
+    [m.querySelector('.dm-sum b'), m.querySelector('.dm-sum em'), ...m.querySelectorAll('.dm-read b')].forEach((el, i) => {
+      const sfx = i === 1 ? '%' : '';
+      el.textContent = now[i] + sfx;
+      if (prev && prev[i] !== now[i]) { jtTweenNum(el, prev[i], now[i], sfx); if (i >= 2) jtPop(el); }
+    });
+  }
+
+  // คอลัมน์ขวา: หน้าปัดงานวันนี้ + ใบงานที่เลือก (ป้ายบูธ ปุ่มลัด คนที่เกี่ยวข้อง รูปทั้งหมด) / ตอนเปิดแชททีม = คนที่ออนไลน์
   function renderDeskInfo() {
     if (!isDeskLayout()) return;
     const box = document.getElementById('deskInfo');
     if (!box) return;
-    const j = deskSelectedJobId ? jobs.find(x => String(x.id) === deskSelectedJobId) : null;
-    const st = deskStats || { done: 0, activeBase: 0, completionPct: 0, waiting: 0, active: 0, overdue: 0 };
-    const overview = `
-      <section class="dinf-sec">
-        <div class="dinf-h"><span>ภาพรวมวันนี้</span><small>${st.activeBase ? `เหลือ ${st.waiting + st.active} ใบ` : ''}</small></div>
-        <div class="dinf-prog">
-          <div class="dinf-prog-top"><b>${st.done}</b><small>จาก ${st.activeBase} ใบ</small><span>${st.completionPct}%</span></div>
-          <i><em style="width:${Math.max(0, Math.min(100, st.completionPct))}%"></em></i>
-        </div>
-        <dl class="dinf-dl">
-          <div><dt>รอรับใบงาน</dt><dd>${st.waiting}</dd></div>
-          <div><dt>กำลังทำ</dt><dd>${st.active}</dd></div>
-          <div><dt>ล่าช้าเกิน 30 นาที</dt><dd${st.overdue ? ' class="is-late"' : ''}>${st.overdue}</dd></div>
-        </dl>
-      </section>`;
+    if (!box.querySelector(':scope > .dinf-meter')) { box.innerHTML = deskMeterHtml(); deskMeterPrev = null; }
+    deskMeterUpdate();
+    const body = box.querySelector(':scope > .dinf-body');
+    const j = !isChatExpanded && deskSelectedJobId ? jobs.find(x => String(x.id) === deskSelectedJobId) : null;
     if (!j) {
-      setHtmlIfChanged(box, `<div class="dinf-head"><span class="dinf-av">—</span><b>ยังไม่ได้เลือกใบงาน</b><small>เลือกใบงานจากรายการทางซ้าย</small></div>${overview}`);
-      jtDeskInfoNumbers(box, st);
+      if (isChatExpanded) {
+        const on = onlineUsers.slice(0, 12).map(u => deskPersonHtml(u.name, u.role || '')).join('');
+        setHtmlIfChanged(body, `<section class="dinf-sec"><div class="dinf-h"><span>ออนไลน์ตอนนี้</span><small>${onlineUsers.length} คน</small></div>${on || '<p class="dinf-none">ยังไม่มีใครออนไลน์</p>'}</section>`);
+      } else {
+        setHtmlIfChanged(body, '<section class="dinf-sec"><div class="dinf-h"><span>ยังไม่ได้เลือกใบงาน</span></div><p class="dinf-none">เลือกใบงานจากรายการทางซ้าย</p></section>');
+      }
       return;
     }
-    const people = [
-      deskPersonHtml(j.createdBy, 'แจ้งงาน · ' + (j.createdByRole || 'กลุ่ม Counter')),
-      j.acceptedBy && j.status !== 'ยกเลิกใบงาน' ? deskPersonHtml(j.acceptedBy, 'ผู้รับงาน · Electrical') : '',
-      j.completedBy ? deskPersonHtml(j.completedBy, 'ปิดงาน') : '',
-      j.cancelledBy ? deskPersonHtml(j.cancelledBy, 'ยกเลิกใบงาน') : ''
-    ].filter(Boolean);
+    // คนเดียวกันหลายหน้าที่ (รับงานเองแล้วปิดเอง) แสดงครั้งเดียว
+    const ppl = [];
+    const add = (name, role) => {
+      if (!name) return;
+      const k = String(name).trim().toLowerCase();
+      const p = ppl.find(x => x.k === k);
+      if (p) p.roles.push(role); else ppl.push({ k, name, roles: [role] });
+    };
+    add(j.createdBy, 'แจ้งงาน');
+    if (j.acceptedBy && j.status !== 'ยกเลิกใบงาน') add(j.acceptedBy, 'รับงาน');
+    if (j.completedBy) add(j.completedBy, 'ปิดงาน');
+    if (j.cancelledBy) add(j.cancelledBy, 'ยกเลิกใบงาน');
     const photos = [
-      ...(j.images || []).map((src, i) => ({ src, name: `รูปแจ้งงาน ${i + 1}`, sub: 'ตอนส่งใบงาน' })),
-      ...(j.closeImages || []).map((src, i) => ({ src, name: `รูปปิดงาน ${i + 1}`, sub: 'ตอนปิดงาน' }))
+      ...(j.images || []).map((src, i) => ({ src, tag: 'แจ้ง', name: `รูปแจ้งงาน ${i + 1}` })),
+      ...(j.closeImages || []).map((src, i) => ({ src, tag: 'ปิด', name: `รูปปิดงาน ${i + 1}` })),
+      ...(j.notes || []).filter(n => n && n.image).map((n, i) => ({ src: n.image, tag: 'แชท', name: `รูปในแชท ${i + 1}` }))
     ];
-    const photoRows = photos.slice(0, 8).map(p => `<div class="dinf-file"><img src="${safeMediaSrc(p.src)}" data-caption="${escapeHtml(j.jobLabel)} - ${escapeHtml(p.name)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" alt="" /><span class="min-w-0"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.sub)}</small></span></div>`).join('');
+    const grid = photos.slice(0, 9).map(p => `<figure class="dinf-ph"><img src="${safeMediaSrc(p.src)}" data-caption="${escapeHtml(j.jobLabel)} - ${escapeHtml(p.name)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" alt="${escapeHtml(p.name)}" /><figcaption>${p.tag}</figcaption></figure>`).join('');
     const booth = j.booth || '';
-    setHtmlIfChanged(box, `
-      <div class="dinf-head">
-        <span class="dinf-av">${escapeHtml(booth || '#')}</span>
-        <b>${escapeHtml(booth ? 'บูธ ' + booth : j.jobLabel)}</b>
-        <small>${escapeHtml(j.jobLabel)} · ${escapeHtml(j.category || '')}</small>
-      </div>
-      <div class="dinf-tiles">
-        <button type="button" onclick="openBoothHistory(${jsArg(booth)})"${booth ? '' : ' disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>ประวัติบูธ</span></button>
-        <button type="button" onclick="shareJobToLine(${jsArg(j.id)})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>ส่งเข้า LINE</span></button>
-        <button type="button" onclick="openSummaryModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>สรุปวันนี้</span></button>
-      </div>
-      ${overview}
-      <section class="dinf-sec">
-        <div class="dinf-h"><span>คนในใบงานนี้</span><small>${people.length}</small></div>
-        ${people.join('')}
+    const s = deskJobState(j);
+    setHtmlIfChanged(body, `
+      <section class="dinf-job">
+        <div class="dinf-jh"><span class="dinf-dymo">${escapeHtml(booth || '#')}</span><span class="min-w-0"><b>${escapeHtml(j.jobLabel)}</b><small>${escapeHtml(j.category || '')}</small></span>${deskStateChip(s)}</div>
+        <div class="dinf-tiles">
+          <button type="button" onclick="openBoothHistory(${jsArg(booth)})"${booth ? '' : ' disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>ประวัติบูธ</span></button>
+          <button type="button" onclick="shareJobToLine(${jsArg(j.id)})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>ส่งเข้า LINE</span></button>
+          <button type="button" onclick="openSummaryModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>สรุปวันนี้</span></button>
+        </div>
       </section>
       <section class="dinf-sec">
-        <div class="dinf-h"><span>รูปในใบงาน</span><small>${photos.length}</small></div>
-        ${photoRows || '<p class="dinf-none">ยังไม่มีรูป</p>'}
+        <div class="dinf-h"><span>ผู้เกี่ยวข้อง</span><small>${ppl.length} คน</small></div>
+        ${ppl.map(p => deskPersonHtml(p.name, p.roles.join(' · '))).join('')}
+      </section>
+      <section class="dinf-sec">
+        <div class="dinf-h"><span>รูปในใบงาน</span><small>${photos.length} รูป</small></div>
+        ${grid ? `<div class="dinf-grid">${grid}</div>` : '<p class="dinf-none">ยังไม่มีรูป</p>'}
       </section>`);
-    jtDeskInfoNumbers(box, st);
   }
 
   // สลับระหว่างจอคอมกับจอเล็ก (หมุนแท็บเล็ต/ย่อหน้าต่าง): วาดส่วนของจอคอมให้ครบ
@@ -8617,10 +8888,27 @@
     deskOpenNode = null;
     syncChatOpenSpacing();
     syncDeskChrome();
+    renderCategoryCards();
     scheduleRenderJobs(true);
   }
   if (deskMQ.addEventListener) deskMQ.addEventListener('change', onDeskLayoutChange);
   else if (deskMQ.addListener) deskMQ.addListener(onDeskLayoutChange);
+
+  // จอคอม: กด "/" แล้วไปที่ช่องค้นหาทันที (ไม่ทำงานตอนพิมพ์อยู่ในช่องอื่น หรือมีหน้าต่างเปิดอยู่)
+  document.addEventListener('keydown', (e) => {
+    // แป้นภาษาไทย: ปุ่มเดียวกันพิมพ์ "ฝ" (e.code ยังเป็น Slash) จึงรับทั้งสองแบบ แต่ Shift+ปุ่มนี้ไม่ใช่ทางลัด
+    const slash = e.key === '/' || (e.code === 'Slash' && !e.shiftKey);
+    if (!slash || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !currentUser || !isDeskLayout()) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const menu = document.getElementById('avatarMenu');
+    if (document.body.classList.contains('desk-composer') || document.documentElement.classList.contains('jt-intro-on') ||
+      document.querySelector('[id$="Modal"].fixed:not(.hidden)') || (menu && !menu.classList.contains('hidden')) || document.getElementById('printReport')) return;
+    const box = document.getElementById('searchInput');
+    if (!box) return;
+    e.preventDefault();
+    box.focus();
+  });
 
   // แถบเมนูล่าง (มือถือ)
   function scrollToJobsList() {
