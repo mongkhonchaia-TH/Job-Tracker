@@ -57,7 +57,8 @@ function createMock({ indexPath, keepLine = false }) {
     const html = fs.readFileSync(indexPath, 'utf8');
     return keepLine ? html : html.replace(/const LINE_LIFF_ID = '[^']*';/, "const LINE_LIFF_ID = '';");
   };
-  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map(), chat_reads: new Map() };
+  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map(), chat_reads: new Map(), event_plans: new Map() };
+  const planDrafts = new Map(); // floor-plan drafts (real DB: private.event_plan_history)
   db.chat_reads.set('_since|', { thread: '_since', name: '', role: '', upto: Date.now() - 86400000, updated_at: 9007199254740991 });
   let tsCounter = Date.now();
   const sockets = new Set(); // { ws, channels: Map(topic -> {joinRef, config, pgBindings:[{id,event,schema,table}], presenceKey}) , label }
@@ -69,6 +70,8 @@ function createMock({ indexPath, keepLine = false }) {
   let rpcAvailable = true;
   let readsAvailable = true; // public.chat_reads + mark_chat_reads (who has read a chat)
   let resetPin = '9999';
+  let pinLocked = false; // too many wrong PINs (reset and floor-plan setup share the lock)
+  let plansAvailable = true; // public.event_plans + open_event_plan/save_event_plan
   const pushSubs = new Map();
   const lineHandoffs = new Map(); // LINE login hand-off for iPhone home-screen apps (real DB: private.line_handoff)
   const counters = { photo: 0, text: 0 };
@@ -310,13 +313,34 @@ function createMock({ indexPath, keepLine = false }) {
       if (fn === 'reset_all_workspace_data' && rpcAvailable) {
         const args = JSON.parse(request.postData() || '{}');
         if (args.p_pin === undefined) return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn} without parameters` });
+        if (pinLocked) return respond(200, 'locked');
         if (args.p_pin !== resetPin) return respond(200, 'invalid_pin');
+        db.event_plans.clear();
         for (const t of ['jobs', 'chat_messages', 'system_alerts']) {
           for (const [id] of db[t]) { db[t].delete(id); emitPg(t, 'DELETE', null, { id }); }
         }
         // like the trigger on jobs: reads of deleted jobs go too
         for (const [k, r] of db.chat_reads) if (r.thread !== '_since') db.chat_reads.delete(k);
         counters.photo = 0; counters.text = 0;
+        return respond(200, 'ok');
+      }
+      // floor plan of the event (same rules as the database functions: PIN, size of the plan, no silent overwrite)
+      if (fn === 'open_event_plan' && rpcAvailable && plansAvailable) {
+        const a = JSON.parse(request.postData() || '{}');
+        if (pinLocked || a.p_pin !== resetPin) return respond(200, { status: pinLocked ? 'locked' : 'invalid_pin' });
+        const row = db.event_plans.get('plan'), id = row ? row.data.id : null;
+        return respond(200, { status: 'ok', id, draft: (id && planDrafts.get(id)) || null });
+      }
+      if (fn === 'save_event_plan' && rpcAvailable && plansAvailable) {
+        const a = JSON.parse(request.postData() || '{}'), plan = a.p_plan;
+        if (pinLocked || a.p_pin !== resetPin) return respond(200, pinLocked ? 'locked' : 'invalid_pin');
+        const n = plan && plan.ev && Array.isArray(plan.ev.booths) ? plan.ev.booths.length : 0;
+        if (!plan || !/^plan_[a-z0-9_]{1,40}$/.test(plan.id || '') || n < 1 || n > 3000 || JSON.stringify(plan).length > 1048576) return respond(200, 'invalid');
+        const row = db.event_plans.get('plan'), now = row ? row.data.id : null;
+        if (now === plan.id) return respond(200, 'ok');
+        if (now !== (a.p_base === undefined ? null : a.p_base)) return respond(200, 'conflict');
+        planDrafts.set(plan.id, a.p_draft);
+        db.event_plans.set('plan', { id: 'plan', data: plan, created_at: Date.now() });
         return respond(200, 'ok');
       }
       // push notifications: devices that asked for notifications (real DB keeps them in private.push_subscriptions)
@@ -360,7 +384,7 @@ function createMock({ indexPath, keepLine = false }) {
       return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
     }
     const table = db[p];
-    if (!table || (p === 'chat_reads' && !readsAvailable)) return respond(404, { code: '42P01', message: `relation "public.${p}" does not exist` });
+    if (!table || (p === 'chat_reads' && !readsAvailable) || (p === 'event_plans' && !plansAvailable)) return respond(404, { code: '42P01', message: `relation "public.${p}" does not exist` });
 
     if (method === 'GET' || method === 'HEAD') {
       let rows = applyFilters([...table.values()], params);
@@ -569,7 +593,7 @@ function createMock({ indexPath, keepLine = false }) {
     });
   }
 
-  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setReadsAvailable: (v) => { readsAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setReadsAvailable: (v) => { readsAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setPinLocked: (v) => { pinLocked = v; }, setPlansAvailable: (v) => { plansAvailable = v; }, planDrafts, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
 }
 
 module.exports = { createMock };

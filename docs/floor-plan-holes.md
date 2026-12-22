@@ -159,6 +159,14 @@ Owner's answers (2026-12-10):
 - Symbols go inside the booth and must not cover the booth's name; when the booth is full, ask before placing: Counter when sending, the technician when closing.
 - Reset removes the plan too.
 
+## Status: live as the 3D hall (2026-12-22)
+
+The owner asked for the 3D hall on the live site with real jobs at their booths. Each event's plan comes from the CAD
+file (DWG or DXF) plus the Excel booth list, not from a PDF picture, so booth positions and pits are read exactly. The
+pit an electrician picks is saved on the job; before that the hall shows the nearest pits and says it is a guess. Large
+areas in the plan belong to ส่วนกลาง. When the plan and the Excel disagree, the Excel decides. How it is built:
+"3D hall" in `.claude/skills/job-tracker-web/references/architecture.md`. The older sections below are history.
+
 ## Status: paused again by the owner (2026-12-14, "ยกเลิกทั้งหมดก่อน")
 
 Parts A and B (plan setup, plan on job cards, full-plan popup, form hint, reset removes the plan) were built and tested

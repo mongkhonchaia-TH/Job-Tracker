@@ -26,6 +26,9 @@
 #             meter + job panel, empty chat, closed-job stamp (moves only on a live close), phones unchanged
 #   test21.js who has read: team chat + job chat, only when the newest message is really on screen, names sheet, reload,
 #             offline, two devices of one person, database without the table
+#   test-hall-where.js  3D hall: finding a job's booth in the plan from what staff typed (no browser)
+#   test22.js 3D hall: button, setting up an event (PIN, plan + Excel), real jobs at their booths, live changes, open job,
+#             phone Back button, real pit, two people editing the plan, reset, failed loading
 # Every test's browser goes through a trap proxy (mock.js) that refuses all outside traffic; a request for the real
 # Supabase project that slips past the mock is printed as LEAK and fails the run.
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). JT_ENGINE=webkit run-tests.sh ... = same tests in WebKit (iPhone). test2.js takes ~2 minutes (waits for an appointment alert).
@@ -35,7 +38,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 # JT_ENGINE=webkit runs every test in WebKit (Safari's engine on iPhone/iPad) through webkit-shim.js
 if [ "${JT_ENGINE:-}" = "webkit" ]; then export NODE_OPTIONS="${NODE_OPTIONS:-} -r $here/webkit-shim.js"; echo "Engine: WebKit (iPhone/iPad Safari)"; fi
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test17.js test18.js test19.js test20.js test21.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test17.js test18.js test19.js test20.js test21.js test-hall-where.js test22.js)
 failed=0
 for t in "${tests[@]}"; do
   # test5/test6 need the service worker (offline app, push). In WebKit, Playwright cannot pass a service worker's

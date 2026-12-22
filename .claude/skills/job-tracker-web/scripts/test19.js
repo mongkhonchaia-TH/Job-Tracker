@@ -4,7 +4,6 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
-const crypto = require('crypto');
 const { createMock } = require('./mock');
 
 const indexPath = path.resolve(process.argv[2] || path.join(__dirname, '../../../../index.html'));
@@ -15,11 +14,8 @@ function record(name, ok, info = '') {
 }
 
 (async () => {
-  // 1) the stamp is up to date (stamp-version.sh was run after the last change to index.html)
-  const html = fs.readFileSync(indexPath, 'utf8');
-  const re = /<meta name="jt-build" content="([^"]*)"/;
-  const stamp = (html.match(re) || [])[1] || '';
-  const want = crypto.createHash('sha256').update(html.replace(re, '<meta name="jt-build" content=""')).digest('hex').slice(0, 12);
+  // 1) the stamp is up to date (stamp-version.sh was run after the last change to index.html or hall/)
+  const { stamp, want } = require('./version').appVersion(indexPath);
   const vFile = path.join(path.dirname(indexPath), 'version.txt');
   const onSite = fs.existsSync(vFile) ? fs.readFileSync(vFile, 'utf8').trim() : '';
   record('version stamp is up to date (else run stamp-version.sh)', stamp === want && onSite === want, `page ${stamp || '-'}, version.txt ${onSite || '-'}, expected ${want}`);

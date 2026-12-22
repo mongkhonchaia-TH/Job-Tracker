@@ -30,6 +30,7 @@
 --   12. ตรวจผลและแสดงสรุปท้ายไฟล์
 --   13. ที่ฝากชื่อ/รูปจาก LINE ชั่วคราว (ล็อกอินด้วย LINE บน iPhone แอปหน้าจอโฮม)
 --   15. ใครอ่านแชทแล้วบ้าง (แชททีมและแชทในใบงาน)
+--   16. แปลนฮอลล์ 3 มิติ (ชื่อบูธ ตำแหน่ง และหลุมของงานที่เปิดอยู่ รีเซ็ตแล้วแปลนหายไปด้วย)
 --
 --  เปลี่ยนรหัสรีเซ็ต / กู้คืนข้อมูลหลังรีเซ็ต: ดูคำสั่งในข้อ 5 และข้อ 7
 -- =====================================================================
@@ -346,13 +347,46 @@ create trigger jobs_assign_number
 --    - ตรวจรหัสที่ฐานข้อมูล (หน้าเว็บไม่รู้รหัส)
 --    - ใส่รหัสผิด 5 ครั้งใน 10 นาที: ล็อก 10 นาที
 --    - เก็บสำเนาใบงานและแชทไว้ใน private.reset_archive ก่อนลบ (เก็บ 7 วัน)
---    - ล้างใบงาน แชททีม การแจ้งเตือน และเริ่มนับเลขใบงานใหม่ที่ 1
+--    - ล้างใบงาน แชททีม การแจ้งเตือน แปลนฮอลล์ 3 มิติ (ข้อ 16) และเริ่มนับเลขใบงานใหม่ที่ 1
+--    - รหัสเดียวกันนี้ใช้เปิดหน้าตั้งค่าแปลน (ข้อ 16) ใส่ผิดรวมกันครบ 5 ครั้งก็ล็อกเหมือนกัน
 --    ผลลัพธ์: 'ok' | 'invalid_pin' | 'locked'
 --
---    ** กู้คืนใบงานและแชทจากการรีเซ็ตครั้งล่าสุด ** (รันใน SQL Editor):
+--    ** กู้คืนใบงาน แชท และแปลนจากการรีเซ็ตครั้งล่าสุด ** (รันใน SQL Editor):
 --      select private.restore_last_reset();
 --    (ได้ข้อมูลกลับมาพร้อมเลขใบงานเดิม แล้วกดรีเฟรชหน้าเว็บ)
 -- ---------------------------------------------------------------------
+-- ตรวจรหัส (ใช้ร่วมกันระหว่างรีเซ็ตกับตั้งค่าแปลน): ผิด 5 ครั้งใน 10 นาที = ล็อก 10 นาที
+create or replace function private.pin_check(p_pin text)
+returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_pin   text;
+  v_fails integer;
+begin
+  -- เรียกแบบอ่านอย่างเดียว (GET) จดครั้งที่ผิดไม่ได้ จึงไม่ตรวจให้เลย ไม่อย่างนั้นจะลองเดารหัสได้ไม่จำกัดครั้ง
+  if current_setting('transaction_read_only')::boolean then
+    return 'locked';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('pin_check')); -- ส่งมาพร้อมกันหลายครั้ง ให้ตรวจทีละครั้ง จะได้นับครบ
+  select count(*) into v_fails
+  from private.reset_attempts
+  where not ok and at > clock_timestamp() - interval '10 minutes';
+  if v_fails >= 5 then
+    return 'locked';
+  end if;
+
+  select value into v_pin from private.app_settings where key = 'reset_pin';
+  if v_pin is null or p_pin is distinct from v_pin then
+    insert into private.reset_attempts (ok) values (false);
+    return 'invalid_pin';
+  end if;
+  return 'ok';
+end;
+$$;
+revoke all on function private.pin_check(text) from public, anon, authenticated;
+
 drop function if exists public.reset_all_workspace_data();
 drop function if exists public.reset_all_workspace_data(text);
 
@@ -363,32 +397,26 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_pin   text;
-  v_fails integer;
+  v_check text;
   v_now   timestamptz := now();
 begin
-  select count(*) into v_fails
-  from private.reset_attempts
-  where not ok and at > v_now - interval '10 minutes';
-  if v_fails >= 5 then
-    return 'locked';
-  end if;
-
-  select value into v_pin from private.app_settings where key = 'reset_pin';
-  if v_pin is null or p_pin is distinct from v_pin then
-    insert into private.reset_attempts (ok) values (false);
-    return 'invalid_pin';
+  v_check := private.pin_check(p_pin);
+  if v_check <> 'ok' then
+    return v_check;
   end if;
 
   insert into private.reset_archive (reset_at, table_name, row_data)
   select v_now, 'jobs', to_jsonb(j) from public.jobs j;
   insert into private.reset_archive (reset_at, table_name, row_data)
   select v_now, 'chat_messages', to_jsonb(m) from public.chat_messages m;
+  insert into private.reset_archive (reset_at, table_name, row_data)
+  select v_now, 'event_plans', to_jsonb(p) from public.event_plans p;
 
   delete from public.system_alerts where true;
   delete from public.chat_messages where true;
   delete from public.jobs where true;
   delete from private.job_counters where true;
+  delete from public.event_plans where true;
 
   insert into private.reset_attempts (ok) values (true);
   delete from private.reset_attempts where at < v_now - interval '1 day';
@@ -432,6 +460,13 @@ begin
   on conflict (id) do nothing;
   get diagnostics v_chats = row_count;
   perform set_config('jobtracker.restoring', 'off', true);
+
+  -- แปลนฮอลล์: เอากลับมาเฉพาะตอนที่ยังไม่มีแปลนใหม่
+  insert into public.event_plans
+  select r.* from private.reset_archive a,
+       jsonb_populate_record(null::public.event_plans, a.row_data) r
+  where a.table_name = 'event_plans' and a.reset_at = v_at
+  on conflict (id) do nothing;
 
   -- ตัวนับต่อจากเลขสูงสุดที่กู้คืนมา
   insert into private.job_counters (mode, last_value)
@@ -1108,6 +1143,110 @@ create trigger forget_chat_reads after delete on public.chat_messages
   for each statement execute function private.forget_chat_reads();
 
 -- ---------------------------------------------------------------------
+-- 16) แปลนฮอลล์ 3 มิติ
+--    หัวหน้า/เจ้าของใส่แปลน (DWG/DXF) กับ Excel ของงาน หน้าเว็บอ่านไฟล์ในเครื่องนั้นเอง ไม่ส่งไฟล์ขึ้นมา
+--    ที่เก็บในฐานข้อมูลมีแค่ชื่อบูธ ตำแหน่ง ขนาด และหลุม
+--    - event_plans มีแถวเดียว (id = 'plan') คือแปลนที่ใช้อยู่ ทุกเครื่องอ่านได้อย่างเดียว
+--    - private.event_plan_history เก็บแบบร่างของแปลนที่ใช้อยู่ (ไว้แก้ทีหลัง) และแปลนก่อนหน้า 30 วัน
+--    - เปิดหน้าตั้งค่าและบันทึกต้องใส่รหัสเดียวกับรีเซ็ต (ตรวจที่ฐานข้อมูล)
+--    - รีเซ็ตระบบลบแปลนด้วย (ข้อ 7)
+-- ---------------------------------------------------------------------
+create table if not exists public.event_plans (
+  id         text primary key check (id = 'plan'),
+  data       jsonb not null,
+  created_at bigint not null
+);
+alter table public.event_plans enable row level security;
+drop policy if exists event_plans_select on public.event_plans;
+create policy event_plans_select on public.event_plans for select to anon, authenticated using (true);
+revoke all on public.event_plans from anon, authenticated;
+grant select on public.event_plans to anon, authenticated;
+grant all on public.event_plans to service_role;
+
+create table if not exists private.event_plan_history (
+  id       text primary key,                -- รหัสแปลน (data->>'id')
+  saved_at timestamptz not null default now(),
+  data     jsonb not null,
+  draft    jsonb
+);
+alter table private.event_plan_history enable row level security;
+revoke all on private.event_plan_history from public, anon, authenticated;
+
+-- เปิดหน้าตั้งค่า: {"status":"ok","id":รหัสแปลนที่ใช้อยู่|null,"draft":แบบร่าง|null} | {"status":"invalid_pin"|"locked"}
+create or replace function public.open_event_plan(p_pin text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_check text;
+  v_id    text;
+  v_draft jsonb;
+begin
+  v_check := private.pin_check(p_pin);
+  if v_check <> 'ok' then
+    return jsonb_build_object('status', v_check);
+  end if;
+  select data->>'id' into v_id from public.event_plans where id = 'plan';
+  select draft into v_draft from private.event_plan_history where id = v_id;
+  return jsonb_build_object('status', 'ok', 'id', v_id, 'draft', v_draft);
+end;
+$$;
+
+-- บันทึกแปลน: p_base = รหัสแปลนที่เปิดมาแก้ (null = ตอนนั้นยังไม่มีแปลน) ถ้ามีคนบันทึกไปก่อนแล้วตอบ 'conflict'
+-- ผลลัพธ์: 'ok' | 'invalid_pin' | 'locked' | 'invalid' | 'conflict'
+create or replace function public.save_event_plan(p_pin text, p_base text, p_plan jsonb, p_draft jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_check text;
+  v_now   text;
+begin
+  v_check := private.pin_check(p_pin);
+  if v_check <> 'ok' then
+    return v_check;
+  end if;
+
+  if jsonb_typeof(p_plan) is distinct from 'object'
+     or coalesce(p_plan->>'id', '') !~ '^plan_[a-z0-9_]{1,40}$'
+     or jsonb_typeof(p_plan->'ev') is distinct from 'object'
+     or jsonb_typeof(p_plan->'ev'->'booths') is distinct from 'array'
+     or jsonb_array_length(p_plan->'ev'->'booths') not between 1 and 3000
+     or octet_length(p_plan::text) > 1048576
+     or (p_draft is not null and (jsonb_typeof(p_draft) <> 'object' or octet_length(p_draft::text) > 2097152)) then
+    return 'invalid';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('event_plans')); -- สองเครื่องกดบันทึกพร้อมกัน ให้ทำทีละเครื่อง
+  select data->>'id' into v_now from public.event_plans where id = 'plan';
+  if v_now = p_plan->>'id' then
+    return 'ok'; -- เน็ตหลุดตอนรอคำตอบแล้วส่งซ้ำ: บันทึกไปแล้ว
+  end if;
+  if v_now is distinct from p_base then
+    return 'conflict';
+  end if;
+
+  insert into private.event_plan_history (id, data, draft) values (p_plan->>'id', p_plan, p_draft)
+  on conflict (id) do update set data = excluded.data, draft = excluded.draft, saved_at = now(); -- เคยบันทึกแล้วรีเซ็ตไป ส่งซ้ำอีกครั้ง
+  insert into public.event_plans (id, data, created_at)
+  values ('plan', p_plan, (extract(epoch from now()) * 1000)::bigint)
+  on conflict (id) do update set data = excluded.data, created_at = excluded.created_at;
+  delete from private.event_plan_history
+  where saved_at < now() - interval '30 days' and id <> p_plan->>'id';
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.open_event_plan(text) from public;
+revoke all on function public.save_event_plan(text, text, jsonb, jsonb) from public;
+grant execute on function public.open_event_plan(text) to anon, authenticated, service_role;
+grant execute on function public.save_event_plan(text, text, jsonb, jsonb) to anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------
 -- 12) ตรวจผล
 -- ---------------------------------------------------------------------
 do $$
@@ -1130,6 +1269,10 @@ begin
       problems := problems || format(' [%s: ไม่ได้เปิด realtime]', t);
     end if;
   end loop;
+
+  if not (select relrowsecurity from pg_class where oid = 'public.event_plans'::regclass) then
+    problems := problems || ' [event_plans: RLS ไม่ได้เปิด]';
+  end if;
 
   if problems <> '' then
     raise exception 'ตั้งค่าไม่ครบ:%', problems;

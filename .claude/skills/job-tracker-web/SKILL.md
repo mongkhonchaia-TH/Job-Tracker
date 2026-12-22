@@ -10,7 +10,8 @@ The whole app is one file, `index.html` (HTML + inline JS), styled by a prebuilt
 GitHub Pages from `main`, and installable as an app (`manifest.webmanifest`, `sw.js`). Real staff use it all day on
 phones (Android and iPhone) and computers, often several devices at once. A change that looks fine on a laptop can hide
 a button on a phone, and a change that works alone can break real-time sync between devices — this workflow exists
-because both have happened.
+because both have happened. The 3D hall is a separate page in `hall/` (table `event_plans`), loaded only when its button
+is pressed.
 
 Before a bigger change (sync, photos, reset, SQL, service worker), read `references/architecture.md`.
 
@@ -28,7 +29,7 @@ Before a bigger change (sync, photos, reset, SQL, service worker), read `referen
    Classes must appear as complete strings in `index.html` (`'bg-rose-500'`, never `` `bg-${c}-500` ``), because the
    build scans the file's text. Commit `tailwind.css` together with `index.html`. (A GitHub Action also rebuilds it on
    `main`, but the live site would briefly be unstyled for the new classes.)
-   **Then stamp the version** (after every change to `index.html`, last thing before the checks):
+   **Then stamp the version** (after every change to `index.html` or `hall/`, last thing before the checks):
    `bash .claude/skills/job-tracker-web/scripts/stamp-version.sh`. It writes a short hash of the page into
    `<meta name="jt-build">` and `version.txt`. Phones that keep the app open fetch `version.txt` every 5 minutes and
    show a "มีเวอร์ชันใหม่ / โหลดใหม่" banner when it differs. Commit `version.txt` with `index.html`; `test19.js` fails if

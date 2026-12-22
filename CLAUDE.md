@@ -6,8 +6,10 @@ often on several devices at once. The owner is Thai and not a programmer.
 
 - **Live site**: GitHub Pages from `main`. Anything pushed to `main` reaches every user's phone.
 - **Backend**: Supabase project `cptxntlllvexgywlteqi` (Free plan), tables `jobs`, `chat_messages`, `online_users`,
-  `system_alerts` and `chat_reads` (who has read which chat), and photos in Storage bucket `job-media`.
-- **Code**: the whole app is `index.html` (HTML + inline JS), styled by a prebuilt `tailwind.css`.
+  `system_alerts`, `chat_reads` (who has read which chat) and `event_plans` (this event's booths for the 3D hall), and
+  photos in Storage bucket `job-media`.
+- **Code**: the app is `index.html` (HTML + inline JS), styled by a prebuilt `tailwind.css`. The 3D hall is a separate
+  page in `hall/`, loaded only when its button is pressed (see "3D hall" in `references/architecture.md`).
 
 ## Before changing anything
 
@@ -22,7 +24,7 @@ read `.claude/skills/job-tracker-web/references/design-system.md`: tokens, class
 2. If you add or change Tailwind classes, rebuild the CSS with
    `bash .claude/skills/job-tracker-web/scripts/build-css.sh`. Class names must appear as whole strings in
    `index.html`.
-3. After any change to `index.html`, stamp the version with
+3. After any change to `index.html` or `hall/`, stamp the version with
    `bash .claude/skills/job-tracker-web/scripts/stamp-version.sh` (writes `<meta name="jt-build">` and `version.txt`;
    phones that keep the app open show "มีเวอร์ชันใหม่" when `version.txt` changes). `test19.js` fails if you forget.
 4. Run the checks below. All of them must pass before you commit.

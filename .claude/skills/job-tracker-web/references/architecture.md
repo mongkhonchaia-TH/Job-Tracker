@@ -4,15 +4,17 @@
 | File | What it is |
 |---|---|
 | `index.html` | The whole app: markup, a `<style>` block, and inline scripts. Functions are global and called from `onclick`. |
+| `hall/` | The 3D hall and its setup screen, a separate page loaded only when its button is pressed. See "3D hall" below. |
 | `tailwind.css` | Prebuilt Tailwind 3.4.19 output. Linked at the **end of `<head>`**, after the page's own `<style>`, so utilities win over custom CSS exactly as the old CDN did. If it fails to load, an `onerror` falls back to the CDN script. |
 | `tailwind/` | Build config + input. `.github/workflows/build-css.yml` rebuilds `tailwind.css` on `main` when `index.html` changes. |
-| `vendor/` | Libraries served from the site itself: `supabase.js` (supabase-js 2.120.0 UMD, loaded in `<head>`; if it fails, an `onerror` loads the same version from jsDelivr) and `motion.js`. Keep a library's licence next to it. To update supabase-js, copy `dist/umd/supabase.js` of the new npm version, change the version in the fallback URL too, and bump `VERSION` in `sw.js`. |
+| `vendor/` | Libraries served from the site itself: `supabase.js` (supabase-js 2.120.0 UMD, loaded in `<head>`; if it fails, an `onerror` loads the same version from jsDelivr) and `motion.js`, plus the 3D hall's `three.js`, `xlsx.js` and `libredwg/` (see `vendor/README.md`). Keep a library's licence next to it. To update supabase-js, copy `dist/umd/supabase.js` of the new npm version, change the version in the fallback URL too, and bump `VERSION` in `sw.js`. |
 | `manifest.webmanifest`, `icons/`, `sw.js` | Installable app. `sw.js` is network-first for the site's own files (always fresh when online, cached copy when offline or >4 s), cache-first for the CDN fallbacks (supabase-js, Google Fonts), and never touches Supabase traffic. Bump `VERSION` in `sw.js` if you change what it caches. |
-| `version.txt` + `<meta name="jt-build">` | The page's version, written by `scripts/stamp-version.sh` (hash of `index.html`). An open page fetches `version.txt` from the site (not Supabase) after 20 s, every 5 min while visible, on return to the app and when back online; a different value shows the "มีเวอร์ชันใหม่" banner (`checkForNewVersion`, `showUpdateBar`). "โหลดใหม่" waits for jobs/photos still being sent, fetches the new page first so the service worker caches it, then reloads. Only changes to `index.html` change the version, so pushing docs or SQL shows no banner. |
+| `version.txt` + `<meta name="jt-build">` | The page's version, written by `scripts/stamp-version.sh` (hash of `index.html` and `hall/`). An open page fetches `version.txt` from the site (not Supabase) after 20 s, every 5 min while visible, on return to the app and when back online; a different value shows the "มีเวอร์ชันใหม่" banner (`checkForNewVersion`, `showUpdateBar`). "โหลดใหม่" waits for jobs/photos still being sent, fetches the new page first so the service worker caches it, then reloads. Only changes to `index.html` or `hall/` change the version, so pushing docs or SQL shows no banner. |
 | `supabase-setup.sql` | Re-runnable setup for the user's Supabase project (tables, RLS, grants, reset function, numbering trigger, Storage bucket, realtime, cleanup). The user runs it themselves in the SQL Editor. |
 | `.github/workflows/keep-alive.yml` | Reads one row every 3 days so the free Supabase project isn't paused. |
 
 ## Data and Supabase
+- `event_plans` (one row, read-only for everyone) holds the 3D hall's booths; see "3D hall".
 - Tables `jobs`, `chat_messages`, `online_users`, `system_alerts`: `id text`, `data jsonb` (the record), `created_at`.
   The user's real project has `created_at` as **bigint (epoch ms)** — SQL must not assume timestamptz.
 - The page uses the public publishable key (`sb_publishable_…`), so RLS is the only protection: anon may select/insert/
@@ -22,6 +24,10 @@
 - **Reset**: `rpc('reset_all_workspace_data', { p_pin })` returns `'ok' | 'invalid_pin' | 'locked'` (5 wrong tries in
   10 min → locked). It archives jobs+chat to `private.reset_archive` (kept 7 days) then deletes. PIN lives in
   `private.app_settings` (default `9999`). Restore: `select private.restore_last_reset();` (owner runs it).
+- **Every function that checks the PIN goes through `private.pin_check`.** A wrong try only counts if it can be written
+  down, and the Data API runs `GET /rpc/...` in a read-only transaction. A function that answers "right PIN" without
+  writing would therefore let anyone guess forever, so `pin_check` answers `locked` in a read-only transaction. It also
+  takes a lock, so guesses sent at the same moment are counted one by one.
 - **Job numbers**: trigger `jobs_assign_number` (BEFORE INSERT) sets `seqNumber`/`jobLabel` from `private.job_counters`;
   the page shows a local number instantly, then adopts the database's number (`adoptServerJobNumber`).
 - **Photos**: new photos are uploaded to bucket `job-media` (`media/<yyyy-mm-dd>/…`, avatars at `avatars/<sha256>`)
@@ -62,6 +68,39 @@
 - Device backup: IndexedDB per item via `createLocalBackup` (`jobsBackup`, `chatBackup`), debounced; restored on start
   so the app opens with data even offline.
 - Always escape user text with `escapeHtml`, and pass values into inline handlers with `jsArg`.
+
+## 3D hall ("ฮอลล์ 3D", folder `hall/`)
+
+The button `#btnHall3d` calls `openHall()` in `index.html`, which fetches `hall/hall.html` and puts it in an iframe's
+`srcdoc` over the page. Nothing in `hall/` or its libraries is downloaded before that.
+
+- **Never point an iframe or link at `hall/hall.html`.** The service worker keeps every navigation as the start page
+  (`./`), so the hall would replace the app on that phone. In a `srcdoc` page, addresses count from the site's root:
+  `hall/app.js`, `vendor/three.js`.
+- **The bridge is `window.JTHall`** in `index.html`. The hall reads a plain copy of the jobs about once a second and can
+  write one thing: `setPit` (Electrical only), through `optimisticUpdateJob`, as `job.pits = { booth: { p, by, t } }`.
+  The hall itself has no realtime channel.
+- **Plan**: table `event_plans`, one row `plan`, `data = { id, name, ev, recheck }`. Everyone may read it. It is written
+  only by RPC `save_event_plan(pin, base, plan, draft)`, which checks the reset PIN and answers `conflict` when someone
+  saved in between. `open_event_plan(pin)` returns the draft (kept in `private.event_plan_history`). Reset clears the
+  plan. The last plan is kept on the device in `jt_hall_plan`; an open hall asks only for the plan's id once a minute.
+- **Setup** (`hall/setup-ui.js`): PIN, choose the DWG/DXF and the Excel, check what does not match, save. The files are
+  read in a web worker on the device (`hall/setup/`) and never uploaded. DWG needs about 2.5 MB of library.
+- **Finding a job's booth**: `hall/where.js` (tests in `test-hall-where.js`). It never picks a booth with other digits or
+  letters than what was typed; anything it had to guess is labelled in the job's details.
+- **Back button**: opening the hall reserves 3 history steps, so Android's Back closes one layer at a time (setup or
+  job, then the hall) and never leaves the app.
+- Files are requested with `?v=<jt-build>` (libraries: `?v=<library version>`, so change it when a library changes). The
+  service worker serves the stored copy of that version without asking the site again, and deletes older versions. It
+  stores a file of `hall/` only while `version.txt` still equals that version: a page left open over a release would
+  otherwise mix new files into its old set. If the hall fails because the page is older than the site, it asks to reload.
+- **Phones take WebGL memory back** when the app sits in the background. `lost()` in `hall/app.js` builds the scene again
+  by itself (at most twice a minute, then a button). A canvas can't be used twice, so `hallUp()` always starts from a
+  fresh one.
+- **Leaving the hall for something else** (a tapped notification, "open job") goes through `leaveHall()`, which stays when
+  a plan in the setup is not saved yet.
+- Client plans, booth names and real files never go in this public repository. Tests make their own event with
+  `scripts/hall-sample.js`.
 
 ## Push notifications (pop up even when the app is swiped away)
 - A device that turns them on is saved with `save_push_subscription` into `private.push_subscriptions` (name, role,

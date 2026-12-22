@@ -81,6 +81,38 @@ async function cacheFirst(request, refresh) {
   return update;
 }
 
+// ไฟล์ของเว็บที่ระบุรุ่นไว้ (?v=...) คือฮอลล์ 3 มิติกับไลบรารีของมัน: มีสำเนาของรุ่นนั้นแล้วใช้เลย ไม่โหลดซ้ำ
+// ไฟล์ใน hall/ ใช้เลขรุ่นของเว็บ เก็บเฉพาะตอนที่เว็บยังเป็นรุ่นนั้นอยู่ (ดูจาก version.txt) ไม่อย่างนั้นหน้าที่เปิดค้างไว้
+// ข้ามวันอัปเดตจะได้ไฟล์ใหม่ปนกับไฟล์เก่า / เก็บรุ่นเดียวต่อไฟล์ รุ่นใหม่มาแล้วลบรุ่นเก่า (ไลบรารีไฟล์ใหญ่ ไม่ให้กินที่เครื่อง)
+let siteNow = { at: 0, v: null };
+function siteVersion() {
+  if (!siteNow.v || Date.now() - siteNow.at > 3000) {
+    siteNow = {
+      at: Date.now(),
+      v: fetch(new URL('version.txt', self.registration.scope), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => t.trim()).catch(() => '')
+    };
+  }
+  return siteNow.v;
+}
+async function versionedFirst(event, url) {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match(url.href);
+  if (cached) return cached;
+  const res = await fetch(event.request);
+  if (res && res.ok && res.type === 'basic') {
+    const copy = res.clone();
+    event.waitUntil((async () => {
+      if (url.pathname.includes('/hall/') && (await siteVersion()) !== url.searchParams.get('v')) return;
+      await cache.put(url.href, copy);
+      for (const key of await cache.keys()) {
+        const k = new URL(key.url);
+        if (k.pathname === url.pathname && k.search && k.href !== url.href) await cache.delete(key);
+      }
+    })().catch(() => {}));
+  }
+  return res;
+}
+
 // แชร์จาก LINE เข้าแอป (Android): เก็บข้อความ/รูปไว้ แล้วเปิดหน้าเว็บที่ ?share=1 ให้หน้าเว็บกรอกฟอร์มส่งใบงาน
 async function receiveShare(request) {
   try {
@@ -117,6 +149,7 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.endsWith('/sw.js')) return;
     // เลขรุ่นของเว็บ: ถามเว็บจริงทุกครั้ง ไม่ใช้สำเนา (สำเนาเก่าจะทำให้ป้าย "มีเวอร์ชันใหม่" ขึ้นผิด)
     if (url.pathname.endsWith('/version.txt')) return;
+    if (url.searchParams.has('v')) { event.respondWith(versionedFirst(event, url)); return; }
     event.respondWith(networkFirst(request, url.origin + url.pathname));
     return;
   }
