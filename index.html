@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="9a8dccafbf95" />
+  <meta name="jt-build" content="c7b251e80719" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -693,6 +693,39 @@
       .jt-today-big { font-size: 36px; }
       .jt-today-big small { font-size: 17px; }
     }
+    /* ใครอ่านแล้ว: แถบใต้แชท (พูดถึงข้อความล่าสุด) + ตัวเลขข้างข้อความของเรา + หน้าต่างรายชื่อ */
+    .jt-rd { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; padding: 0 12px; text-align: left; font-size: 12px; line-height: 1;
+      color: #3B4A60; background: transparent; border-top: 1px solid rgba(23, 32, 48, .07); }
+    .jt-rd > svg { flex: none; color: #1D5FE0; }
+    .jt-rd.is-none { color: #5B687B; }
+    .jt-rd.is-none > svg { color: #8A96A8; }
+    .jt-rd.is-off { pointer-events: none; }
+    @media (hover: hover) { .jt-rd:hover .jt-rd-nm, .jt-rd-n:hover { text-decoration: underline; text-underline-offset: 3px; } }
+    .jt-rd-av { display: inline-flex; flex: none; padding-left: 5px; }
+    .jt-rd-av > * { width: 18px; height: 18px; margin-left: -5px; border-radius: 50%; border: 1.5px solid #fff; object-fit: cover; background: #DCE5F3; color: #172030; font-size: 10px; font-weight: 600; font-style: normal; display: grid; place-items: center; }
+    .jt-rd-nm { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.7; }
+    .jt-rd-nm b { font-weight: 600; }
+    .jt-rd-more { flex: none; font-weight: 600; }
+    #teamReadLine { flex: none; }
+    #chatMessagesBox:empty + .jt-rd { display: none; }
+    .jt-rd-meta { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+    .jt-rd-n { position: relative; font-size: 12px; line-height: 1.35; color: #1D5FE0; white-space: nowrap; }
+    .jt-rd-n:empty { display: none; }
+    .jt-rd-n::after { content: ''; position: absolute; inset: -8px -4px -4px -10px; }
+    .jt-rd:focus-visible, .jt-rd-n:focus-visible { outline: 2px solid #1D5FE0; outline-offset: -2px; border-radius: 6px; }
+    /* การ์ดใบงานในมือถือ: มีแถบชื่อใต้แชทพอแล้ว ไม่ใส่ตัวเลขซ้ำทุกข้อความ */
+    @media (max-width: 1279px) { #jobsList .jt-rd-n { display: none; } }
+    @media (pointer: coarse) { .jt-rd { height: 36px; } }
+    .rds-q { padding: 9px 12px; border-radius: 10px; background: #F1F4F8; font-size: 13px; color: #3B4A60; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+    .rds-list { max-height: min(46vh, 380px); overflow-y: auto; margin-top: 4px; }
+    .rds-g { display: flex; justify-content: space-between; margin: 14px 0 4px; font-size: 13px; font-weight: 600; }
+    .rds-p { display: flex; align-items: center; gap: 10px; min-height: 46px; }
+    .rds-p > img, .rds-p > i { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #DCE5F3; color: #172030; display: grid; place-items: center; font-style: normal; font-weight: 600; font-size: 14px; }
+    .rds-p > span { min-width: 0; flex: 1; }
+    .rds-p b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6; }
+    .rds-p small { display: block; font-size: 12px; color: #5B687B; }
+    .rds-p time { flex: none; font-size: 12px; color: #5B687B; }
+    .rds-p.is-no > img, .rds-p.is-no > i { filter: grayscale(1); opacity: .6; }
     /* แชททีมตอนยังไม่มีข้อความ */
     #chatMessagesBox:empty { display: flex; align-items: center; justify-content: center; }
     #chatMessagesBox:empty::before { content: 'ยังไม่มีข้อความ ทักทีมได้เลย'; color: var(--ink-muted); font-size: 14px; }
@@ -1061,6 +1094,7 @@
       #jobsList > .is-open .jt-note-head::after { right: -9px; }
       #jobsList > .is-open [data-ticket-chat-id] { order: 4; flex: 1 1 auto; min-height: 160px; max-height: none; padding: 12px 22px; }
       #jobsList > .is-open [data-ticket-chat-id] .bg-tint-600 { background: var(--dk-blue); }
+      #jobsList > .is-open .jt-rd { order: 4; flex: none; width: auto; margin: 0 22px; padding: 0; }
       #jobsList > .is-open .jt-chat-empty { order: 4; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
         min-height: 120px; padding: 12px 22px; font-size: 12.5px; color: var(--dk-muted); text-align: center; }
       #jobsList > .is-open .jt-chat-empty::before { content: ''; width: 22px; height: 22px; margin-bottom: 4px; background: #9AA8BC;
@@ -1366,6 +1400,15 @@
 </div>
 
 <!-- FULLSCREEN IMAGE LIGHTBOX MODAL -->
+<!-- ใครอ่านแล้วบ้าง (แชททีม / แชทในใบงาน) -->
+<div id="readersModal" role="dialog" aria-modal="true" aria-labelledby="readersTitle" onclick="if(event.target===this) closeModal('readersModal')" class="hidden ios-sheet fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="glass-panel rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+    <h3 id="readersTitle" class="font-bold text-lg mb-2">ใครอ่านแล้วบ้าง</h3>
+    <div id="readersBody"></div>
+    <button onclick="closeModal('readersModal')" class="w-full mt-3 py-2.5 px-4 rounded-2xl glass-sub text-sm font-medium">ปิด</button>
+  </div>
+</div>
+
 <div id="lightboxModal" onclick="if(event.target===this) closeModal('lightboxModal')" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex flex-col items-center justify-center p-4">
   <div class="max-w-4xl w-full flex flex-col items-center">
     <img id="lightboxImg" src="" class="max-h-[78vh] max-w-full rounded-2xl shadow-2xl object-contain border border-tint-100" />
@@ -1863,6 +1906,7 @@
 
   <div id="lineChatBody" class="flex flex-col h-[340px] sm:h-[380px] glass-chat-surface">
     <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-3 space-y-3 smooth-scroll-box"></div>
+    <button type="button" id="teamReadLine" class="jt-rd is-off" data-rdline="team" onclick="openReaders('team')"></button>
 
     <div id="chatImgPreviewBar" class="hidden px-3 py-1.5 bg-white border-t border-tint-100 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
@@ -3438,6 +3482,12 @@
         markRealtimeAlive();
         if (payload?.msgId && Date.now() >= resetLockUntil && !isResettingInProgress && incompleteChatIds.has(payload.msgId)) fetchSingleChatMsg(payload.msgId);
       })
+      .on('broadcast', { event: 'chat_read' }, ({ payload }) => {
+        if (myEpoch !== channelEpoch) return;
+        markRealtimeAlive();
+        if (Date.now() < resetLockUntil || isResettingInProgress) return;
+        applyChatReads(payload?.name, payload?.role, payload?.reads, Date.now());
+      })
       .on('broadcast', { event: 'urgent_alert' }, ({ payload }) => {
         if (myEpoch !== channelEpoch) return;
         markRealtimeAlive();
@@ -3463,6 +3513,8 @@
           refreshPresenceStateFromChannel(busCh);
           fetchOnlineUsers();
           fetchChatMessages(false, false);
+          fetchChatReads();
+          if (readsToAnnounce.size) scheduleReadsFlush();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           isBusSubscribed = false;
           const delay = reconnectBackoffMs;
@@ -3702,7 +3754,7 @@
 
   // ==================== DATA FETCHING ====================
   async function loadAllData() {
-    await Promise.all([fetchJobs(false, false), fetchOnlineUsers(), fetchChatMessages(false, false)]);
+    await Promise.all([fetchJobs(false, false), fetchOnlineUsers(), fetchChatMessages(false, false), fetchChatReads()]);
     checkOverdueAndScheduledJobs();
   }
 
@@ -4632,6 +4684,8 @@
     backupSyncTimer = setInterval(() => {
       if (!document.hidden && sb && currentUser && Date.now() >= resetLockUntil && !isResettingInProgress) {
         pollChatIfChanged();
+        if (Date.now() - lastReadsFetchAt > FULL_RECHECK_MS) fetchChatReads();
+        if (pendingReads.size) scheduleReadsFlush();
         if (pendingWriteOps.size === 0) {
           pollJobsIfChanged();
         }
@@ -5494,6 +5548,8 @@
   }
 
   function handleLogout() {
+    flushChatReads();
+    closeModal('readersModal');
     if (fastClockTimer) clearInterval(fastClockTimer);
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (backupSyncTimer) clearInterval(backupSyncTimer);
@@ -5563,6 +5619,7 @@
       if (awayMs > 30 * 60000 && currentUser) syncPushOnEnter();
     } else {
       hiddenSinceAt = Date.now();
+      flushChatReads(); // มือถืออาจหยุดแอปทันทีที่สลับออก: ส่งที่ค้างไว้ก่อน
       updateHzBadgeUI(detectedHz, detectedHz);
       if (hzRafId) {
         cancelAnimationFrame(hzRafId);
@@ -5586,7 +5643,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      ['onlineUserModal', 'lightboxModal', 'lineShareModal', 'keySetupModal', 'editJobModal', 'cancelJobModal', 'closeJobModal', 'summaryModal', 'boothHistoryModal', 'settingsModal', 'resetModal'].forEach(id => {
+      ['readersModal', 'onlineUserModal', 'lightboxModal', 'lineShareModal', 'keySetupModal', 'editJobModal', 'cancelJobModal', 'closeJobModal', 'summaryModal', 'boothHistoryModal', 'settingsModal', 'resetModal'].forEach(id => {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) closeModal(id);
       });
@@ -7444,9 +7501,11 @@
   function watchJobCardNode(el) {
     if (cardOnScreenObserver) cardOnScreenObserver.observe(el);
     else el.__onScreen = true;
+    watchReadLine(el.querySelector('[data-rdline]'));
   }
   function forgetJobCardNode(el) {
     if (cardOnScreenObserver) cardOnScreenObserver.unobserve(el);
+    unwatchReadLine(el.querySelector('[data-rdline]'));
   }
   // แชทในใบงาน: เลื่อนไปข้อความล่าสุดตอนการ์ดเลื่อนมาใกล้จอ (ไม่ต้องคำนวณการ์ดที่ยังไม่เห็น)
   function scrollTicketChatToBottomWhenVisible(chat, cardEl) {
@@ -8278,7 +8337,8 @@
     const imgsHtml = (j.images || []).map((src, idx) => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)} - รูปที่ ${idx + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-16 h-16 object-cover rounded-xl border border-tint-100 cursor-pointer hover:opacity-85 transition" />`).join('');
     const closeImgsHtml = (j.closeImages || []).map((src, idx) => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)} - รูปปิดงานที่ ${idx + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-16 h-16 object-cover rounded-xl border-2 border-emerald-400 cursor-pointer hover:opacity-85 transition" />`).join('');
 
-    const notesChatHtml = (j.notes || []).map(n => {
+    const jobReads = (j.notes || []).length ? threadReaders(j.id) : null;
+    const notesChatHtml = (j.notes || []).map((n, ni) => {
       const isMe = n.sender === currentUser?.name;
       const avatarSrc = safeImgSrc(n.avatar);
       const noteImgHtml = n.image ? `<img src="${safeMediaSrc(n.image)}" data-caption="รูปในแชทใบงาน ${escapeHtml(j.jobLabel)} จาก ${escapeHtml(n.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="max-w-[160px] rounded-xl mt-1 cursor-pointer border border-tint-100" />` : '';
@@ -8288,7 +8348,7 @@
           <div class="flex flex-col items-end">
             <span class="text-[10px] text-slate-500 font-medium mb-0.5">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[88%]">
-              <span class="text-[10px] text-slate-400">${escapeHtml(n.time)}</span>
+              <span class="jt-rd-meta"><button type="button" class="jt-rd-n" data-rdpos="${ni + 1}" onclick="openReaders(${jsArg(j.id)}, ${ni + 1})">${readCountText(jobReads, ni + 1, n.sender)}</button><span class="text-[10px] text-slate-400">${escapeHtml(n.time)}</span></span>
               <div class="px-3 py-1.5 rounded-[16px] rounded-br-[5px] text-[13px] leading-snug bg-tint-600 text-white">
                 ${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}
                 ${noteImgHtml}
@@ -8400,7 +8460,7 @@
           <div class="jt-note-head bg-tint-50/70 text-slate-700 px-3 py-1.5 text-[11px] font-medium flex justify-between border-b border-tint-100">
             <span>แชทในใบงานนี้ (${(j.notes || []).length})</span>
           </div>
-          ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${escapeHtml(j.id)}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>` : `<div class="jt-chat-empty"><b>ยังไม่มีข้อความหน้างาน</b>${currentUser.role !== 'ผู้เยี่ยมชม' ? `<span>พิมพ์คุยกับช่างที่ช่องด้านล่าง วางรูปด้วย ${JT_PASTE_KEY} ก็ได้</span>` : ''}</div>`}
+          ${(j.notes || []).length > 0 ? `<div data-ticket-chat-id="${escapeHtml(j.id)}" class="max-h-48 overflow-y-auto smooth-scroll-box p-2.5 space-y-2">${notesChatHtml}</div>${readLineHtml(j.id, jobReads)}` : `<div class="jt-chat-empty"><b>ยังไม่มีข้อความหน้างาน</b>${currentUser.role !== 'ผู้เยี่ยมชม' ? `<span>พิมพ์คุยกับช่างที่ช่องด้านล่าง วางรูปด้วย ${JT_PASTE_KEY} ก็ได้</span>` : ''}</div>`}
           ${pendingNoteImgs.length ? `
             <div class="jt-note-pending px-2.5 py-1.5 bg-tint-50 border-t border-tint-100 flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
@@ -9376,7 +9436,10 @@
 
     // หลายรูป: ส่งเป็นข้อความละรูป (ข้อความที่พิมพ์ไปกับรูปแรก) เครื่องที่ยังเป็นเว็บรุ่นเก่าก็แสดงได้
     // เวลาไล่ทีละ 1 ms ให้เรียงตามลำดับที่เลือกไว้ทุกเครื่อง
-    const baseTs = Date.now();
+    // นาฬิกาแต่ละเครื่องไม่ตรงกัน: ข้อความใหม่ต้องอยู่หลังข้อความล่าสุดที่เห็นเสมอ (ไม่งั้นจะถูกนับว่า "อ่านแล้ว" ทั้งที่ยังไม่มีใครเห็น)
+    // เครื่องที่นาฬิกาเพี้ยนเกิน 10 นาทีไม่นับ จะได้ไม่ลากเวลาของทุกคนไปด้วย
+    const nowTs = Date.now();
+    const baseTs = chatMessages.reduce((t, m) => { const x = Number(m.timestamp) || 0; return x >= t && x < nowTs + 600000 ? x + 1 : t; }, nowTs);
     const outgoing = (images.length ? images : ['']).map((image, i) => {
       const msgData = {
         sender: currentUser.name,
@@ -9500,6 +9563,7 @@
       });
     }
     renderDeskPinned();
+    paintReads('team');
   }
 
   function buildChatMessageHtml(m) {
@@ -9516,7 +9580,7 @@
           <div class="flex flex-col items-end">
             <span class="text-[10px] text-slate-500 font-medium mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
-              <span class="text-[10px] text-slate-400">${t}</span>
+              <span class="jt-rd-meta"><button type="button" class="jt-rd-n" data-rdpos="${Number(m.timestamp) || 0}" onclick="openReaders('team', ${Number(m.timestamp) || 0})"></button><span class="text-[10px] text-slate-400">${t}</span></span>
               ${stickerTag || `<div class="px-3 py-2 rounded-[18px] rounded-br-[6px] text-[15px] leading-snug bg-tint-600 text-white">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
@@ -9541,6 +9605,301 @@
         `;
       }
   }
+
+  // ==================== ใครอ่านแล้ว (แชททีม + แชทในใบงาน) ====================
+  // จำแค่ "แต่ละคนอ่านถึงไหน" ต่อหนึ่งแชท ไม่จำทีละข้อความ: แชททีม = เวลาของข้อความล่าสุดที่เห็น, ใบงาน = จำนวนข้อความที่เห็น
+  // (ข้อความในใบงานมีแต่เพิ่มต่อท้าย) ส่งสดให้ทุกเครื่องแบบรวมเป็นชุด และเก็บในตาราง chat_reads ผ่าน mark_chat_reads
+  // ฐานข้อมูลที่ยังไม่มีตารางนี้: ยังเห็นแบบสด แต่ปิดเว็บแล้วหาย และไม่ขึ้นคำว่า "ยังไม่มีใครอ่าน" เพราะยืนยันไม่ได้
+  const chatReads = new Map();    // แชท → Map(ชื่อ → { role, upto, at })
+  const pendingReads = new Map(); // ที่เครื่องนี้อ่านแล้วแต่ยังไม่ได้บันทึก: แชท → upto
+  let pendingReadsWho = null;     // เจ้าของรายการข้างบน (เผื่อสลับคนในเครื่องเดียวกัน)
+  const readsToAnnounce = new Map(); // ส่วนที่ยังไม่ได้ส่งสดให้เครื่องอื่น (บันทึกไม่ผ่านแล้วลองใหม่ จะไม่ส่งสดซ้ำ)
+  let readsFlushTimer = null;
+  let readsSending = false;
+  let readsApiMissing = false;
+  let readsLoaded = false;
+  let readsSince = 0;     // เวลาที่เริ่มเก็บข้อมูลนี้ในฐานข้อมูล ข้อความก่อนหน้านั้นไม่รู้ว่าใครอ่านบ้าง
+  let readsCursor = 0;
+  let lastReadsFetchAt = 0;
+  const RD_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 13 4.5 4.5L16 8"/><path d="m12 16.5 1 1L22.5 8"/></svg>';
+
+  function threadMessages(thread) {
+    if (thread === 'team') return chatMessages;
+    const j = jobs.find(x => x.id === thread);
+    return (j && Array.isArray(j.notes)) ? j.notes : [];
+  }
+  function threadPos(thread, list, i) { return thread === 'team' ? (Number(list[i].timestamp) || 0) : i + 1; }
+
+  // ใครอ่านถึงไหนในแชทนี้: ที่บันทึกไว้ + คนที่พิมพ์ตอบ (ตอบแล้วแปลว่าอ่านข้อความก่อนหน้านั้นแล้ว)
+  function threadReaders(thread) {
+    const list = threadMessages(thread);
+    const out = new Map();
+    const saved = chatReads.get(thread);
+    if (saved) saved.forEach((r, name) => out.set(name, r));
+    const seen = new Set();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i];
+      if (!m || !m.sender || seen.has(m.sender)) continue;
+      seen.add(m.sender);
+      const pos = threadPos(thread, list, i), cur = out.get(m.sender);
+      if (!cur || cur.upto < pos) out.set(m.sender, { role: m.role || '', upto: pos, at: (cur && cur.at) || Number(m.timestamp) || 0 });
+    }
+    return out;
+  }
+  function readersOf(readers, pos, sender) {
+    const out = [];
+    if (readers) readers.forEach((r, name) => { if (r.upto >= pos && name !== sender) out.push({ name, role: r.role, at: r.at }); });
+    const me = currentUser?.name;
+    return out.sort((a, b) => (a.name === me) - (b.name === me) || b.at - a.at);
+  }
+  function readCountText(readers, pos, sender) {
+    const n = readersOf(readers, pos, sender).length;
+    return n ? `อ่านแล้ว ${n}` : '';
+  }
+  function myReadUpto(thread) {
+    const me = currentUser?.name;
+    const list = threadMessages(thread);
+    let v = chatReads.get(thread)?.get(me)?.upto || 0;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i] && list[i].sender === me) { v = Math.max(v, threadPos(thread, list, i)); break; }
+    return v;
+  }
+  // เก่ากว่าวันที่เริ่มเก็บ (หรือยังโหลดไม่เสร็จ): บอกไม่ได้ว่า "ยังไม่มีใครอ่าน" (ข้อความในใบงานไม่มีวันที่ จึงดูวันที่สร้างใบงาน)
+  function readsKnown(thread, last) {
+    if (!readsLoaded) return false;
+    const t = thread === 'team' ? Number(last.timestamp) : Number(jobs.find(j => j.id === thread)?.createdAt);
+    return (t || 0) >= readsSince;
+  }
+
+  function readerFace(name) {
+    const same = (x) => x && x.name === name && x.avatar;
+    let src = (onlineUsers.find(same) || {}).avatar || '';
+    for (let i = chatMessages.length - 1; !src && i >= 0; i--) if (chatMessages[i].sender === name) src = chatMessages[i].avatar || '';
+    if (src && src !== DEFAULT_AVATAR_SVG) return `<img src="${safeImgSrc(src)}" alt="" />`;
+    return `<i aria-hidden="true">${escapeHtml(jtFirstLetter(name) || '?')}</i>`;
+  }
+  function readLineParts(thread, readers) {
+    const list = threadMessages(thread);
+    const last = list[list.length - 1];
+    if (!last) return { cls: 'is-off', html: '' };
+    const who = readersOf(readers || threadReaders(thread), threadPos(thread, list, list.length - 1), last.sender);
+    if (!who.length) return readsKnown(thread, last)
+      ? { cls: 'is-none', html: `${RD_ICON}<span class="jt-rd-nm">ยังไม่มีใครอ่าน</span>` }
+      : { cls: 'is-off', html: '' };
+    const names = who.slice(0, 2).map(r => r.name === currentUser?.name ? 'คุณ' : escapeHtml(r.name)).join(', ');
+    return { cls: '', html: `${RD_ICON}<span class="jt-rd-av">${who.slice(0, 3).map(r => readerFace(r.name)).join('')}</span><span class="jt-rd-nm">อ่านแล้ว: <b>${names}</b></span>${who.length > 2 ? `<span class="jt-rd-more">+${who.length - 2}</span>` : ''}` };
+  }
+  function readLineHtml(thread, readers) {
+    const p = readLineParts(thread, readers);
+    return `<button type="button" class="jt-rd ${p.cls}" data-rdline="${escapeHtml(String(thread))}" onclick="openReaders(${jsArg(thread)})">${p.html}</button>`;
+  }
+  // เปลี่ยนเฉพาะแถบกับตัวเลข ไม่วาดการ์ดหรือข้อความใหม่ (ช่องพิมพ์/การเลื่อนไม่หลุด)
+  function paintReads(thread) {
+    const el = thread === 'team' ? document.getElementById('teamReadLine')
+      : document.querySelector(`#jobsList [data-rdline="${CSS.escape(String(thread))}"]`);
+    if (!el || !currentUser) return;
+    const readers = threadReaders(thread);
+    const p = readLineParts(thread, readers);
+    const cls = 'jt-rd' + (p.cls ? ' ' + p.cls : '');
+    if (el.className !== cls) el.className = cls;
+    if (el.__rdHtml !== p.html) { el.__rdHtml = p.html; el.innerHTML = p.html; }
+    const box = el.previousElementSibling;
+    if (box) box.querySelectorAll('.jt-rd-n').forEach(b => {
+      const t = readCountText(readers, Number(b.dataset.rdpos), currentUser.name);
+      if (b.textContent !== t) b.textContent = t;
+    });
+    if (openReadersOf && openReadersOf.thread === thread) renderReaders();
+  }
+
+  // ---------- หน้าต่างรายชื่อ ----------
+  let openReadersOf = null; // { thread, pos } (pos ว่าง = ข้อความล่าสุด)
+  function openReaders(thread, pos) {
+    openReadersOf = { thread, pos };
+    document.getElementById('readersBody').querySelector('.rds-list')?.scrollTo(0, 0);
+    if (!renderReaders()) { openReadersOf = null; return; }
+    document.getElementById('readersModal').classList.remove('hidden');
+  }
+  function readTimeText(at) {
+    if (!at) return '';
+    const d = new Date(at), now = new Date();
+    const hm = deskTime(at);
+    return d.toDateString() === now.toDateString() ? hm : `${d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })} ${hm}`;
+  }
+  function renderReaders() {
+    const { thread, pos } = openReadersOf || {};
+    const list = threadMessages(thread);
+    let i = list.length - 1;
+    if (pos !== undefined) i = list.findIndex((m, k) => threadPos(thread, list, k) === pos);
+    const m = list[i];
+    if (!m) return false;
+    const yes = readersOf(threadReaders(thread), threadPos(thread, list, i), m.sender);
+    const readNames = new Set(yes.map(r => r.name));
+    // คนที่ยังไม่อ่าน: คนที่ออนไลน์อยู่ และคนส่ง/คนรับใบงานนี้
+    const no = new Map(onlineUsers.map(u => [u.name, u.role || '']));
+    const j = thread === 'team' ? null : jobs.find(x => x.id === thread);
+    if (j) [[j.createdBy, j.createdByRole], [j.acceptedBy, 'ผู้รับงาน']].forEach(([n, r]) => { if (n && !no.has(n)) no.set(n, r || ''); });
+    // ไม่รู้ว่าใครอ่านบ้าง (ข้อความก่อนเริ่มเก็บข้อมูล): ไม่ขึ้นรายชื่อ "ยังไม่อ่าน"
+    const missing = readsKnown(thread, m) ? [...no].filter(([n]) => n && n !== m.sender && !readNames.has(n)) : [];
+    const label = (n) => escapeHtml(n) + (n === currentUser?.name ? ' (คุณ)' : '');
+    const quote = m.text || (m.image ? 'ส่งรูปภาพ' : '');
+    const body = document.getElementById('readersBody');
+    const listTop = body.querySelector('.rds-list')?.scrollTop || 0;
+    setHtmlIfChanged(body, `
+      <div class="rds-q"><b>${escapeHtml(m.sender)}:</b> ${escapeHtml(quote)}</div>
+      <div class="rds-list smooth-scroll-box">
+        <div class="rds-g"><span>อ่านแล้ว ${yes.length}</span>${yes.length ? '<small class="theme-muted font-normal">อ่านแชทนี้ล่าสุด</small>' : ''}</div>
+        ${yes.map(r => `<div class="rds-p" data-rd-yes="${escapeHtml(r.name)}">${readerFace(r.name)}<span><b>${label(r.name)}</b><small>${escapeHtml(r.role || '')}</small></span><time>${readTimeText(r.at)}</time></div>`).join('')}
+        ${missing.length ? `<div class="rds-g"><span>ยังไม่อ่าน ${missing.length}</span></div>` : ''}
+        ${missing.map(([n, r]) => `<div class="rds-p is-no" data-rd-no="${escapeHtml(n)}">${readerFace(n)}<span><b>${label(n)}</b><small>${escapeHtml(r)}</small></span></div>`).join('')}
+      </div>`);
+    if (listTop) body.querySelector('.rds-list').scrollTop = listTop; // มีคนอ่านเพิ่มตอนกำลังเลื่อนดู: อยู่ที่เดิม
+    return true;
+  }
+
+  // ---------- รับข้อมูล ----------
+  function applyChatReads(name, role, reads, at) {
+    if (typeof name !== 'string' || !name.trim() || name.length > 100 || !reads || typeof reads !== 'object') return;
+    Object.entries(reads).slice(0, 200).forEach(([thread, raw]) => {
+      const upto = Number(raw);
+      if (!Number.isFinite(upto) || upto <= 0) return;
+      let t = chatReads.get(thread);
+      if (!t) chatReads.set(thread, t = new Map());
+      const cur = t.get(name);
+      if (cur && cur.upto >= upto) return;
+      t.set(name, { role: String(role || '').slice(0, 60), upto, at: Number(at) || 0 });
+      queueReadsPaint(thread);
+    });
+  }
+  const readsToPaint = new Set();
+  function queueReadsPaint(thread) {
+    if (!readsToPaint.size) requestAnimationFrame(() => {
+      const list = [...readsToPaint];
+      readsToPaint.clear();
+      list.forEach(paintReads);
+    });
+    readsToPaint.add(thread);
+  }
+  let readsFetching = null; // ตอนเปิดแอปมีหลายจุดเรียกพร้อมกัน: ใช้คำขอเดียวร่วมกัน
+  function fetchChatReads() {
+    if (!readsFetching) readsFetching = loadChatReads().catch(() => {}).finally(() => { readsFetching = null; });
+    return readsFetching;
+  }
+  async function loadChatReads() {
+    if (!sb || readsApiMissing || !currentUser || Date.now() < resetLockUntil || isResettingInProgress) return;
+    lastReadsFetchAt = Date.now();
+    // ขอซ้อนย้อนหลัง 10 วินาที: แถวที่บันทึกพร้อมกันหลายเครื่องจะไม่ตกหล่น
+    const since = readsCursor ? readsCursor - 10000 : -1;
+    const data = [];
+    // เซิร์ฟเวอร์ให้ครั้งละไม่เกิน 1,000 แถว (ปกติจบในรอบเดียว)
+    for (let from = 0; from < 5000; from += 1000) {
+      const { data: rows, error } = await sb.from('chat_reads').select('thread, name, role, upto, updated_at').gt('updated_at', since)
+        .order('updated_at', { ascending: false }).order('thread').order('name').range(from, from + 999);
+      if (error || !Array.isArray(rows)) {
+        if (error && ['42P01', 'PGRST205', '42501'].includes(error.code)) readsApiMissing = true;
+        else lastReadsFetchAt = 0;
+        return;
+      }
+      data.push(...rows);
+      if (rows.length < 1000) break;
+    }
+    if (Date.now() < resetLockUntil || isResettingInProgress) return;
+    // ยังได้มาไม่ครบ: ส่วนที่เก่ากว่านั้นถือว่าไม่รู้
+    if (data.length >= 5000) readsSince = Math.max(readsSince, Number(data[data.length - 1].updated_at) || 0);
+    data.forEach(r => {
+      if (r.thread === '_since') { readsSince = Math.max(readsSince, Number(r.upto) || 0); return; }
+      readsCursor = Math.max(readsCursor, Number(r.updated_at) || 0);
+      applyChatReads(r.name, r.role, { [r.thread]: r.upto }, r.updated_at);
+    });
+    if (!readsLoaded) {
+      readsLoaded = true;
+      queueReadsPaint('team');
+      jobs.forEach(j => { if (j.notes && j.notes.length) queueReadsPaint(j.id); });
+    }
+  }
+  function clearChatReads() {
+    chatReads.clear(); pendingReads.clear(); readsToAnnounce.clear(); rdDwell.clear();
+    closeModal('readersModal');
+    openReadersOf = null;
+  }
+
+  // ---------- บันทึกว่าเครื่องนี้อ่านแล้ว ----------
+  function markThreadRead(thread, upto) {
+    if (!currentUser) return;
+    if (pendingReadsWho && pendingReadsWho.name !== currentUser.name) { pendingReads.clear(); readsToAnnounce.clear(); }
+    pendingReadsWho = { name: currentUser.name, role: currentUser.role };
+    applyChatReads(currentUser.name, currentUser.role, { [thread]: upto }, Date.now());
+    pendingReads.set(thread, upto);
+    readsToAnnounce.set(thread, upto);
+    scheduleReadsFlush();
+  }
+  // รวมหลายแชทเป็นชุดเดียว คนออนไลน์เยอะยิ่งรอนานขึ้น (ข้อความสดหนึ่งครั้งนับโควต้าเท่าจำนวนเครื่อง)
+  function scheduleReadsFlush() {
+    if (readsFlushTimer) return;
+    readsFlushTimer = setTimeout(flushChatReads, onlineUsers.length > 12 ? 8000 : 800 + onlineUsers.length * 150);
+  }
+  async function flushChatReads() {
+    clearTimeout(readsFlushTimer);
+    readsFlushTimer = null;
+    if (!(pendingReads.size || readsToAnnounce.size) || !pendingReadsWho || !sb || isResettingInProgress) return;
+    const who = pendingReadsWho;
+    if (readsToAnnounce.size && isBusSubscribed && navigator.onLine) {
+      broadcastEvent('chat_read', { name: who.name, role: who.role, reads: Object.fromEntries(readsToAnnounce) });
+      readsToAnnounce.clear();
+    }
+    if (readsApiMissing) { pendingReads.clear(); return; }
+    if (!pendingReads.size || readsSending || !navigator.onLine) return; // ส่งไม่ได้ตอนนี้: รอบตรวจ 12 วินาทีลองใหม่
+    readsSending = true;
+    const sent = [...pendingReads].slice(0, 50);
+    let failed = false;
+    try {
+      const { error } = await sb.rpc('mark_chat_reads', { p_name: who.name, p_role: who.role || '', p_reads: Object.fromEntries(sent) });
+      if (error) {
+        failed = true;
+        if (['PGRST202', '42883', '42501'].includes(error.code)) { readsApiMissing = true; pendingReads.clear(); }
+      } else if (pendingReadsWho === who || pendingReadsWho.name === who.name) {
+        sent.forEach(([t, v]) => { if (pendingReads.get(t) === v) pendingReads.delete(t); });
+      }
+    } catch (e) { failed = true; }
+    readsSending = false;
+    if (pendingReads.size && !failed) scheduleReadsFlush();
+  }
+
+  // ---------- "อ่านแล้ว" นับเมื่อข้อความล่าสุดอยู่บนจอจริง ----------
+  // แถบใต้แชทที่อยู่บนจอเท่านั้นที่ถูกตรวจ และวัดตำแหน่งเฉพาะแชทที่มีข้อความใหม่จากคนอื่น (ไม่วัดทั้งรายการ)
+  // ต้องเห็นข้อความเดิมค้างอยู่ 2 รอบติดกัน (ราว 0.7 วินาที) ป๊อปอัปบัง แชทย่ออยู่ เลื่อนขึ้นไปอ่านของเก่า หรือจอดับ = ยังไม่อ่าน
+  const rdOnScreen = new Set();
+  const rdDwell = new Map();
+  const rdObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) rdOnScreen.add(e.target); else rdOnScreen.delete(e.target); });
+  }) : null;
+  function watchReadLine(el) { if (el && rdObserver) rdObserver.observe(el); }
+  function unwatchReadLine(el) { if (el && rdObserver) { rdObserver.unobserve(el); rdOnScreen.delete(el); } }
+  function messageOnScreen(box, el) {
+    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const vv = window.visualViewport; // คีย์บอร์ดมือถือบังอยู่ = ไม่นับ
+    const screenBottom = vv ? Math.min(window.innerHeight, vv.offsetTop + vv.height) : window.innerHeight;
+    const top = Math.max(r.top, b.top, 0), bottom = Math.min(r.bottom, b.bottom, screenBottom);
+    const left = Math.max(r.left, b.left, 0), right = Math.min(r.right, b.right, window.innerWidth);
+    if (bottom - top < Math.min(r.height * 0.6, 100) || right - left < 40) return false;
+    const y = (top + bottom) / 2;
+    return [0.5, 0.2, 0.8].some(k => { const hit = document.elementFromPoint(left + (right - left) * k, y); return !!hit && el.contains(hit); });
+  }
+  setInterval(() => {
+    if (!currentUser || document.hidden || loginLeaveTimer || isResettingInProgress) return;
+    rdOnScreen.forEach(line => {
+      const thread = line.dataset.rdline, box = line.previousElementSibling;
+      const list = threadMessages(thread), last = list[list.length - 1];
+      if (!last || !box) return;
+      const pos = threadPos(thread, list, list.length - 1), mine = myReadUpto(thread);
+      if (last.sender === currentUser.name || mine >= pos) { rdDwell.delete(thread); return; }
+      if (thread === 'team' ? incompleteChatIds.has(last.id) : incompleteJobIds.has(thread)) return; // รูปยังมาไม่ถึง ยังไม่ได้เห็น
+      const el = thread === 'team' ? [...box.children].reverse().find(x => x.__msgId === last.id) : box.lastElementChild;
+      if (!el || (thread !== 'team' && box.childElementCount !== list.length) || !messageOnScreen(box, el)) { rdDwell.delete(thread); return; }
+      if (rdDwell.get(thread) !== pos) { rdDwell.set(thread, pos); return; }
+      rdDwell.delete(thread);
+      markThreadRead(thread, pos);
+    });
+  }, 700);
+  watchReadLine(document.getElementById('teamReadLine'));
 
   // ==================== DETAILED SUMMARY, PDF/CSV EXPORT & FULL SUPABASE DISK RESET ====================
   // ==================== ประวัติบูธ ====================
@@ -10516,6 +10875,7 @@
     incompleteChatIds.clear();
     recentJobArrivals.clear();
     recentChatArrivals.clear();
+    clearChatReads();
     await Promise.all([jobsBackup.clear(), chatBackup.clear()]);
     localStorage.removeItem('jt_draft_form');
     clearChatPendingImage();

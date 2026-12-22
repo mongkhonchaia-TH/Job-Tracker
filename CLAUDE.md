@@ -5,8 +5,8 @@ and close them, and everyone chats in real time. Real staff use it all day on An
 often on several devices at once. The owner is Thai and not a programmer.
 
 - **Live site**: GitHub Pages from `main`. Anything pushed to `main` reaches every user's phone.
-- **Backend**: Supabase project `cptxntlllvexgywlteqi` (Free plan), tables `jobs`, `chat_messages`, `online_users`
-  and `system_alerts`, and photos in Storage bucket `job-media`.
+- **Backend**: Supabase project `cptxntlllvexgywlteqi` (Free plan), tables `jobs`, `chat_messages`, `online_users`,
+  `system_alerts` and `chat_reads` (who has read which chat), and photos in Storage bucket `job-media`.
 - **Code**: the whole app is `index.html` (HTML + inline JS), styled by a prebuilt `tailwind.css`.
 
 ## Before changing anything

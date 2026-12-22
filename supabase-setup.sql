@@ -29,6 +29,7 @@
 --   11. แจ้งเตือนแบบพุช (เด้งบนมือถือแม้ปัดแอปออก) เปิด pg_net และ pg_cron ให้เอง
 --   12. ตรวจผลและแสดงสรุปท้ายไฟล์
 --   13. ที่ฝากชื่อ/รูปจาก LINE ชั่วคราว (ล็อกอินด้วย LINE บน iPhone แอปหน้าจอโฮม)
+--   15. ใครอ่านแชทแล้วบ้าง (แชททีมและแชทในใบงาน)
 --
 --  เปลี่ยนรหัสรีเซ็ต / กู้คืนข้อมูลหลังรีเซ็ต: ดูคำสั่งในข้อ 5 และข้อ 7
 -- =====================================================================
@@ -1019,6 +1020,92 @@ drop function if exists public.next_job_seq(text);
 drop table if exists public.app_secrets;
 drop table if exists public.job_counters;
 drop table if exists public.job_chats;
+
+-- ---------------------------------------------------------------------
+-- 15) ใครอ่านแชทแล้วบ้าง (แชททีมและแชทในใบงาน)
+--    - หนึ่งแถวต่อหนึ่งคนต่อหนึ่งแชท เก็บแค่ "อ่านถึงไหน" ไม่เก็บทีละข้อความ (ตารางเล็กมาก)
+--        thread = 'team'     : upto = เวลาของข้อความล่าสุดที่อ่าน (มิลลิวินาที)
+--        thread = id ใบงาน   : upto = จำนวนข้อความในใบงานที่อ่านแล้ว
+--        thread = '_since'   : upto = วันที่เริ่มเก็บข้อมูลนี้ (ข้อความก่อนหน้านั้นไม่รู้ว่าใครอ่าน)
+--    - หน้าเว็บอ่านตารางได้อย่างเดียว บันทึกได้ผ่านฟังก์ชัน mark_chat_reads เท่านั้น
+--    - ไม่เปิด Realtime ให้ตารางนี้ (หน้าเว็บส่งสดกันเองแบบรวมเป็นชุด ประหยัดโควต้า)
+-- ---------------------------------------------------------------------
+create table if not exists public.chat_reads (
+  thread     text   not null,
+  name       text   not null,
+  role       text   not null default '',
+  upto       bigint not null,
+  updated_at bigint not null,
+  primary key (thread, name)
+);
+create index if not exists chat_reads_updated_at_idx on public.chat_reads (updated_at desc);
+
+insert into public.chat_reads (thread, name, upto, updated_at)
+values ('_since', '', (extract(epoch from clock_timestamp()) * 1000)::bigint, 9007199254740991)
+on conflict (thread, name) do nothing;
+
+alter table public.chat_reads enable row level security;
+drop policy if exists chat_reads_select on public.chat_reads;
+create policy chat_reads_select on public.chat_reads
+  for select to anon, authenticated using (true);
+revoke all on public.chat_reads from anon, authenticated;
+grant select on public.chat_reads to anon, authenticated;
+grant all on public.chat_reads to service_role;
+
+create or replace function public.mark_chat_reads(p_name text, p_role text, p_reads jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_now  bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+  v_name text := btrim(coalesce(p_name, ''));
+begin
+  if v_name = '' or length(v_name) > 100
+     or p_reads is null or jsonb_typeof(p_reads) <> 'object' or length(p_reads::text) > 8000 then
+    return 'invalid';
+  end if;
+
+  -- เครื่องที่ข้อมูลเก่ากว่าดึงกลับไปเป็น "ยังไม่อ่าน" ไม่ได้ และรับเฉพาะแชททีมกับใบงานที่มีจริง
+  insert into public.chat_reads as r (thread, name, role, upto, updated_at)
+  select e.key, v_name, left(coalesce(p_role, ''), 60),
+         least(trunc(e.value::text::numeric), case when e.key = 'team' then v_now + 86400000 else 10000 end)::bigint,
+         v_now
+  from (select key, value from jsonb_each(p_reads) where jsonb_typeof(value) = 'number' order by key) e
+  where e.value::text::numeric >= 1
+    and (e.key = 'team' or exists (select 1 from public.jobs j where j.id = e.key))
+  on conflict (thread, name) do update
+    set upto = excluded.upto, role = excluded.role, updated_at = excluded.updated_at
+    where r.upto < excluded.upto;
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.mark_chat_reads(text, text, jsonb) from public;
+grant execute on function public.mark_chat_reads(text, text, jsonb) to anon, authenticated, service_role;
+
+-- ใบงาน/แชททีมถูกลบ (ปุ่มรีเซ็ตระบบ): ลบรายการอ่านของแชทนั้นตามไปด้วย
+create or replace function private.forget_chat_reads()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.chat_reads r
+  where (r.thread = 'team' and not exists (select 1 from public.chat_messages))
+     or (r.thread not in ('team', '_since') and not exists (select 1 from public.jobs j where j.id = r.thread));
+  return null;
+end;
+$$;
+revoke all on function private.forget_chat_reads() from public, anon, authenticated;
+drop trigger if exists forget_chat_reads on public.jobs;
+create trigger forget_chat_reads after delete on public.jobs
+  for each statement execute function private.forget_chat_reads();
+drop trigger if exists forget_chat_reads on public.chat_messages;
+create trigger forget_chat_reads after delete on public.chat_messages
+  for each statement execute function private.forget_chat_reads();
 
 -- ---------------------------------------------------------------------
 -- 12) ตรวจผล

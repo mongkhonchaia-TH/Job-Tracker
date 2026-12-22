@@ -57,7 +57,8 @@ function createMock({ indexPath, keepLine = false }) {
     const html = fs.readFileSync(indexPath, 'utf8');
     return keepLine ? html : html.replace(/const LINE_LIFF_ID = '[^']*';/, "const LINE_LIFF_ID = '';");
   };
-  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map() };
+  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map(), chat_reads: new Map() };
+  db.chat_reads.set('_since|', { thread: '_since', name: '', role: '', upto: Date.now() - 86400000, updated_at: 9007199254740991 });
   let tsCounter = Date.now();
   const sockets = new Set(); // { ws, channels: Map(topic -> {joinRef, config, pgBindings:[{id,event,schema,table}], presenceKey}) , label }
   const presence = new Map(); // topic -> Map(key -> [{socket, meta}])
@@ -66,6 +67,7 @@ function createMock({ indexPath, keepLine = false }) {
   const BILLED_RT = new Set(['broadcast', 'presence_state', 'presence_diff', 'postgres_changes']);
   let phxRef = 1;
   let rpcAvailable = true;
+  let readsAvailable = true; // public.chat_reads + mark_chat_reads (who has read a chat)
   let resetPin = '9999';
   const pushSubs = new Map();
   const lineHandoffs = new Map(); // LINE login hand-off for iPhone home-screen apps (real DB: private.line_handoff)
@@ -268,13 +270,14 @@ function createMock({ indexPath, keepLine = false }) {
     let out = rows;
     for (const [k, v] of params) {
       if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue;
-      const m = v.match(/^(eq|neq|in|is)\.(.*)$/s);
+      const m = v.match(/^(eq|neq|in|is|gt)\.(.*)$/s);
       if (!m) continue;
       const [, op, val] = m;
       const field = parseSelect(k)[0];
       const get = (r) => project(r, [field])[field.outName];
       if (op === 'eq') out = out.filter(r => get(r) !== null && String(get(r)) === val);
       else if (op === 'neq') out = out.filter(r => get(r) !== null && String(get(r)) !== val);
+      else if (op === 'gt') out = out.filter(r => get(r) !== null && Number(get(r)) > Number(val));
       else if (op === 'is') out = out.filter(r => val === 'null' ? get(r) === null : String(get(r)) === val);
       else if (op === 'in') {
         const list = val.replace(/^\(|\)$/g, '').split(',').map(s => s.replace(/^"|"$/g, ''));
@@ -311,6 +314,8 @@ function createMock({ indexPath, keepLine = false }) {
         for (const t of ['jobs', 'chat_messages', 'system_alerts']) {
           for (const [id] of db[t]) { db[t].delete(id); emitPg(t, 'DELETE', null, { id }); }
         }
+        // like the trigger on jobs: reads of deleted jobs go too
+        for (const [k, r] of db.chat_reads) if (r.thread !== '_since') db.chat_reads.delete(k);
         counters.photo = 0; counters.text = 0;
         return respond(200, 'ok');
       }
@@ -324,6 +329,20 @@ function createMock({ indexPath, keepLine = false }) {
       if (fn === 'delete_push_subscription' && rpcAvailable) {
         const a = JSON.parse(request.postData() || '{}');
         pushSubs.delete(a.p_endpoint);
+        return respond(200, 'ok');
+      }
+      // who has read a chat (same rules as the database function: never moves back, only 'team' or a real job)
+      if (fn === 'mark_chat_reads' && rpcAvailable && readsAvailable) {
+        const a = JSON.parse(request.postData() || '{}');
+        const now = Date.now();
+        if (!String(a.p_name || '').trim()) return respond(200, 'invalid');
+        for (const [thread, v] of Object.entries(a.p_reads || {})) {
+          if (thread !== 'team' && !db.jobs.has(thread)) continue;
+          const upto = Math.min(Number(v), thread === 'team' ? now + 86400000 : 10000);
+          const key = thread + '|' + a.p_name, old = db.chat_reads.get(key);
+          if (!(upto > 0) || (old && old.upto >= upto)) continue;
+          db.chat_reads.set(key, { thread, name: a.p_name, role: a.p_role || '', upto, updated_at: now });
+        }
         return respond(200, 'ok');
       }
       if (fn === 'line_handoff_put' && rpcAvailable) {
@@ -341,7 +360,7 @@ function createMock({ indexPath, keepLine = false }) {
       return respond(404, { code: 'PGRST202', message: `Could not find the function public.${fn}` });
     }
     const table = db[p];
-    if (!table) return respond(404, { code: '42P01', message: `relation "public.${p}" does not exist` });
+    if (!table || (p === 'chat_reads' && !readsAvailable)) return respond(404, { code: '42P01', message: `relation "public.${p}" does not exist` });
 
     if (method === 'GET' || method === 'HEAD') {
       let rows = applyFilters([...table.values()], params);
@@ -349,7 +368,7 @@ function createMock({ indexPath, keepLine = false }) {
       if (order) {
         // like PostgREST: column or JSON path (data->>updatedAt), .asc/.desc, .nullsfirst/.nullslast
         // (default: nulls last for asc, nulls first for desc); ->> values compare as text
-        const [col, dir = 'asc', nulls] = order.split('.');
+        const [col, dir = 'asc', nulls] = order.split(',')[0].split('.'); // first column only
         const field = parseSelect(col)[0];
         const get = (r) => project(r, [field])[field.outName];
         const nullsFirst = nulls ? nulls === 'nullsfirst' : dir === 'desc';
@@ -361,7 +380,8 @@ function createMock({ indexPath, keepLine = false }) {
       }
       const total = rows.length;
       const limit = url.searchParams.get('limit');
-      if (limit) rows = rows.slice(0, Number(limit));
+      const offset = Number(url.searchParams.get('offset')) || 0;
+      if (limit) rows = rows.slice(offset, offset + Number(limit));
       const fields = parseSelect(url.searchParams.get('select'));
       const projected = rows.map(r => project(r, fields));
       // Prefer: count=exact -> total in Content-Range, as PostgREST does
@@ -549,7 +569,7 @@ function createMock({ indexPath, keepLine = false }) {
     });
   }
 
-  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setReadsAvailable: (v) => { readsAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
 }
 
 module.exports = { createMock };

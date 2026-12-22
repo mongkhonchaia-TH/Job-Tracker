@@ -165,7 +165,7 @@ async function login(dev, name, role) {
   const dJobs = await timeUntil(D.page, () => jobs.length === 2, undefined, 5000);
   record('viewer loads jobs after recovery', dJobs >= 0);
   await D.page.waitForTimeout(400);
-  const viewerButtons = await D.page.evaluate(() => document.querySelectorAll('#jobsList button').length);
+  const viewerButtons = await D.page.evaluate(() => document.querySelectorAll('#jobsList button:not(.jt-rd)').length);
   const viewerInputs = await D.page.evaluate(() => document.querySelectorAll('#jobsList input[id^="noteInput_"]').length);
   record('viewer has only share buttons, no chat input', viewerInputs === 0 && viewerButtons === 2, `buttons=${viewerButtons} inputs=${viewerInputs}`);
 

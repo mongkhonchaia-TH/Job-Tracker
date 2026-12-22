@@ -13,6 +13,9 @@ const { createMock } = require('./mock');
 const repo = path.resolve(__dirname, '../../../..');
 const ref = process.argv.slice(2).find(a => !a.startsWith('--')) || 'HEAD';
 const width = Number((process.argv.find(a => a.startsWith('--width=')) || '--width=1280').split('=')[1]);
+// --ignore=<css selector>: leave out elements the change adds on purpose (elements are matched by position, so one new
+// element would otherwise make everything after it look changed)
+const ignore = (process.argv.find(a => a.startsWith('--ignore=')) || '').slice(9);
 const PROPS = ['display', 'position', 'color', 'background-color', 'background-image', 'font-size', 'font-weight', 'line-height',
   'padding-top', 'padding-left', 'margin-top', 'margin-left', 'border-top-width', 'border-top-color', 'border-radius', 'width',
   'height', 'opacity', 'box-shadow', 'gap', 'flex-direction', 'justify-content', 'align-items', 'text-align', 'overflow-y',
@@ -41,10 +44,10 @@ async function snapshot(indexPath) {
   await page.addStyleTag({ content: '.glass-ticket-card{content-visibility:visible!important}' });
   // let the login intro animations (vendor/motion.js, about 2 s) finish, so both sides are measured at rest
   await page.waitForTimeout(2500);
-  const grab = (tag) => page.evaluate(({ PROPS, tag }) => {
+  const grab = (tag) => page.evaluate(({ PROPS, tag, ignore }) => {
     const out = {};
     // script/style text isn't something anyone sees; a code change would show up as a meaningless "text" line
-    document.querySelectorAll('body *:not(script):not(style):not(noscript):not(template)').forEach((el, i) => {
+    [...document.querySelectorAll('body *:not(script):not(style):not(noscript):not(template)')].filter(el => !ignore || !el.matches(ignore)).forEach((el, i) => {
       const cs = getComputedStyle(el);
       // job ids are random; normalise so the same card matches between runs
       // own text (not children's) — when it differs (clock, timers), size changes are content, not style
@@ -52,7 +55,7 @@ async function snapshot(indexPath) {
       out[`${tag} #${i} <${el.tagName.toLowerCase()}${el.id ? ' id=' + el.id.replace(/job_\d+_[0-9a-f]+/, 'JOB') : ''}>`] = [...PROPS.map(p => cs.getPropertyValue(p)), text, el.textContent.trim()];
     });
     return out;
-  }, { PROPS, tag });
+  }, { PROPS, tag, ignore });
   const res = {};
   Object.assign(res, await grab('login'));
   await page.fill('#loginName', 'ปอน');

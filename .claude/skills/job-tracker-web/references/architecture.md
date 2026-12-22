@@ -34,6 +34,13 @@
   as the durable source. Every change is broadcast first, then written; receivers dedupe by id/`updatedAt`.
 - **Never broadcast photo data**: `makeLightweightJobForBroadcast` strips data-URL images; receivers mark the job
   incomplete and fetch it after `job_media_ready`. Links are fine to broadcast.
+- **Who has read a chat** (`chat_reads`, "ใครอ่านแล้ว" in `index.html`): one row per person per thread with a "read up
+  to" position, never one per message. Thread `team` = timestamp of the newest message seen; a job id = number of notes
+  seen (notes have no id and are append-only). Read-only for the page; writes go through RPC `mark_chat_reads`, which
+  never moves a position back. Devices tell each other with one batched `chat_read` broadcast; the table is not in the
+  realtime publication and is fetched on start, reconnect and every 3 minutes (only rows changed since last time).
+  A thread counts as read only when its newest message is really visible on screen for about 0.7 s (`rdOnScreen`,
+  `messageOnScreen`). Labels are patched in place by `paintReads`; reads must never change a job card's render key.
 - Job edits go through `optimisticUpdateJob(jobId, mutator, actionType)`: applies locally, broadcasts, then a per-job
   queue reads the latest row, re-applies the mutator and writes with compare-and-swap on `data->>updatedAt`
   (retries on conflict, falls back to a plain update if the server rejects the filter). Mutators must be pure and may
