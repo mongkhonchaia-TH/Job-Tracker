@@ -1146,16 +1146,19 @@ create trigger forget_chat_reads after delete on public.chat_messages
 -- 16) แปลนฮอลล์ 3 มิติ
 --    หัวหน้า/เจ้าของใส่แปลน (DWG/DXF) กับ Excel ของงาน หน้าเว็บอ่านไฟล์ในเครื่องนั้นเอง ไม่ส่งไฟล์ขึ้นมา
 --    ที่เก็บในฐานข้อมูลมีแค่ชื่อบูธ ตำแหน่ง ขนาด และหลุม
---    - event_plans มีแถวเดียว (id = 'plan') คือแปลนที่ใช้อยู่ ทุกเครื่องอ่านได้อย่างเดียว
+--    - event_plans แถว 'plan' คือแปลนที่ใช้อยู่ แถว 'files' คือรายการแบบติดตั้ง/แบบหลุมไฟของแต่ละบูธ
+--      ทุกเครื่องอ่านได้อย่างเดียว ตัวรูปของแบบอยู่ใน Storage (bucket job-media) ในแถวเก็บแค่ที่อยู่ไฟล์
 --    - private.event_plan_history เก็บแบบร่างของแปลนที่ใช้อยู่ (ไว้แก้ทีหลัง) และแปลนก่อนหน้า 30 วัน
 --    - เปิดหน้าตั้งค่าและบันทึกต้องใส่รหัสเดียวกับรีเซ็ต (ตรวจที่ฐานข้อมูล)
 --    - รีเซ็ตระบบลบแปลนด้วย (ข้อ 7)
 -- ---------------------------------------------------------------------
 create table if not exists public.event_plans (
-  id         text primary key check (id = 'plan'),
+  id         text primary key,
   data       jsonb not null,
   created_at bigint not null
 );
+alter table public.event_plans drop constraint if exists event_plans_id_check;
+alter table public.event_plans add constraint event_plans_id_check check (id in ('plan', 'files'));
 alter table public.event_plans enable row level security;
 drop policy if exists event_plans_select on public.event_plans;
 create policy event_plans_select on public.event_plans for select to anon, authenticated using (true);

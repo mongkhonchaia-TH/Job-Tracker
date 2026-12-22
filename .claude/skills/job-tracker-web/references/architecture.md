@@ -14,7 +14,8 @@
 | `.github/workflows/keep-alive.yml` | Reads one row every 3 days so the free Supabase project isn't paused. |
 
 ## Data and Supabase
-- `event_plans` (one row, read-only for everyone) holds the 3D hall's booths; see "3D hall".
+- `event_plans` (read-only for everyone): row `plan` holds the 3D hall's booths (see "3D hall"), row `files` the list of
+  booth drawings (see "Booth drawings").
 - Tables `jobs`, `chat_messages`, `online_users`, `system_alerts`: `id text`, `data jsonb` (the record), `created_at`.
   The user's real project has `created_at` as **bigint (epoch ms)** — SQL must not assume timestamptz.
 - The page uses the public publishable key (`sb_publishable_…`), so RLS is the only protection: anon may select/insert/
@@ -80,7 +81,7 @@ The button `#btnHall3d` calls `openHall()` in `index.html`, which fetches `hall/
 - **The bridge is `window.JTHall`** in `index.html`. The hall reads a plain copy of the jobs about once a second and can
   write one thing: `setPit` (Electrical only), through `optimisticUpdateJob`, as `job.pits = { booth: { p, by, t } }`.
   The hall itself has no realtime channel.
-- **Plan**: table `event_plans`, one row `plan`, `data = { id, name, ev, recheck }`. Everyone may read it. It is written
+- **Plan**: table `event_plans`, row `plan`, `data = { id, name, ev, recheck }`. Everyone may read it. It is written
   only by RPC `save_event_plan(pin, base, plan, draft)`, which checks the reset PIN and answers `conflict` when someone
   saved in between. `open_event_plan(pin)` returns the draft (kept in `private.event_plan_history`). Reset clears the
   plan. The last plan is kept on the device in `jt_hall_plan`; an open hall asks only for the plan's id once a minute.
@@ -101,6 +102,26 @@ The button `#btnHall3d` calls `openHall()` in `index.html`, which fetches `hall/
   a plan in the setup is not saved yet.
 - Client plans, booth names and real files never go in this public repository. Tests make their own event with
   `scripts/hall-sample.js`.
+
+## Booth drawings (แบบติดตั้ง / แบบหลุมไฟ)
+
+Booths with an installation or pit drawing show it on their job cards (`jobDrawHtml`) and in the 3D hall (small paper on
+the booth, button in the booth's details, list of all booths that have one). Both open the same viewer, `#drawView`.
+
+- **Data**: `event_plans` row `files`, `data = { id, names: [every booth on the plan], files: { booth: [{ k: 'install' |
+  'pit', t: title, note?, p: [[path, width, height], ...] }] } }`. Change `id` whenever the content changes: devices ask
+  only for the id (at start and every 10 minutes) and download the list when it differs. The last list is kept in
+  `jt_booth_files`. Paths must look like `media/YYYY-MM-DD/<random>.jpg` in bucket `job-media`.
+- **After changing the plan** (booths renumbered or moved, or another event's files without a reset) make the list again:
+  the drawings follow the booth's name, nothing checks that it is still the same booth.
+- **Which booth a job belongs to** comes from `hall/where.js`, loaded only when there is a list. When it had to guess, the
+  button is amber and asks to check the booth number.
+- **Adding or changing drawings**: nobody uploads from the page. `scripts/booth-files.py prepare` turns PDFs and pictures
+  into masked JPEGs and `files.json`; look at every picture, then `upload` (the owner's go-ahead first), then store
+  `files.json` with SQL. Phone numbers, e-mail, addresses and tax numbers must be covered: the bucket is public. Keep the
+  config, the drawings and the output outside the repository.
+- **Reset** clears both rows (they are in the reset archive) and the pictures go with the other old media days. A new event
+  needs a new list.
 
 ## Push notifications (pop up even when the app is swiped away)
 - A device that turns them on is saved with `save_push_subscription` into `private.push_subscriptions` (name, role,

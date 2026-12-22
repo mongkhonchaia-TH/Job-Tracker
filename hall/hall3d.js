@@ -277,6 +277,19 @@ outgoingLight *= 1. - .8 * smoothstep(0., 1.7, vY);
     }
     p.children.forEach(m => m.material.color.set(COL[status])); p.status = status;
   }
+  // กระดาษแบบบนบูธที่มีแบบติดตั้งหรือแบบหลุมไฟ: แผ่นเล็กเอียงรับกล้อง อยู่หลังป้ายชื่อ ไม่บังหมุดงาน
+  const PAPER = { w: 128, h: 164 }, paperTex = canvasTex(PAPER.w, PAPER.h, g => {
+    g.fillStyle = '#F4F8FF'; g.beginPath(); g.moveTo(8, 6); g.lineTo(88, 6); g.lineTo(120, 38); g.lineTo(120, 158); g.lineTo(8, 158); g.closePath(); g.fill(); g.fillStyle = '#9DBDF6'; g.beginPath(); g.moveTo(88, 6); g.lineTo(88, 38); g.lineTo(120, 38); g.closePath(); g.fill();
+    g.strokeStyle = '#1D5FE0'; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeRect(28, 62, 72, 74); g.beginPath(); g.moveTo(64, 62); g.lineTo(64, 100); g.moveTo(28, 100); g.lineTo(100, 100); g.stroke();
+  });
+  const pageo = new T.PlaneGeometry(1, PAPER.h / PAPER.w), paperAt = new T.InstancedBufferAttribute(new Float32Array(Math.max(1, BOOTHS.length) * 3), 3); pageo.setAttribute('aB', paperAt); pageo.setAttribute('aLit', new T.InstancedBufferAttribute(new Float32Array(Math.max(1, BOOTHS.length)), 1));
+  const papers = new T.InstancedMesh(pageo, hook(new T.MeshBasicMaterial({ map: paperTex, transparent: true, alphaTest: .4 }), { NM: 1 }), Math.max(1, BOOTHS.length)); papers.count = 0; papers.frustumCulled = false; papers.renderOrder = 4; scene.add(papers);
+  function marks(names) {
+    let k = 0; Eu.set(-.95, 0, 0); Q.setFromEuler(Eu);
+    names.forEach(n => { const b = byName[n]; if (!b || k >= BOOTHS.length) return; const w = Math.min(.86, b.w * .34, b.d * .34), h = w * PAPER.h / PAPER.w; paperAt.setXYZ(k, b.x, b.z, 1);
+      papers.setMatrixAt(k++, M.compose(P.set(b.x + b.w / 2 - w * .75, (b.com ? .1 : BH) + h * .42, b.z - b.d / 2 + h * .62), Q, S.set(w, w, w))); });
+    papers.count = k; papers.instanceMatrix.needsUpdate = paperAt.needsUpdate = true; dirty = true; wake(600);
+  }
   const lid = new T.Group(); { const m = new T.Mesh(new T.BoxGeometry(.54, .03, .64), new T.MeshLambertMaterial({ color: '#2F6BFF', emissive: '#1D4ED8', emissiveIntensity: .8 })); m.position.set(0, .02, .32); lid.add(m); const h = new T.Mesh(new T.PlaneGeometry(.5, .6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#14181D' })); h.material.color.set('#02040A'); lid.hole = h; scene.add(h); h.visible = false; } lid.visible = false; scene.add(lid);
   const selRing = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#7FB2FF', transparent: true, opacity: .95, depthWrite: false, map: canvasTex(128, 128, g => { g.strokeStyle = '#fff'; g.lineWidth = 9; g.strokeRect(6, 6, 116, 116); }) })); selRing.position.y = .075; selRing.visible = false; scene.add(selRing);
 
@@ -458,7 +471,8 @@ outgoingLight *= 1. - .8 * smoothstep(0., 1.7, vY);
   gl.shadowMap.needsUpdate = true;
 
   return {
-    BOOTHS, byName, resize, powerOn, setGroup, wake, project,
+    BOOTHS, byName, resize, powerOn, setGroup, wake, project, marks,
+    get papers() { return papers.count; },
     get stats() { return { calls: gl.info.render.calls, tris: gl.info.render.triangles, idle: !raf, frame: gl.info.render.frame }; },
     get view() { return { ...view }; },
     setInsetOnly(i) { inset = i; },

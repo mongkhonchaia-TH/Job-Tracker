@@ -3,7 +3,7 @@
 const Px = parent.JTHall;
 const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const wide = matchMedia('(min-width:980px)'), flat = matchMedia('(max-width:979px) and (max-height:500px) and (orientation:landscape)');
-const ic = { list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', sum: 'M5 20V10M12 20V4M19 20v-7', plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4', back: 'M15 5l-7 7 7 7', up: 'M12 20V5M6 11l6-6 6 6', map: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14', tick: 'M5 13l4 4L19 7', job: 'M7 3h10v18l-5-3-5 3zM10 8h4M10 12h4' };
+const ic = { list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', sum: 'M5 20V10M12 20V4M19 20v-7', plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4', back: 'M15 5l-7 7 7 7', up: 'M12 20V5M6 11l6-6 6 6', map: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14', tick: 'M5 13l4 4L19 7', job: 'M7 3h10v18l-5-3-5 3zM10 8h4M10 12h4', pap: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4', go: 'M9 5l7 7-7 7' };
 const svg = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ic[n]}"/></svg>`;
 const keep = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
 const KEY = 'jt_hall_plan', me = Px.me();
@@ -46,6 +46,12 @@ function place() { // วางใบงานลงบูธ
   all.forEach(j => { for (const n in j.pits || {}) { const q = j.pits[n], t = q && +q.t || 0; if (q && B0[n] && typeof q.p === 'string' && PITNAME.test(q.p) && !(PITS[n] && PITS[n].t >= t && PITS[n].by !== 'Excel')) PITS[n] = { p: q.p, by: String(q.by || ''), t }; } }); // หลุมที่ช่างใส่ไว้ ใช้อันล่าสุดของบูธนั้น
   const re = PLAN.recheck || {}; for (const n in PITS) if (PITS[n].by !== 'Excel' && ev.grid && (!spot(PITS[n].p) || re[n] >= PITS[n].t)) PITS[n].old = true;
 }
+// ---------- แบบติดตั้ง / แบบหลุมไฟ: รายการกับหน้าดูแบบอยู่ที่หน้าเว็บหลัก (Px.draws) ----------
+let dv = -1, DR = new Set();
+function pullDraws() { if (Px.draws.ver === dv) return false; dv = Px.draws.ver; DR = new Set(Px.draws.names()); if (H) H.marks([...DR]); return true; }
+const hasDraw = j => j.bs.some(n => DR.has(n));
+const drawBtn = n => DR.has(n) ? `<button class="key drawb" data-a="draw">${svg('pap')}ดู${esc(Px.draws.kind(n))}<small>${Px.draws.pages(n)} แผ่น</small></button>` : '';
+const drawBar = () => DR.size ? `<button class="dbar" data-a="draws">${svg('pap')}<span><b>มีแบบ ${DR.size} บูธ</b><small>${esc(Px.draws.kind())}</small></span>${svg('go')}</button>` : '';
 let shown = {}, shownPit = {};
 function syncHall(ani) { // เปลี่ยนเฉพาะบูธที่ต่างจากที่แสดงอยู่
   if (!H) return; const now = {}; for (const n in AT) if (H.byName[n]) now[n] = lead(n).st + (lead(n).who ? '+' : ''); let k = 0;
@@ -86,7 +92,7 @@ function inset() {
   return { l: 4, r: 4, t: 62, b: h - ($('#sheet').classList.contains('low') ? h - 172 : h * .46) + 6 };
 }
 const who = j => j.st === 'done' ? `${j.closer || j.who || 'ช่าง'} ปิดงาน` : j.who ? `${j.who} รับแล้ว` : `${j.by || 'Counter'} ส่ง`;
-const row = j => { const n = j.bs[0]; return `<button class="row" data-j="${esc(j.id)}" aria-current="${cur === j.id}"><span class="bn ${n ? j.st : 'no'}">${n ? esc(code(n)) : '?'}${j.bs.length > 1 ? `<small>+${j.bs.length - 1}</small>` : ''}</span><span class="d">${esc(j.d || (j.pics ? `ใบงานรูปภาพ ${j.pics} รูป` : 'ไม่มีรายละเอียด'))}</span><span class="tm">${ago(j.st === 'done' && j.doneAt || j.due)}</span><span class="m">${!n && j.booth ? `<b style="color:var(--ink)">${esc(j.booth)}</b> ` : n && com(n) ? `<b style="color:var(--ink)">${esc(n)}</b> ` : ''}${esc(who(j))} ${esc(j.type)}</span><span class="st ${j.st}">${ST[j.st]}</span></button>`; };
+const row = j => { const n = j.bs[0]; return `<button class="row" data-j="${esc(j.id)}" aria-current="${cur === j.id}"><span class="bn ${n ? j.st : 'no'}">${n ? esc(code(n)) : '?'}${j.bs.length > 1 ? `<small>+${j.bs.length - 1}</small>` : ''}</span><span class="d">${esc(j.d || (j.pics ? `ใบงานรูปภาพ ${j.pics} รูป` : 'ไม่มีรายละเอียด'))}</span><span class="tm">${hasDraw(j) ? `<svg class="i pap" viewBox="0 0 24 24" role="img" aria-label="มีแบบ"><path d="${ic.pap}"/></svg>` : ''}${ago(j.st === 'done' && j.doneAt || j.due)}</span><span class="m">${!n && j.booth ? `<b style="color:var(--ink)">${esc(j.booth)}</b> ` : n && com(n) ? `<b style="color:var(--ink)">${esc(n)}</b> ` : ''}${esc(who(j))} ${esc(j.type)}</span><span class="st ${j.st}">${ST[j.st]}</span></button>`; };
 const IS = { open: j => j.st !== 'done', wait: j => j.st === 'wait', work: j => j.st === 'work', late: j => j.st === 'late', done: j => j.st === 'done' };
 const nowFilt = () => filt || (jobs.some(IS.open) || !jobs.length ? 'open' : 'done');
 function emptyHtml() {
@@ -94,16 +100,16 @@ function emptyHtml() {
   return `<div class="empty"><b>ยังไม่มีแปลนของงานนี้</b><p>${me.role === 2 ? 'พอหัวหน้าใส่แปลนกับรายชื่อบูธ บูธจะขึ้นในฮอลล์นี้' : 'ใส่แปลนกับรายชื่อบูธ แล้วใบงานจะขึ้นที่บูธในฮอลล์ให้เอง'}</p>${me.role === 2 ? '' : '<button class="key blue wide" data-a="setup" style="min-height:54px;font-size:17px">ตั้งค่างานใหม่</button>'}</div>`;
 }
 function listHtml() {
-  if (!PLAN) return emptyHtml(); const ev = `<p class="evn">${esc(PLAN.name || 'งานปัจจุบัน')}<br><span>${evCount(PLAN.ev)}</span></p>`; if (!jobs.length) return `<h3>ใบงาน</h3>${ev}<p class="none">ยังไม่มีใบงาน พอมีใบแรก จะขึ้นที่บูธในฮอลล์เอง</p>`;
+  if (!PLAN) return emptyHtml(); const ev = `<p class="evn">${esc(PLAN.name || 'งานปัจจุบัน')}<br><span>${evCount(PLAN.ev)}</span></p>`; if (!jobs.length) return `<h3>ใบงาน</h3>${ev}${drawBar()}<p class="none">ยังไม่มีใบงาน พอมีใบแรก จะขึ้นที่บูธในฮอลล์เอง</p>`;
   const now = nowFilt(), l = jobs.filter(IS[now]), on = l.filter(j => j.bs.length), off = l.filter(j => !j.bs.length);
-  return `<h3>ใบงาน</h3>${ev}<div class="sw" role="group" aria-label="กรองสถานะ">${[['open', 'ยังไม่ปิด'], ['wait', 'รอรับ'], ['work', 'กำลังทำ'], ['late', 'ล่าช้า'], ['done', 'ปิดแล้ว']].map(x => `<button data-f="${x[0]}" aria-pressed="${now === x[0]}">${x[1]} <b>${jobs.filter(IS[x[0]]).length}</b></button>`).join('')}</div><div id="rows">${on.slice(0, more).map(row).join('') || (off.length ? '' : `<p class="none">${now === 'open' ? 'ปิดครบทุกใบแล้ว' : 'ไม่มีใบงานในกลุ่มนี้'}</p>`)}</div>${on.length > more ? `<button class="key wide more" data-a="more">แสดงอีก ${Math.min(60, on.length - more)} ใบ</button>` : ''}
+  return `<h3>ใบงาน</h3>${ev}${drawBar()}<div class="sw" role="group" aria-label="กรองสถานะ">${[['open', 'ยังไม่ปิด'], ['wait', 'รอรับ'], ['work', 'กำลังทำ'], ['late', 'ล่าช้า'], ['done', 'ปิดแล้ว']].map(x => `<button data-f="${x[0]}" aria-pressed="${now === x[0]}">${x[1]} <b>${jobs.filter(IS[x[0]]).length}</b></button>`).join('')}</div><div id="rows">${on.slice(0, more).map(row).join('') || (off.length ? '' : `<p class="none">${now === 'open' ? 'ปิดครบทุกใบแล้ว' : 'ไม่มีใบงานในกลุ่มนี้'}</p>`)}</div>${on.length > more ? `<button class="key wide more" data-a="more">แสดงอีก ${Math.min(60, on.length - more)} ใบ</button>` : ''}
   ${off.length ? `<h4 class="sep">ไม่พบบูธในแปลน ${off.length} ใบ</h4><p class="note">แก้เลขบูธในใบงาน แล้วจะขึ้นที่บูธเอง</p>${off.slice(0, 60).map(row).join('')}` : ''}`;
 }
 // ---------- หลุมที่ใช้จริง: ช่างแตะช่องที่ต่อสายครั้งเดียว ใบต่อไปของบูธนี้ขึ้นเลขจริงเลย ----------
 const can = () => me.role === 1;
 function factsHtml(n) {
   const p = pitVal(n); return `<div class="facts"><dl><dt>${p.t}</dt><dd class="${p.long ? '' : 'mono '}${p.ok ? 'real' : ''}" style="font-size:${p.long ? 15 : 20}px">${esc(p.v)}${p.alt ? `<span class="or"> หรือ ${esc(p.alt)}</span>` : ''}</dd>${p.by ? `<dd class="pby">${esc(p.by)}</dd>` : ''}</dl>
-  ${p.old ? '<p class="warn">แปลนเปลี่ยนจากตอนที่ใส่เลขนี้ เช็กหลุมอีกครั้ง</p>' : ''}${can() && pp !== n ? `<button class="key pitb" data-a="pit">${svg('plug')}${p.ok ? 'แก้เลขหลุม' : 'ใส่หลุมที่ใช้จริง'}</button>` : ''}</div>${can() && pp === n ? pickHtml(n) : ''}`;
+  ${p.old ? '<p class="warn">แปลนเปลี่ยนจากตอนที่ใส่เลขนี้ เช็กหลุมอีกครั้ง</p>' : ''}${can() && pp !== n ? `<button class="key pitb" data-a="pit">${svg('plug')}${p.ok ? 'แก้เลขหลุม' : 'ใส่หลุมที่ใช้จริง'}</button>` : ''}${drawBtn(n)}</div>${can() && pp === n ? pickHtml(n) : ''}`;
 }
 const showFacts = () => { const f = document.querySelector('.pane .facts'); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'auto' }); };
 function pickHtml(n) {
@@ -187,7 +193,7 @@ function go(t) {
   const was = tab; tab = t; cur = curB = pp = null; unfocus(); if (H) { H.select(null); if (t === 'sum') { H.setMode('sum'); bars(); } else if (was === 'sum') H.setMode('hall'); }
   if (!wide.matches) snap('half'); homeBtn(false); render();
 }
-function pick(n) { if (!n) return; const j = lead(n); if (j) return openJob(j.id, undefined, n); toast(`${bname(n)} ${pitTxt(n)} ไม่มีใบงาน`); }
+function pick(n) { if (!n) return; const j = lead(n); if (j) return openJob(j.id, undefined, n); if (DR.has(n)) return Px.draws.open(n, pitTxt(n)); toast(`${bname(n)} ${pitTxt(n)} ไม่มีใบงาน`); }
 function back() { // ปุ่มย้อนกลับของมือถือ: ปิดทีละชั้น คืน false เมื่อไม่มีอะไรให้ปิดแล้ว
   if (Setup.back()) return true; if (pp) { pp = null; unfocus(); render(true); return true; } if (cur) { closeJob(); return true; } if (tab === 'sum') { go('jobs'); return true; } return false;
 }
@@ -203,6 +209,7 @@ document.addEventListener('click', e => {
   if (q('#exit')) return Px.close(); if (q('#skin')) { keep.set('jt_hall_light', document.body.classList.toggle('light') ? 1 : null); return; }
   if (x = q('[data-p]')) return setPit(pp, x.dataset.p); if (x = q('[data-m]')) { pmain = x.dataset.m; return render(true); }
   if (!(x = q('[data-a]'))) return; const a = x.dataset.a;
+  if (a === 'draw') return Px.draws.open(curB); if (a === 'draws') return Px.draws.open();
   if (a === 'open') return Px.openJob(cur); if (a === 'back') return closeJob(); if (a === 'more') { more += 60; return render(true); } if (a === 'setup') return Setup.open(); if (a === 'pitx') { pp = null; unfocus(); if (!wide.matches) snap('half'); render(true); return showFacts(); }
   if (a === 'retry') { x.disabled = true; x.textContent = 'กำลังโหลด'; return checkPlan().catch(() => { toast('ยังโหลดไม่ได้ เช็กเน็ตอีกครั้ง'); if (x.isConnected) { x.disabled = false; x.textContent = 'ลองใหม่'; } }); }
   if (a === 'pit') { pp = curB; pmain = null; if (!wide.matches) snap('full'); render(true); document.querySelectorAll('.pane .pk').forEach(k => { A(k, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 240); k.scrollIntoView({ block: 'start', behavior: 'auto' }); }); }
@@ -228,7 +235,7 @@ function hallDown() { if (H) H.dispose(); H = null; const c = cv.cloneNode(false
 function hallUp() { // สร้างฉากจากแปลนปัจจุบัน (ตอนเปิด และทุกครั้งที่แปลนเปลี่ยน)
   if (H || cv.jtUsed) hallDown(); cv.jtUsed = true; useEvent();
   try { H = Hall.create(cv, { frame: layTags, pick, near: () => homeBtn(true), urgent: () => { const j = jobs.find(j => j.st !== 'done' && j.bs.some(n => H.byName[n])); return j && j.bs.find(n => H.byName[n]); }, drag: () => homeBtn(true), lost }); } catch (e) { console.warn('3D:', e && e.message); H = null; }
-  cv.hidden = !H; $('#nogl').hidden = !!H; if (!H) return false; H.setGroup(me.role, true); syncHall(false); H.setInsetOnly(inset()); H.resize(); return true;
+  cv.hidden = !H; $('#nogl').hidden = !!H; if (!H) return false; H.setGroup(me.role, true); syncHall(false); H.marks([...DR]); H.setInsetOnly(inset()); H.resize(); return true;
 }
 // มือถือดึงหน่วยความจำกราฟิกคืน (เช่น สลับไปแอปอื่นนาน ๆ): สร้างฉากใหม่เอง ถ้าหลุดถี่เกินไปค่อยหยุดแล้วให้กดเอง
 let losses = [];
@@ -237,9 +244,9 @@ function lost() {
   const again = () => document.hidden ? document.addEventListener('visibilitychange', again, { once: true }) : setTimeout(() => { if (up && !H && !Setup.on) backUp(); }, 400); again();
 }
 function backUp() { if (!hallUp()) return; H.powerOn(true); if (curB) H.select(curB); if (tab === 'sum') { H.setMode('sum'); bars(); } tags(); }
-function tick() { if (document.hidden || !up) return; if (pull()) { if (cur && !job(cur)) { cur = curB = pp = null; if (H) H.select(null); homeBtn(false); } else if (cur && !job(cur).bs.includes(curB)) { curB = job(cur).bs[0] || null; pp = null; if (H) H.select(curB); } syncHall(true); if (tab === 'sum' && H) bars(); render(true); } }
+function tick() { if (document.hidden || !up) return; if (pullDraws()) render(true); if (pull()) { if (cur && !job(cur)) { cur = curB = pp = null; if (H) H.select(null); homeBtn(false); } else if (cur && !job(cur).bs.includes(curB)) { curB = job(cur).bs[0] || null; pp = null; if (H) H.select(curB); } syncHall(true); if (tab === 'sum' && H) bars(); render(true); } }
 async function boot() {
-  if (keep.get('jt_hall_light')) document.body.classList.add('light'); pull(); const c = keep.get(KEY); if (c && c.ev && Array.isArray(c.ev.booths)) { PLAN = c; state = 'ok'; } placeHome();
+  if (keep.get('jt_hall_light')) document.body.classList.add('light'); pull(); pullDraws(); const c = keep.get(KEY); if (c && c.ev && Array.isArray(c.ev.booths)) { PLAN = c; state = 'ok'; } placeHome();
   const net = checkPlan().then(() => true, e => { console.warn('แปลน:', e && e.message); return false; }); // เปิดครั้งก่อนมีแปลนเก็บไว้ ใช้ก่อนเลย แล้วเช็กกับเว็บทีหลัง
   await Promise.race([Promise.all(['600 20px "IBM Plex Sans Thai"', '700 20px "IBM Plex Sans Thai"', '600 20px "IBM Plex Mono"'].map(f => document.fonts.load(f, 'กA1'))).catch(() => {}), new Promise(r => setTimeout(r, 2500))]); if (state === 'load' && !await net) state = 'fail';
   up = true; pull(); if (hallUp()) H.rise(); render(true); document.body.classList.add('ready'); tags(); document.querySelectorAll('.tag').forEach((t, i) => t.style.setProperty('--d', 300 + i * 55 + 'ms'));

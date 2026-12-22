@@ -6,8 +6,8 @@ often on several devices at once. The owner is Thai and not a programmer.
 
 - **Live site**: GitHub Pages from `main`. Anything pushed to `main` reaches every user's phone.
 - **Backend**: Supabase project `cptxntlllvexgywlteqi` (Free plan), tables `jobs`, `chat_messages`, `online_users`,
-  `system_alerts`, `chat_reads` (who has read which chat) and `event_plans` (this event's booths for the 3D hall), and
-  photos in Storage bucket `job-media`.
+  `system_alerts`, `chat_reads` (who has read which chat) and `event_plans` (this event's booths for the 3D hall, and the
+  list of booth drawings), and photos in Storage bucket `job-media`.
 - **Code**: the app is `index.html` (HTML + inline JS), styled by a prebuilt `tailwind.css`. The 3D hall is a separate
   page in `hall/`, loaded only when its button is pressed (see "3D hall" in `references/architecture.md`).
 
