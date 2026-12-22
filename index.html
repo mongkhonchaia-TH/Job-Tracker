@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="c7b251e80719" />
+  <meta name="jt-build" content="a5847016124d" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -7490,6 +7490,7 @@
   const cardOnScreenObserver = hasIO ? new IntersectionObserver((entries) => {
     entries.forEach(e => {
       e.target.__onScreen = e.isIntersecting;
+      if (e.isIntersecting) watchReadLine(e.target); else unwatchReadLine(e.target);
       if (e.isIntersecting && e.target.__chatWaitBottom) {
         e.target.__chatWaitBottom = false;
         const chat = e.target.querySelector('[data-ticket-chat-id]');
@@ -7500,12 +7501,14 @@
 
   function watchJobCardNode(el) {
     if (cardOnScreenObserver) cardOnScreenObserver.observe(el);
-    else el.__onScreen = true;
-    watchReadLine(el.querySelector('[data-rdline]'));
+    else { el.__onScreen = true; watchReadLine(el); }
+    readLineCards.set(el.getAttribute('data-job-card'), el);
   }
   function forgetJobCardNode(el) {
     if (cardOnScreenObserver) cardOnScreenObserver.unobserve(el);
-    unwatchReadLine(el.querySelector('[data-rdline]'));
+    unwatchReadLine(el);
+    const cardId = el.getAttribute('data-job-card');
+    if (readLineCards.get(cardId) === el) readLineCards.delete(cardId);
   }
   // แชทในใบงาน: เลื่อนไปข้อความล่าสุดตอนการ์ดเลื่อนมาใกล้จอ (ไม่ต้องคำนวณการ์ดที่ยังไม่เห็น)
   function scrollTicketChatToBottomWhenVisible(chat, cardEl) {
@@ -9610,6 +9613,7 @@
   // จำแค่ "แต่ละคนอ่านถึงไหน" ต่อหนึ่งแชท ไม่จำทีละข้อความ: แชททีม = เวลาของข้อความล่าสุดที่เห็น, ใบงาน = จำนวนข้อความที่เห็น
   // (ข้อความในใบงานมีแต่เพิ่มต่อท้าย) ส่งสดให้ทุกเครื่องแบบรวมเป็นชุด และเก็บในตาราง chat_reads ผ่าน mark_chat_reads
   // ฐานข้อมูลที่ยังไม่มีตารางนี้: ยังเห็นแบบสด แต่ปิดเว็บแล้วหาย และไม่ขึ้นคำว่า "ยังไม่มีใครอ่าน" เพราะยืนยันไม่ได้
+  const readLineCards = new Map(); // id ใบงาน → การ์ดที่แสดงอยู่ (ไม่ต้องค้นทั้งหน้า)
   const chatReads = new Map();    // แชท → Map(ชื่อ → { role, upto, at })
   const pendingReads = new Map(); // ที่เครื่องนี้อ่านแล้วแต่ยังไม่ได้บันทึก: แชท → upto
   let pendingReadsWho = null;     // เจ้าของรายการข้างบน (เผื่อสลับคนในเครื่องเดียวกัน)
@@ -9695,7 +9699,7 @@
   // เปลี่ยนเฉพาะแถบกับตัวเลข ไม่วาดการ์ดหรือข้อความใหม่ (ช่องพิมพ์/การเลื่อนไม่หลุด)
   function paintReads(thread) {
     const el = thread === 'team' ? document.getElementById('teamReadLine')
-      : document.querySelector(`#jobsList [data-rdline="${CSS.escape(String(thread))}"]`);
+      : readLineCards.get(String(thread))?.querySelector('[data-rdline]');
     if (!el || !currentUser) return;
     const readers = threadReaders(thread);
     const p = readLineParts(thread, readers);
@@ -9864,15 +9868,13 @@
   }
 
   // ---------- "อ่านแล้ว" นับเมื่อข้อความล่าสุดอยู่บนจอจริง ----------
-  // แถบใต้แชทที่อยู่บนจอเท่านั้นที่ถูกตรวจ และวัดตำแหน่งเฉพาะแชทที่มีข้อความใหม่จากคนอื่น (ไม่วัดทั้งรายการ)
+  // ตรวจเฉพาะการ์ดที่อยู่บนจอหรือใกล้จอ และวัดตำแหน่งเฉพาะแชทที่มีข้อความใหม่จากคนอื่น (ไม่วัดทั้งรายการ)
   // ต้องเห็นข้อความเดิมค้างอยู่ 2 รอบติดกัน (ราว 0.7 วินาที) ป๊อปอัปบัง แชทย่ออยู่ เลื่อนขึ้นไปอ่านของเก่า หรือจอดับ = ยังไม่อ่าน
   const rdOnScreen = new Set();
   const rdDwell = new Map();
-  const rdObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
-    entries.forEach(e => { if (e.isIntersecting) rdOnScreen.add(e.target); else rdOnScreen.delete(e.target); });
-  }) : null;
-  function watchReadLine(el) { if (el && rdObserver) rdObserver.observe(el); }
-  function unwatchReadLine(el) { if (el && rdObserver) { rdObserver.unobserve(el); rdOnScreen.delete(el); } }
+  // ใช้ตัวเฝ้าการ์ดที่มีอยู่แล้ว (cardOnScreenObserver): ถ้าเฝ้าแถบข้างในการ์ดเอง เบราว์เซอร์ต้องคำนวณเนื้อในของการ์ดนอกจอทุกใบ เปิดแอปช้าลง
+  function watchReadLine(card) { rdOnScreen.add(card); }
+  function unwatchReadLine(card) { rdOnScreen.delete(card); }
   function messageOnScreen(box, el) {
     const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
     const vv = window.visualViewport; // คีย์บอร์ดมือถือบังอยู่ = ไม่นับ
@@ -9885,7 +9887,9 @@
   }
   setInterval(() => {
     if (!currentUser || document.hidden || loginLeaveTimer || isResettingInProgress) return;
-    rdOnScreen.forEach(line => {
+    [document.getElementById('teamReadLine'), ...rdOnScreen].forEach(host => {
+      const line = host.id === 'teamReadLine' ? host : host.querySelector('[data-rdline]');
+      if (!line) return;
       const thread = line.dataset.rdline, box = line.previousElementSibling;
       const list = threadMessages(thread), last = list[list.length - 1];
       if (!last || !box) return;
@@ -9899,7 +9903,6 @@
       markThreadRead(thread, pos);
     });
   }, 700);
-  watchReadLine(document.getElementById('teamReadLine'));
 
   // ==================== DETAILED SUMMARY, PDF/CSV EXPORT & FULL SUPABASE DISK RESET ====================
   // ==================== ประวัติบูธ ====================

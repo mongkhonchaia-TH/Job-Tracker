@@ -75,6 +75,7 @@ function makePngBuffer() {
 
   // ---- create text job (on a computer the new-job form is a popup: open it like the "ส่งใบงานใหม่" button does)
   await A.page.evaluate(() => focusNewJobComposer());
+  await A.page.waitForTimeout(150); // the form moves the cursor to the details box 60 ms after opening
   await A.page.fill('#jobBooth', 'A12');
   await A.page.fill('#jobDetails', 'ปลั๊กไฟไม่ติด');
   const t0 = Date.now();
@@ -117,6 +118,7 @@ function makePngBuffer() {
   await A.page.setInputFiles('#newPhotoAttachmentBox input[multiple]', [{ name: 'p.png', mimeType: 'image/png', buffer: makePngBuffer() }]);
   await A.page.waitForFunction(() => newJobImages.length === 1);
   await A.page.evaluate(() => focusNewJobComposer());
+  await A.page.waitForTimeout(150); // the form moves the cursor to the details box 60 ms after opening
   await A.page.fill('#jobBooth', 'B05');
   await tap(A.page, '#submitJobBtn');
   const photoMs = await timeUntil(B.page, () => (jobs.find(j => j.booth === 'B05')?.images || []).length === 1);
@@ -244,6 +246,7 @@ function makePngBuffer() {
   // ---- new job numbering restarts at 1 after reset
   await tap(A.page, '#modeTextBtn');
   await A.page.evaluate(() => focusNewJobComposer());
+  await A.page.waitForTimeout(150); // the form moves the cursor to the details box 60 ms after opening
   await A.page.fill('#jobDetails', 'งานแรกหลังรีเซ็ต');
   await A.page.waitForTimeout(2600);
   await tap(A.page, '#submitJobBtn');
@@ -402,7 +405,7 @@ function makePngBuffer() {
   await mp.waitForTimeout(800);
   let clickable = false;
   try {
-    await mp.locator('#submitJobBtn').click({ trial: true, timeout: 3000 });
+    await mp.locator('#submitJobBtn').click({ trial: true, timeout: 8000 }); // WebKit sometimes needs about 3 s after login
     clickable = true;
   } catch (e) {}
   record('mobile: submit button reachable with chat open', clickable);

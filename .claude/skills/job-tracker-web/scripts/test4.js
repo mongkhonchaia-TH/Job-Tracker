@@ -170,7 +170,8 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
     await shareJobToLine(id);
     navigator.share = saveShare;
     [job.scheduledDate, job.scheduledTime, job.status] = keep;
-    await new Promise(r => setTimeout(r, 300));
+    // the ticket picture is drawn first; a busy machine needs longer than a fixed 300 ms
+    for (let i = 0; i < 50 && !document.getElementById('lineShareTextPreview').value; i++) await new Promise(r => setTimeout(r, 100));
     const t = document.getElementById('lineShareTextPreview').value.split('\n');
     document.getElementById('lineShareModal').classList.add('hidden');
     return t;
