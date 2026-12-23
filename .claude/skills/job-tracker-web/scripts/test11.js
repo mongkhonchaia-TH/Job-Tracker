@@ -406,12 +406,13 @@ async function addJob(page, mode, details, images) {
   }, ids[0]);
   record('status badge text changes to the new status straight away', badgeNow);
   record('a card that only changes status gets no shrinking copy', await P.page.evaluate(() => document.querySelectorAll('#jobsList > [data-leaving]').length === 0));
-  // the stripe fills with the new colour over 650 ms; a busy phone can finish a little late, so wait for it (up to 3 s)
+  // the spark flies to the card (about 0.5 s), then the stripe fills with the new colour (0.65 s); before the spark lands
+  // the card still shows the old colour. A busy computer can finish late, so wait for the final state (up to 6 s)
   await until(P.page, (id) => {
     const el = document.querySelector(`#jobsList > [data-job-card="${id}"]`);
     const rail = el && el.querySelector('[data-rail]');
-    return rail && rail.children.length === 0 && !el.querySelector('.jt-st-swap');
-  }, ids[0], 3000);
+    return rail && rail.children.length === 0 && rail.style.background === 'var(--tint)' && !el.querySelector('.jt-st-swap');
+  }, ids[0], 6000);
   const badgeAfter = await P.page.evaluate((id) => {
     const el = document.querySelector(`#jobsList > [data-job-card="${id}"]`);
     const b = el.querySelector('[data-st]');
@@ -517,7 +518,8 @@ async function addJob(page, mode, details, images) {
     const r = b.getBoundingClientRect();
     b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5, button: 0 }));
     const during = b.querySelectorAll('.jt-ripple-host').length;
-    await new Promise(res => setTimeout(res, 900));
+    // normally gone after about 0.7 s; a busy computer may need longer
+    for (let i = 0; i < 50 && b.querySelector('.jt-ripple-host'); i++) await new Promise(res => setTimeout(res, 100));
     return { during, after: b.querySelectorAll('.jt-ripple-host').length, same: b.textContent === text };
   });
   record('button ripple appears and is cleaned up, text unchanged', ripple.during === 1 && ripple.after === 0 && ripple.same, JSON.stringify(ripple));

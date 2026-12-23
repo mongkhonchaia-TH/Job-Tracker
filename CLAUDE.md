@@ -33,7 +33,7 @@ read `.claude/skills/job-tracker-web/references/design-system.md`: tokens, class
    |---|---|
    | Phones | `node mobile-check.js index.html <screenshot-dir>` |
    | Computer layout | `node desktop-diff.js` (compares with `HEAD`) |
-   | Behaviour | `bash run-tests.sh`: about 900 checks against an in-memory Supabase, takes about 5 minutes |
+   | Behaviour | `bash run-tests.sh`: about 990 checks against an in-memory Supabase, takes about 5 minutes |
    | Speed | `node perf.js` (20 jobs should reach the other device in well under 0.5 s) |
    | Memory | `node soak.js` (heap and DOM must stay flat) |
    | Quota use | `node usage.js` (idle devices should get about 0 realtime messages and download about 1 KB a minute) |
@@ -62,7 +62,7 @@ read `.claude/skills/job-tracker-web/references/design-system.md`: tokens, class
 - A photo that was already uploaded is reused from a cache. A test that needs a real upload must use a new image.
 - **Free-plan limits:**
   - Database: 500 MB.
-  - Storage: 1 GB, which is about 5,000 photos at about 200 KB each.
+  - Storage: 1 GB, which is about 2,000 photos at about 500 KB each (3 million pixels, see `compressPhoto`).
   - Egress: 5 GB uncached plus 5 GB cached per month.
   - Realtime: 2 million messages per month and 200 connections at once.
   - Every open device runs a background check every 12 s, so polling cost is multiplied by the number of devices.
@@ -163,10 +163,13 @@ The owner approved this split (agreed by Claude and Gemini):
   - Read long test output and report which checks failed, with their messages.
   - List the Thai text staff see, for Gemini to check in one round.
   - Never let it review, decide, or edit code. Claude checks anything it reports that a change depends on.
-- **Claude Sonnet 5.5 backup reviewer** (Agent tool, `model: "sonnet"`), approved by the owner: only on a day Gemini's
-  quota is used up, as a second independent review next to the Claude independent reviewer.
+- **Claude Sonnet 5.6 stand-in for Gemini** (Agent tool, `model: "sonnet"`, `effort: "xhigh"`), the owner's standing rule:
+  whenever Gemini isn't available (busy or quota used up), start it at once and don't wait for Gemini. It is a second
+  independent review next to the Claude independent reviewer.
+  - It does Gemini's part of the work: reading the whole `index.html` for odd cases, judging look and motion, and
+    checking the Thai text.
   - Give it the same things as the independent reviewer (the diff, the test results and this file), not Claude's
-    reasoning.
+    reasoning. For motion, let it take timed screenshots of the real page on the tests' mock.
   - Don't use it to build the web page or for tiny changes; Claude does those itself.
 - This split is a starting point, not a fixed rule.
   - After each task, note who found real problems and who was wrong.
@@ -187,10 +190,10 @@ The owner approved this split (agreed by Claude and Gemini):
   - `gemini-4-helium` is an alias. It answers as the same `gemini-helium` model.
   - Use no other model, such as Flash or Pro.
 - **Limits**: the free plan allows about 20 requests a day for this model. Put a whole round in one message.
-  - If the API answers 503 (busy), wait and retry.
+  - If the API answers 503 (busy), retry once or twice, then start the Claude Sonnet 5.6 stand-in instead of waiting.
   - If it answers 429 with a daily quota (`PerDay` in the message), stop at once: retrying can't help,
     and `gemini-4-helium` shares the same quota. It resets the next day (about 15:00 Thai time). Carry on with
-    the Claude independent reviewer and the Claude Sonnet 5.5 backup reviewer (and ChatGPT, when it is back) and tell
+    the Claude independent reviewer and the Claude Sonnet 5.6 stand-in (and ChatGPT, when it is back) and tell
     the owner.
   - A 429 without `PerDay` is the per-minute size limit (big diffs plus the resent conversation): wait the
     `retryDelay` it gives, then retry once.

@@ -69,7 +69,8 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
   const rowKB = JSON.stringify(saved?.data || {}).length;
   record('new job: row is small', rowKB < 2000, `${rowKB} bytes`);
   // a computer shows the picked job only (photos of other jobs load when picked): B picks the new job
-  await B.page.waitForFunction((id) => jobs.some(j => j.id === id), jobId);
+  // like a person: pick it once it is in the list (picking an id the list has not drawn yet opens the top job instead)
+  await B.page.waitForFunction((id) => document.querySelector(`#jobsList > [data-job-card="${id}"]`), jobId, { polling: 20 });
   await B.page.evaluate((id) => { if (isDeskLayout()) openDeskJob(id); }, jobId);
   const bShows = await until(B.page, (id) => { const im = document.querySelector(`[data-job-card="${id}"] img[src^="https://"]`); return im && im.complete && im.naturalWidth > 0; }, jobId);
   record('new job: other screen shows the photo from the link', bShows);

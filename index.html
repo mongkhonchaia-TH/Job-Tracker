@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="09f0e79f9302" />
+  <meta name="jt-build" content="0252714cfb62" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -805,6 +805,16 @@
       --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 24px;
     }
     .jt-desk-only { display: none; }
+    /* หน้าดูรูป: นิ้วและเมาส์เป็นของรูป (ซูม/ลาก) */
+    #lightboxImg { max-height: min(78vh, calc(100vh - 170px)); max-height: min(78dvh, calc(100dvh - 170px)); touch-action: none; cursor: zoom-in; -webkit-user-select: none; user-select: none; }
+    #lightboxModal { touch-action: none; }
+    #lightboxModal.fixed:has(.is-zoomed) { overflow: hidden; }
+    /* ปุ่มที่ทับอยู่บนรูปที่ซูม: พื้นทึบ อ่านออกแม้รูปสีอ่อน */
+    #lightboxModal:has(.is-zoomed) a, #lightboxModal:has(.is-zoomed) button { background: #0B1220 !important; color: #FFFFFF !important; border: 1px solid rgba(255, 255, 255, .35) !important; }
+    .lb-mouse { display: none; }
+    @media (hover: hover) and (pointer: fine) { .lb-touch { display: none; } .lb-mouse { display: inline; } }
+    #lightboxImg.is-zoomed { cursor: grab; border-radius: 0; }
+    .lb-hint { margin-top: 6px; font-size: 12px; line-height: 1.5; text-align: center; color: rgba(255, 255, 255, .72); }
     /* หน้าเข้าสู่ระบบ (พื้นมืด) ใช้สีฟ้าเดิม ปุ่มเข้าสู่ระบบจะได้ไม่กลืนกับพื้นดำ */
     #loginScreen { --tint: #1D5FE0; }
 
@@ -1510,13 +1520,15 @@
       .is-done .ph-lamp { opacity: .5; }
       .is-cancel .ph-lamp { opacity: .5; }
       .ph-id { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-      .ph-booth { flex: 1; min-width: 0; --sw: calc(min(100vw, 520px) - 190px); }
+      .ph-booth { flex: 1; min-width: 0; --sw: calc(min(100vw, 520px) - 214px); }
       .ph-booth[data-booth-history] { cursor: pointer; }
       .ph-booth small { display: block; font-size: 14px; font-weight: 500; line-height: 1.4; color: #E4ECFF; }
       .ph-booth .jt-booth-num, .ph-nob { display: inline-block; font-weight: 600; font-size: max(20px, min(52px, calc(var(--sw) * var(--k)))); line-height: 1.12; letter-spacing: 0; white-space: nowrap; color: #fff; font-family: inherit; }
+      /* เลขบูธย่อตามที่ว่างจริงข้างป้ายสถานะ (เครื่องเก่าที่ไม่รู้จัก cqw ใช้ค่าประมาณ --sw) */
+      @supports (width: 1cqw) { .ph-booth { container-type: inline-size; } .ph-booth .jt-booth-num, .ph-nob { font-size: max(20px, min(52px, calc(99cqw * var(--k)))); } }
       .ph-booth.is-long .jt-booth-num { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
       .ph-nob { font-size: 34px; line-height: 1.5; letter-spacing: 0; }
-      .ph-sweep { background: linear-gradient(100deg, #fff 0 34%, #8FE3FF 40%, #5B9BFF 46%, #8A74FF 52%, #FF9FD0 57%, rgba(255, 255, 255, .15) 64% 100%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+      .ph-sweep { background: linear-gradient(100deg, #fff 0 34%, #8FE3FF 40%, #5B9BFF 46%, #8A74FF 52%, #FF9FD0 57%, rgba(255, 255, 255, .6) 64% 100%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; }
       .ph-side { flex: none; display: grid; justify-items: end; gap: 3px; }
       .ph-side .jt-st { min-height: 30px; padding: 0 12px 0 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; background: rgba(5, 9, 20, .5); color: #F2F5FF; font-size: 13.5px; font-weight: 500; gap: 7px; white-space: nowrap; }
       .ph-side .jt-st::before { width: 8px; height: 8px; background: var(--c); box-shadow: 0 0 9px var(--c); }
@@ -1526,7 +1538,7 @@
       .jt-st-cancel { --c: #A3AFC9; }
       .ph-side .jt-st-late { min-height: 28px; margin-top: 3px; padding: 0 11px; border: 0; background: #C8371C; color: #fff; font-size: 13px; line-height: 1.5; }
       .ph-side .jt-st-late::before { display: none; }
-      .ph-timer { margin-top: 2px; font-size: 14px; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; color: #DDE6FB; white-space: nowrap; }
+      .ph-timer { margin-top: 2px; font-size: 14px; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; color: #DDE6FB; max-width: 124px; text-align: right; text-wrap: balance; }
       .is-late .ph-timer { font-weight: 600; color: #FFD3C4; }
       .ph-what { margin-top: 9px; font-size: 18.5px; font-weight: 500; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; color: #fff; }
       .is-cancel .ph-what { text-decoration: line-through; color: var(--ph-muted); }
@@ -1592,16 +1604,17 @@
       .ph-send i { width: 38px; height: 38px; }
       .jt-note-pending { display: flex; align-items: center; gap: 8px; padding: 6px 2px; font-size: 13px; color: var(--ph-soft); background: none; }
       .jt-note-pending em { flex: 1; font-style: normal; }
-      .ph-pend { display: flex; gap: 5px; overflow-x: auto; }
+      .ph-card .jt-note-pending { flex-wrap: wrap; gap: 6px 8px; }
+      .ph-pend { flex: 1 1 100%; display: flex; gap: 6px; overflow-x: auto; }
       .ph-pend span { position: relative; flex: none; }
-      .ph-pend img { width: 44px; height: 44px; border-radius: 11px; object-fit: cover; }
-      .ph-pend button { position: absolute; inset: 0; border-radius: 11px; background: rgba(5, 9, 20, .5); color: #fff; }
+      .ph-pend img { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; }
+      .ph-pend button { position: absolute; top: 0; right: 0; width: 26px; height: 26px; border-radius: 0 12px 0 12px; background: linear-gradient(180deg, #D23A2E, #B82A20); color: #fff; font-size: 12px; line-height: 1; }
       .ph-clr { min-height: 44px; font-weight: 500; color: #FFB4AB; }
 
       .ph-card .jt-actions { display: grid; gap: 8px; margin-top: 11px; padding: 0; border: 0; grid-template-columns: 1fr; }
       .ph-card .jt-actions.is-two { grid-template-columns: 1.55fr 1fr; }
       .ph-card .jt-actions.is-three { grid-template-columns: 1.3fr auto minmax(0, 1.05fr); }
-      .ph-card .jt-actions.is-ctr { grid-template-columns: 1.2fr 1fr 1.25fr; }
+      .ph-card .jt-actions.is-ctr { grid-template-columns: 1fr 1.2fr 1.25fr; }
       .is-ctr .is-line { grid-column: 1 / -1; }
       .ph-b { min-width: 0; min-height: 50px; padding: 2px 12px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--ph-edge) !important; border-radius: 999px !important; background: rgba(255, 255, 255, .07); color: var(--ph-text); font-size: 15px; font-weight: 500; line-height: 1.35; white-space: nowrap; }
       .ph-b.is-line { white-space: normal; font-size: 14px; }
@@ -1734,9 +1747,11 @@
       /* ปุ่ม: ฟ้า/เขียว/แดง = ปุ่มหลักของหน้าต่างนั้น นอกนั้นเป็นแก้วใส */
       [id$="Modal"] button:not(.ios-switch), [id$="Modal"] a[id], [id$="Modal"] label.cursor-pointer { min-height: 46px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--ph-text); font-size: 14.5px; font-weight: 500; line-height: 1.4; box-shadow: none; }
       [id$="Modal"] a[id], [id$="Modal"] label.cursor-pointer { display: inline-flex; align-items: center; justify-content: center; }
+      /* ปุ่มลบบนรูปแนบ: ปุ่มเล็กที่มุม ไม่บังรูป */
+      [id$="Modal"] [id$="ImagePreview"] button { width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 0 0 0 13px; font-size: 13px; line-height: 1; box-shadow: none; }
       [id$="Modal"] button.hidden { display: none; }
       [id$="Modal"] .justify-between > button { min-width: 64px; }
-      [id$="Modal"] button.bg-tint-600 { border-color: transparent; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+      [id$="Modal"] button.bg-tint-600, [id$="Modal"] a.bg-tint-600 { border-color: transparent; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
       [id$="Modal"] button.bg-emerald-600, [id$="Modal"] label.bg-emerald-600, [id$="Modal"] button.bg-\[\#05843a\], [id$="Modal"] a.bg-\[\#05843a\] { border-color: transparent; background: linear-gradient(180deg, #0F8453, #0A7449); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
       [id$="Modal"] button.bg-rose-600 { border-color: transparent; background: linear-gradient(180deg, #D23A2E, #B82A20); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
       [id$="Modal"] button.text-rose-600 { color: #FFB4AB; }
@@ -1792,7 +1807,7 @@
       #boothModeItems:not(.bg-white), #boothModeAll:not(.bg-white) { border-color: transparent; background: none; }
 
       /* ---------- ก่อนฉากเข้า ---------- */
-      .ph-pre :is(.ph-hi, .ph-head, .ph-line, .ph-cap, #phAsk, #categoryCards, #jobsHead, #jobsList, #mobileTabBar) { opacity: 0; }
+      .ph-pre :is(.ph-hi, .ph-head, .ph-line, .ph-cap, #phAsk, #categoryCards, #heroBtnRow, #jobsHead, #jobsList, #mobileTabBar) { opacity: 0; }
     }
     @media (min-width: 640px) and (max-width: 1279px) { .jt-chips { margin: 0 -24px; padding: 2px 24px; } #phAsk { width: 100%; max-width: 560px; margin: 0 auto; } .ph-booth { --sw: 240px; } }
     /* จอที่มีแถบเมนูล่าง: แชทและปุ่ม "มีงานใหม่" ลอยเหนือแถบ */
@@ -1902,7 +1917,8 @@
   <div class="max-w-4xl w-full flex flex-col items-center">
     <img id="lightboxImg" src="" class="max-h-[78vh] max-w-full rounded-2xl shadow-2xl object-contain border border-tint-100" />
     <p id="lightboxCaption" class="text-white/90 text-xs sm:text-sm font-medium mt-3 text-center"></p>
-    <div class="flex items-center gap-2.5 mt-3">
+    <p class="lb-hint"><span class="lb-touch">แตะสองครั้งหรือกางสองนิ้วเพื่อซูม</span><span class="lb-mouse">หมุนล้อเมาส์หรือดับเบิลคลิกเพื่อซูม</span></p>
+    <div class="flex items-center gap-2.5 mt-3 relative z-10">
       <a id="lightboxDownloadBtn" href="" download="job-photo.jpg" target="_blank" rel="noopener" onclick="return downloadLightboxImage(event)" class="px-4 py-2 rounded-xl bg-tint-600 hover:bg-tint-500 text-white text-xs font-semibold">บันทึกรูปภาพ</a>
       <button onclick="closeModal('lightboxModal')" class="px-4 py-2 rounded-xl bg-tint-50 hover:bg-tint-100 text-slate-800 text-xs font-semibold border border-tint-100">ปิดภาพ</button>
     </div>
@@ -2717,7 +2733,7 @@
   const incompleteChatIds = new Set();  // ข้อความแชทที่ยังไม่มีรูป ต้องโหลดเต็มอีกครั้ง
   // ใบงาน/แชทที่เพิ่งมาถึงแบบสดจากเครื่องอื่น อาจยังไม่ถึงฐานข้อมูล (ผู้ส่งกำลังอัปโหลดรูป)
   // รอบตรวจเบื้องหลังจะไม่ลบหรือย้อนข้อมูลเหล่านี้ภายในเวลานี้ (เดิมข้อความรูปใหญ่หายจากจออีกเครื่องชั่วคราว)
-  const LIVE_ARRIVAL_GRACE_MS = 60000;
+  const LIVE_ARRIVAL_GRACE_MS = 90000;
   // รอบส่งสถานะออนไลน์ และรอบตรวจเบื้องหลังแบบประหยัด (ดู pollJobsIfChanged)
   const ONLINE_HEARTBEAT_MS = 30000;
   const FULL_RECHECK_MS = 180000;
@@ -2863,6 +2879,9 @@
   // ถ้าอัปโหลดไม่ได้ (ยังไม่ได้รัน SQL รุ่นใหม่ / เน็ตมีปัญหา) จะเก็บรูปไว้ในฐานข้อมูลแบบเดิมแทน งานไม่หาย
   const MEDIA_BUCKET = 'job-media';
   const MEDIA_UPLOAD_TIMEOUT_MS = 20000;
+  // รูปใหญ่/หลายรูปได้เวลาส่งนานขึ้น (เผื่อเน็ตช้าราว 10 KB ต่อวินาที) แต่ไม่เกิน 60 วินาที
+  // เครื่องอื่นต้องรอนานกว่านี้เสมอ (LIVE_ARRIVAL_GRACE_MS) ใบงานที่กำลังส่งรูปจึงไม่หายจากจอ
+  function mediaUploadLimitMs(bytes) { return Math.min(60000, Math.max(MEDIA_UPLOAD_TIMEOUT_MS, bytes / 10)); }
   const MEDIA_KEEP_DAYS = 14; // ตอนรีเซ็ต ลบไฟล์รูปที่เก่ากว่านี้ (สำเนาใบงานที่กู้คืนได้เก็บ 7 วัน)
   const MEDIA_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   let mediaStorageOff = false;
@@ -2892,7 +2911,8 @@
   }
 
   // คืนลิงก์ไฟล์ใน Storage หรือคืนรูปเดิม (data:) ถ้าอัปโหลดไม่ได้
-  function uploadMediaDataUrl(dataUrl, folder = 'media') {
+  // together: ขนาดรวมของรูปที่ส่งพร้อมกัน (ไบต์)
+  function uploadMediaDataUrl(dataUrl, folder = 'media', together = 0) {
     if (!sb || mediaStorageOff || !isLocalImageData(dataUrl)) return Promise.resolve(dataUrl);
     if (mediaUploadMemo.has(dataUrl)) return mediaUploadMemo.get(dataUrl);
     const task = (async () => {
@@ -2910,7 +2930,7 @@
         const bucket = sb.storage.from(MEDIA_BUCKET);
         const res = await Promise.race([
           bucket.upload(path, bytes, { contentType: mime, cacheControl: '31536000', upsert: false }),
-          new Promise(r => setTimeout(() => r(null), MEDIA_UPLOAD_TIMEOUT_MS))
+          new Promise(r => setTimeout(() => r(null), mediaUploadLimitMs(Math.max(together, bytes.length))))
         ]);
         if (!res) return dataUrl;
         if (res.error) {
@@ -2964,10 +2984,25 @@
     return job;
   }
 
-  async function uploadMediaMap(mediaMap) {
+  // ส่งเป็นไฟล์ไม่ได้ (เน็ตช้ามาก) รูปต้องไปอยู่ในแถวของฐานข้อมูล: ย่อลงก่อน ไม่งั้นส่งนานเป็นสองเท่าและกินที่ฐานข้อมูล
+  async function lighterPhoto(dataUrl) {
+    if (dataUrl.length < 120000) return dataUrl;
+    try {
+      const img = new Image();
+      await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = dataUrl; });
+      const small = drawPhotoJpeg(img, img.naturalWidth, img.naturalHeight, PHOTO_MIN_WIDTH, 0.8);
+      return small && small.length < dataUrl.length ? small : dataUrl;
+    } catch (e) {
+      return dataUrl;
+    }
+  }
+
+  async function uploadMediaMap(mediaMap, atLeast = 0) {
     const urlMap = new Map();
+    const together = Math.max(atLeast, [...mediaMap.keys()].reduce((n, v) => n + v.length * 0.75, 0));
     await Promise.all([...mediaMap].map(async ([dataUrl, folder]) => {
-      const url = await uploadMediaDataUrl(dataUrl, folder);
+      let url = await uploadMediaDataUrl(dataUrl, folder, together);
+      if (url === dataUrl && folder === 'media') url = await lighterPhoto(dataUrl);
       if (url !== dataUrl) urlMap.set(dataUrl, url);
     }));
     return urlMap;
@@ -3568,7 +3603,7 @@
       if (minsUntil >= 60) {
         const hrs = Math.floor(minsUntil / 60);
         const rem = minsUntil % 60;
-        return `อีก ${hrs} ชม.${rem > 0 ? ` ${rem} น.` : ''} ถึงเวลานัด`;
+        return `อีก\u00a0${hrs}\u00a0ชม.${rem > 0 ? `\u00a0${rem}\u00a0น.` : ''} ถึงเวลานัด`;
       }
       return `อีก ${minsUntil} นาทีถึงเวลานัด`;
     }
@@ -4280,15 +4315,18 @@
     checkOverdueAndScheduledJobs();
   }
 
-  async function fetchSingleJob(jobId) {
+  // failedAt: updatedAt ของการแก้ไขที่เครื่องนี้บันทึกไม่สำเร็จ ถ้ายังเป็นของอันนั้นอยู่ ให้กลับไปใช้ของในฐานข้อมูลแม้จะเก่ากว่า
+  async function fetchSingleJob(jobId, failedAt = 0) {
     if (!sb || !jobId || Date.now() < resetLockUntil || isResettingInProgress) return;
     if (pendingWriteOps.has(jobId) && (Date.now() - pendingWriteOps.get(jobId) < 1500)) return;
     const { data, error } = await sb.from('jobs').select('id, data').eq('id', jobId).single();
     if (error || !data?.data) return;
     const fullJob = { id: data.id, ...data.data };
+    const idx = jobs.findIndex(j => j.id === jobId);
+    // ผู้ส่งยังอัปโหลดรูปอยู่ ฐานข้อมูลจึงยังเก่ากว่าที่เพิ่งได้รับสด: เก็บของใหม่ไว้ (เดิมงานที่ปิดแล้วเด้งกลับเป็น "กำลังทำ")
+    if (idx !== -1 && Number(jobs[idx].updatedAt || 0) !== failedAt && Number(jobs[idx].updatedAt || 0) > Number(fullJob.updatedAt || 0) && isRecentLiveArrival(recentJobArrivals, jobId, Date.now())) return;
     incompleteJobIds.delete(jobId);
     if (isRecordBeforeReset(fullJob)) return;
-    const idx = jobs.findIndex(j => j.id === jobId);
     if (idx !== -1) jobs[idx] = fullJob;
     else jobs.unshift(fullJob);
     lastJobsFingerprint = computeJobsFingerprint(jobs);
@@ -4296,6 +4334,7 @@
     renderGlassyStats();
     renderCategoryCards();
     scheduleRenderJobs(true);
+    return true;
   }
 
   async function fetchSingleChatMsg(msgId) {
@@ -6403,10 +6442,10 @@
     return null;
   }
 
-  async function processImageFilesQueue(files, maxWidth, quality, onEachBase64) {
+  async function processImageFilesQueue(files, onEachBase64) {
     for (const file of files) {
       await new Promise((resolve) => {
-        compressImage(file, maxWidth, quality, (base64) => {
+        compressPhoto(file, (base64) => {
           onEachBase64(base64);
           requestAnimationFrame(() => resolve());
         }, resolve); // รูปไหนอ่านไม่ได้ ข้ามไปรูปถัดไป (เดิมรูปที่เหลือหายหมด)
@@ -6418,7 +6457,7 @@
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (files.length === 0) return;
-    processImageFilesQueue(files, 1280, 0.8, (base64) => {
+    processImageFilesQueue(files, (base64) => {
       if (target === 'new') { newJobImages.push(base64); renderImagePreviews('new'); }
       else if (target === 'close') { closeJobImages.push(base64); renderImagePreviews('close'); }
       else if (target === 'edit') { editJobImages.push(base64); renderImagePreviews('edit'); }
@@ -6587,7 +6626,7 @@
       if (isEmptyDraft()) { applyLineShare({ text, files: images }); return; }
       if (images.length) {
         if (currentJobMode !== 'photo') setJobMode('photo');
-        processImageFilesQueue(images, 1280, 0.8, (base64) => { newJobImages.push(base64); renderImagePreviews('new'); });
+        processImageFilesQueue(images, (base64) => { newJobImages.push(base64); renderImagePreviews('new'); });
       }
       if (text.trim()) insertDroppedText(detailsEl, text);
       const sec = document.getElementById('createJobSection');
@@ -6603,7 +6642,7 @@
         if (!job || job.jobMode !== 'photo') {
           showToast('ใบงานแบบพิมพ์ไม่รองรับแนบรูป', 'หากต้องการแนบรูป ให้ส่งใบงานใหม่ในโหมดแบบรูปภาพ');
         } else {
-          processImageFilesQueue(images, 1280, 0.8, (base64) => { editJobImages.push(base64); renderImagePreviews('edit'); });
+          processImageFilesQueue(images, (base64) => { editJobImages.push(base64); renderImagePreviews('edit'); });
         }
       }
       if (text.trim()) insertDroppedText(field || document.getElementById('editJobDetails'), text);
@@ -6611,7 +6650,7 @@
     }
 
     if (zone.kind === 'close') {
-      if (images.length) processImageFilesQueue(images, 1280, 0.8, (base64) => { closeJobImages.push(base64); renderImagePreviews('close'); });
+      if (images.length) processImageFilesQueue(images, (base64) => { closeJobImages.push(base64); renderImagePreviews('close'); });
       if (text.trim()) insertDroppedText(field || document.getElementById('closeJobNote'), text);
       return;
     }
@@ -6620,14 +6659,14 @@
       const input = document.getElementById('noteInput_' + zone.jobId);
       if (!input) return;
       if (text.trim()) insertDroppedText(input, text);
-      if (images.length) processImageFilesQueue(images, 1100, 0.8, (base64) => addNotePendingImage(zone.jobId, base64));
+      if (images.length) processImageFilesQueue(images, (base64) => addNotePendingImage(zone.jobId, base64));
       return;
     }
 
     // แชททีม
     if (!isChatExpanded) toggleLineChat(true);
     if (text.trim()) insertDroppedText(field && field.closest('#lineChatWidget') ? field : document.getElementById('chatInput'), text);
-    if (images.length) processImageFilesQueue(images, 1100, 0.8, addChatPendingImage);
+    if (images.length) processImageFilesQueue(images, addChatPendingImage);
   }
 
   document.addEventListener('dragstart', () => { internalDragActive = true; }); // ลากของในหน้านี้เอง: ปล่อยให้เบราว์เซอร์จัดการตามปกติ
@@ -6693,7 +6732,7 @@
           }
         }
         const file = item.getAsFile();
-        compressImage(file, 1280, 0.8, (base64) => {
+        compressPhoto(file, (base64) => {
           if (target === 'new') { newJobImages.push(base64); renderImagePreviews('new'); }
           else if (target === 'close') { closeJobImages.push(base64); renderImagePreviews('close'); }
           else if (target === 'edit') { editJobImages.push(base64); renderImagePreviews('edit'); }
@@ -7017,7 +7056,12 @@
           } else {
             console.error('Job update error:', writeErr);
             showToast('บันทึกการเปลี่ยนแปลงไม่สำเร็จ', `สาเหตุ: ${writeErr.message || 'เชื่อมต่อฐานข้อมูลไม่ได้'} (กำลังโหลดข้อมูลล่าสุดกลับมา)`);
-            setTimeout(() => fetchSingleJob(jobId), 1500);
+            setTimeout(async () => {
+              if (!await fetchSingleJob(jobId, updatedLocal.updatedAt)) return;
+              // เครื่องอื่นได้รับการแก้ไขที่ไม่สำเร็จนี้ไปแล้วแบบสด: ส่งของจริงตามไป จะได้ไม่เข้าใจว่ามีคนรับ/ปิดงานแล้ว
+              const real = jobs.find(j => j.id === jobId);
+              if (real) broadcastEvent('job_updated', { job: makeLightweightJobForBroadcast(real), actor: currentUser?.name || '', actionType: 'sync', evtId: `sync_${jobId}_${Date.now()}` });
+            }, 1500);
           }
         } finally {
           setTimeout(() => pendingWriteOps.delete(jobId), 1400);
@@ -7196,7 +7240,7 @@
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
-    processImageFilesQueue(files, 1100, 0.8, (base64) => addNotePendingImage(jobId, base64));
+    processImageFilesQueue(files, (base64) => addNotePendingImage(jobId, base64));
   }
 
   function handleNotePaste(e, jobId) {
@@ -7205,7 +7249,7 @@
       if (item.type.indexOf('image') === 0) {
         e.preventDefault();
         const file = item.getAsFile();
-        compressImage(file, 1100, 0.8, (base64) => addNotePendingImage(jobId, base64));
+        compressPhoto(file, (base64) => addNotePendingImage(jobId, base64));
       }
     }
   }
@@ -8186,6 +8230,7 @@
         oldStatus: existing ? existing.__status : '',
         oldRail: existing ? existing.__rail : '',
         fresh: !existing && freshIds.has(j.id),
+        spot: existing && existing.__onScreen && existing.__status !== j.status && !isDeskLayout() ? phBoothSpot(existing) : null,
         job: j
       });
       if (existing) forgetJobCardNode(existing);
@@ -8256,7 +8301,7 @@
           const card = el.querySelector('.glass-ticket-card');
           if (!card) continue;
           M.animate(card, { scale: [0.985, 1] }, { type: 'spring', bounce: 0.4, duration: 0.5 }).then(() => { card.style.transform = ''; });
-          playStatusSwap(el, item.oldStatus, item.oldRail);
+          playStatusSwap(el, item.oldStatus, item.oldRail, item.spot);
           if (item.fx === 'งานเสร็จแล้ว') {
             const b = document.createElement('span');
             b.className = 'jt-burst';
@@ -8614,6 +8659,7 @@
   function markJobsFirstLoadDone() {
     if (jobsFirstLoadDone) return;
     jobsFirstLoadDone = true;
+    if (phHello.stats) renderHeroToday(phHello.stats); // ไม่มีใบงานเลย: เปลี่ยนจาก "กำลังโหลด"
     scheduleRenderJobs(true);
   }
   function revealCardsAfterSkeleton(nodes) {
@@ -8637,8 +8683,8 @@
   }
 
   // 1) ป้ายสถานะเลื่อนเปลี่ยนคำ + แถบสีซ้ายของการ์ดไหลเปลี่ยนสี
-  function playStatusSwap(slot, oldStatus, oldRail) {
-    if (JT_REDUCE || (!isDeskLayout() && phStatusSpark(slot, oldStatus, oldRail))) return;
+  function playStatusSwap(slot, oldStatus, oldRail, spot) {
+    if (JT_REDUCE || (!isDeskLayout() && phStatusSpark(slot, oldStatus, oldRail, spot))) return;
     swapBadgeAndRail(slot, oldStatus, oldRail);
   }
   function swapBadgeAndRail(slot, oldStatus, oldRail) {
@@ -9664,7 +9710,7 @@
   }
 
   // 3) คำทักทายบนหัวเว็บ + เส้นความคืบหน้า (จุดบนเส้น = งานที่ยังไม่ปิด สีตามสถานะ)
-  const phHello = { stats: null, left: null, all: null, arrived: false, waiting: false, held: false, timer: 0, steps: new Set(), finaleUntil: 0, finaleAt: -1e9 };
+  const phHello = { stats: null, left: null, kind: '', arrived: false, waiting: false, held: false, timer: 0, steps: new Set(), finaleUntil: 0, finaleAt: -1e9 };
   const phStep = (ms, fn) => { const id = setTimeout(() => { phHello.steps.delete(id); fn(); }, ms); phHello.steps.add(id); };
   function phShowJobs(name) { selectCategory(name); scrollToJobsList(); }
   function phProgress() { const st = phHello.stats; return st && st.activeBase ? st.done / st.activeBase : 0; }
@@ -9707,23 +9753,29 @@
     phHello.stats = st;
     phSetText(box.querySelector('.ph-hi b'), currentUser?.name || '');
 
-    const kind = !st.activeBase ? 'none' : st.remaining ? 'left' : 'all';
-    const all = kind === 'all';
+    const kind = st.activeBase ? (st.remaining ? 'left' : 'all') : jobsFirstLoadDone || jobs.length ? 'none' : 'load';
+    const all = kind === 'all', was = phHello.kind;
+    const finale = all && was === 'left' && moving; // ใบสุดท้ายเพิ่งปิด (ไม่ใช่เพิ่งโหลดใบงานที่ปิดไปนานแล้ว)
     const head = box.querySelector('.ph-head');
     if (head.dataset.kind !== kind) {
       head.dataset.kind = kind;
       head.innerHTML = {
+        load: '<span class="ph-w"><b>กำลังโหลด</b></span><span class="ph-w">ใบงาน</span>',
         none: '<span class="ph-w"><b>พร้อม</b></span><span class="ph-w">รับงานแล้ว</span>',
         left: '<span class="ph-w">เหลืออีก </span><span class="ph-w"><b><span data-k="left"></span> ใบ</b></span>',
         all: '<span class="ph-w"><b>ปิดครบ</b></span><span class="ph-w">ทุกใบแล้ว</span>'
       }[kind];
-      if (moving) phBlurIn(head.querySelectorAll('.ph-w'), all ? 620 : 0);
+      if (moving && was !== 'load') {
+        const big = finale && phFinaleFlies();
+        phBlurIn(head.querySelectorAll('.ph-w'), big ? 300 : 0);
+        if (big) phBlurIn([box.querySelector('.ph-cap')], 620);
+      }
     }
     const left = head.querySelector('[data-k="left"]');
     if (left && phSetText(left, st.remaining) && moving) {
       jtAnim(left, [{ opacity: 0, transform: 'translateY(.45em)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 460, easing: PH_OUT });
     }
-    let cap = 'ยังไม่มีใบงาน';
+    let cap = kind === 'load' ? 'รอสักครู่' : 'ยังไม่มีใบงาน';
     if (kind === 'left') cap = `ปิดแล้ว <b>${st.done}</b> จาก ${st.activeBase} ใบ`;
     if (all) cap = `เคลียร์งานครบ ${phTime(jobs.reduce((t, j) => j.status === 'งานเสร็จแล้ว' ? Math.max(t, jobClosedTime(j)) : t, 0))} น.`;
     setHtmlIfChanged(box.querySelector('.ph-cap'), cap);
@@ -9731,11 +9783,11 @@
 
     if (phHello.waiting || phHello.held) phSetLine(0, 0); else phSetLine(phProgress(), moving ? 900 : 0);
     if (!moving) phLight.set('b', all ? 0.85 : 0);
-    else if (phHello.all === false && all) phFinale();
-    else if (phHello.all && !all) phLight.to('b', 0, 1200);
+    else if (finale) phFinale();
+    else if (all !== (was === 'all')) phLight.to('b', all ? 0.85 : 0, 1200);
     if (moving && phHello.left !== st.remaining) phLight.wake(2500);
     phHello.left = st.remaining;
-    phHello.all = all;
+    phHello.kind = kind;
   }
   // เปลี่ยนข้อความเฉพาะเมื่อต่างจากเดิม คืนค่า true เมื่อเปลี่ยน
   function phSetText(el, text) {
@@ -9745,22 +9797,24 @@
   }
 
   // ปิดงานครบ: ประกายไฟดวงใหญ่กวาดเข้ามาจากมุมขวาบน แสงบานทั้งหน้า (ฉากจบแบบเดียวกับฉากเปิด)
+  const phFinaleSoon = () => performance.now() - phHello.finaleAt < 60000; // ใบที่ปิดแล้วเด้งกลับมาแวบเดียว ไม่ต้องฉลองซ้ำ
+  const phFinaleFlies = () => !phFinaleSoon() && scrollY <= 260 && !phCalm(); // เลื่อนลงอยู่ที่ใบงาน: ประกายไฟออกจากใบงานที่ปิดแทน (phSparkAway)
   function phFinale() {
-    // ใบที่ปิดแล้วเด้งกลับมาแวบเดียว (รูปยังอัปโหลดไม่เสร็จ) ไม่ต้องฉลองซ้ำ
-    if (performance.now() - phHello.finaleAt < 60000) { phLight.to('b', 0.85, 900); return; }
+    if (phFinaleSoon()) { phLight.to('b', 0.85, 900); return; }
+    const flies = phFinaleFlies();
     phHello.finaleAt = performance.now();
-    phHello.finaleUntil = performance.now() + 2600;
     phLight.wake(9000);
     phLight.to('b', 1.2, 1100, 250);
     phLight.to('e', 1.3, 700, 250);
     phStep(1700, () => { phLight.to('b', 0.85, 2200); phLight.to('e', 1, 2200); });
     const star = phEl('#heroToday .ph-star'), line = phEl('#heroToday .ph-line');
-    if (!star || scrollY > 260 || phCalm()) return;
+    if (!star || !flies) return;
+    phHello.finaleUntil = performance.now() + 2600;
     const end = phMid(line, 1), middle = [innerWidth * 0.52, phMid(phEl('#heroToday .ph-head'))[1] - 6];
     star.style.opacity = 0;
     phFly([
-      { to: middle, ms: 640, bend: 0.24, s0: 4.4, s1: 2.6, ease: x => 1 - (1 - x) ** 3, hit: () => phRing(...middle) },
-      { to: end, ms: 620, bend: -0.34, s0: 2.6, s1: 1 }
+      { to: middle, ms: 640, bend: 0.24, s0: 3, s1: 2.2, ease: x => 1 - (1 - x) ** 3, hit: () => phRing(...middle) },
+      { to: end, ms: 620, bend: -0.34, s0: 2.2, s1: 1 }
     ], { from: [innerWidth * 1.15, -60], size: 28, tail: 190 }).then(() => { star.style.opacity = ''; });
   }
 
@@ -9786,6 +9840,11 @@
     phSetLine(phProgress(), 0);
   }
   function phArriveIfWaiting() { if (phHello.waiting) phArrive(); }
+  // ฉากเข้าหน้าเว็บบนมือถือกำลังเล่นอยู่ (ไม่กี่วินาที): กล่องเตือนงานล่าช้ารอให้ประกายไฟถึงที่ก่อน จะได้ไม่ทับกัน
+  // จอปิดหรือสลับไปแอปอื่นอยู่ ภาพเคลื่อนไหวหยุด: เตือนเลย ไม่รอ
+  function phEntering() { return !document.hidden && !isDeskLayout() && !!(window.jtIntroBusy || phHello.waiting || phHello.held); }
+  let phAlertTimer = 0;
+  function phAlertsLater() { if (!phAlertTimer) phAlertTimer = setTimeout(() => { phAlertTimer = 0; checkOverdueAndScheduledJobs(); }, 300); }
   function phArrive(from) {
     if (!currentUser) return;
     const line = phEl('#heroToday .ph-line');
@@ -9797,7 +9856,7 @@
     phLight.wake(9000);
     phLight.to('e', 1.55, 700);
     phStep(720, () => phLight.to('e', 1, 1900));
-    const wait = from ? 380 : 0;
+    const wait = from ? 200 : 0;
     const words = [...document.querySelectorAll('#heroToday .ph-w')];
     const rise = (el, y, delay, ms = 620) => jtAnim(el, [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, delay: delay + wait, easing: PH_OUT, fill: 'backwards' });
     // วัดตำแหน่งก่อนเริ่มเล่น (ระหว่างเล่น ตำแหน่งจะขยับ)
@@ -9805,13 +9864,14 @@
     const beside = [last.right + 10, head.top + head.height * 0.3], start = phMid(line, 0);
     phBlurIn([phEl('#heroToday .ph-hi')], 60 + wait);
     phBlurIn(words, 180 + wait, 150);
-    phBlurIn([phEl('#heroToday .ph-cap')], 900 + wait);
+    phBlurIn([phEl('#heroToday .ph-cap')], 640 + wait);
     jtAnim(line, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 560 + wait, fill: 'backwards' });
-    rise(phEl('#phAsk > .relative'), 18, 640, 560);
-    [...document.querySelectorAll('#categoryCards > .glass-category-tile')].slice(0, 5).forEach((chip, i) => jtAnim(chip, [{ opacity: 0, transform: 'translateX(64px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 780 + wait + i * 80, easing: PH_OUT, fill: 'backwards' }));
-    jtAnim(phEl('#categoryCards .jt-pill'), [{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 860 + wait, fill: 'backwards' });
-    [phEl('#jobsHead'), ...[...document.getElementById('jobsList').children].slice(0, 2)].forEach((el, i) => rise(el, 34, 960 + i * 110));
-    rise(phEl('#mobileTabBar > div'), 90, 900);
+    rise(phEl('#phAsk > .relative'), 18, 340, 520);
+    rise(phEl('#heroBtnRow'), 18, 300, 520);
+    [...document.querySelectorAll('#categoryCards > .glass-category-tile')].forEach((chip, i) => jtAnim(chip, [{ opacity: 0, transform: 'translateX(64px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 400 + wait + Math.min(i, 6) * 60, easing: PH_OUT, fill: 'backwards' }));
+    jtAnim(phEl('#categoryCards .jt-pill'), [{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 460 + wait, fill: 'backwards' });
+    [phEl('#jobsHead'), ...[...document.getElementById('jobsList').children].slice(0, 2)].forEach((el, i) => rise(el, 30, 420 + i * 90, 540));
+    rise(phEl('#mobileTabBar > div'), 90, 420);
     if (!from) jtAnim(phEl('#appHero .ha'), [{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'backwards' });
     const star = phEl('#heroToday .ph-star');
     star.style.opacity = 0;
@@ -9869,21 +9929,40 @@
   // 5) สถานะเปลี่ยน: ประกายไฟออกจากปุ่ม บินไปที่เลขบูธ แสงในใบงานเปลี่ยนสี แล้วเลขบูธสว่างวาบ
   // คืนค่า false = เล่นไม่ได้ ให้ใช้แบบธรรมดา
   // วัดตำแหน่งหลังจอวาดใบงานใหม่เสร็จหนึ่งเฟรม: วัดทันทีเบราว์เซอร์ต้องจัดหน้าทั้งรายการซ้ำ เครื่องช้าจะสะดุด
-  function phStatusSpark(slot, oldStatus, oldRail) {
+  function phStatusSpark(slot, oldStatus, oldRail, spot) {
     const num = slot.querySelector('.jt-booth-num, .ph-nob'), rail = slot.querySelector('[data-rail]'), acts = slot.querySelector('.jt-actions');
     if (!num || !rail || !acts || phCalm()) return false;
     const next = rail.style.background;
     if (oldRail) rail.style.background = oldRail;
     requestAnimationFrame(() => setTimeout(() => {
       rail.style.background = next;
-      if (slot.isConnected && currentUser && !isDeskLayout()) phSparkToCard(slot, num, rail, acts, oldStatus, oldRail);
+      if (slot.isConnected && currentUser && !isDeskLayout()) phSparkToCard(slot, num, rail, acts, oldStatus, oldRail, spot);
     }));
     return true;
   }
-  function phSparkToCard(slot, num, rail, acts, oldStatus, oldRail) {
-    const r = slot.getBoundingClientRect();
-    if (phCalm() || r.bottom < 60 || r.top > innerHeight - 90) { swapBadgeAndRail(slot, oldStatus, oldRail); return; } // อยู่นอกจอ
-    const done = !!slot.querySelector('.ph-card.is-done');
+  // เลขบูธของใบงานอยู่ตรงไหนของจอ (อ่านก่อนรายการเรียงใหม่ เฉพาะใบที่สถานะเพิ่งเปลี่ยนและเห็นอยู่บนจอ)
+  function phBoothSpot(slot) {
+    const num = slot.querySelector('.jt-booth-num, .ph-nob');
+    return num ? phMid(num, 0.5, 0.55) : null;
+  }
+  // ปิดงานแล้วใบงานย้ายไปท้ายรายการ (นอกจอ): ประกายไฟออกจากที่เดิมของใบงาน บินไปที่เส้นความคืบหน้า
+  function phSparkAway(spot) {
+    const from = [spot[0], Math.min(Math.max(spot[1], 60), innerHeight - 110)];
+    phRing(...from, '#5BE3A6');
+    if (performance.now() < phHello.finaleUntil) return;
+    phLight.wake(2600);
+    phLight.to('e', 1.25, 300);
+    phStep(420, () => phLight.to('e', 1, 1200));
+    const star = phEl('#heroToday .ph-star'), at = star ? phMid(star) : [0, -1], seen = at[1] > 20;
+    phFly([{ to: seen ? at : [innerWidth * 0.62, -40], ms: 700, bend: 0.22, s1: seen ? 1 : 0.6, hit: () => seen && phRing(...at, '#5BE3A6') }], { from, size: 28, tail: 180 });
+  }
+  function phSparkToCard(slot, num, rail, acts, oldStatus, oldRail, spot) {
+    const r = slot.getBoundingClientRect(), done = !!slot.querySelector('.ph-card.is-done');
+    if (phCalm() || r.bottom < 60 || r.top > innerHeight - 90) { // ใบงานอยู่นอกจอแล้ว
+      swapBadgeAndRail(slot, oldStatus, oldRail);
+      if (done && spot && !phCalm() && spot[1] > 0 && spot[1] < innerHeight) phSparkAway(spot);
+      return;
+    }
     const from = phMid(acts, 0.2), to = phMid(num, 0.5, 0.55);
     from[1] = Math.min(from[1], innerHeight - 96);
     to[1] = Math.max(to[1], 40);
@@ -9922,7 +10001,7 @@
   // ความกว้างโดยประมาณของเลขบูธ (หน่วย em): ใช้ย่อเลขบูธยาวให้พอดีบรรทัดเดียว โดยไม่ต้องวัดบนจอ
   function phBoothEm(text) {
     let n = 0;
-    for (const c of String(text)) n += /[MW@]/i.test(c) ? 0.86 : /[.,:·]/.test(c) ? 0.27 : /[I1l]/.test(c) ? 0.5 : /[-\s]/.test(c) ? 0.38 : /[ัิ-ฺ็-๎]/.test(c) ? 0 : 0.63;
+    for (const c of String(text)) n += /[Wญณฒ@]/.test(c) ? 0.96 : /[Mwm]/.test(c) ? 0.86 : /[GHNOQUDศพ&]/.test(c) ? 0.73 : /[A-Zผต]/.test(c) ? 0.69 : /[.,:·]/.test(c) ? 0.33 : /[-/()]/.test(c) ? 0.45 : /\s/.test(c) ? 0.25 : /[ัิ-ฺ็-๎]/.test(c) ? 0 : 0.64;
     return Math.max(1.9, n);
   }
   // คำบอกวิธีปัดรับงาน โชว์เฉพาะใบแรกที่ปัดได้
@@ -9964,7 +10043,7 @@
     let acts = share, layout = 'one';
     if (role === 'กลุ่ม Counter' && isOpen) {
       layout = 'ctr';
-      acts = btn('is-white', 'sendFollowUpAlert', `ตามงาน (${Number(j.followUpCount) || 0})`) + btn('', 'openEditJobModal', 'แก้ไข') + btn('is-red', 'openCancelJobModal', 'ยกเลิกใบงาน') + share;
+      acts = btn('', 'openEditJobModal', 'แก้ไข') + btn('is-white', 'sendFollowUpAlert', `ตามงาน (${Number(j.followUpCount) || 0})`) + btn('is-red', 'openCancelJobModal', 'ยกเลิกใบงาน') + share;
     } else if (role === 'กลุ่ม Counter' && isCancelled) {
       layout = 'two';
       acts = btn('is-white', 'restoreCancelledJob', 'กู้คืนใบงาน') + share;
@@ -9976,7 +10055,7 @@
       acts = btn('is-go is-green', 'openCloseJobModal', 'ปิดงาน') + share;
     }
 
-    const pend = getNotePendingImages(j.id), used = isDone ? usedItemsText(j) : '', boothEm = phBoothEm(j.booth || '');
+    const pend = getNotePendingImages(j.id), used = isDone ? usedItemsText(j) : '', boothEm = phBoothEm(j.booth || `ใบที่ ${Number(j.seqNumber) || ''}`);
     const boothAttrs = j.booth ? ` data-booth-history role="button" tabindex="0" title="ดูประวัติบูธ" onclick="event.stopPropagation(); openBoothHistory(${jsArg(j.booth)})"` : '';
     return `
       <div class="job-slot${canSwipe ? ' can-swipe' : ''}${canType ? ' can-swipe-left' : ''}">
@@ -9985,7 +10064,7 @@
       <article class="glass-ticket-card ph-card is-${st}${late ? ' is-late' : ''}${hot ? ' is-hot' : ''}">
         <i class="ph-lamp" data-rail style="background: ${rail};"></i>
         <div class="ph-id">
-          <div class="ph-booth${boothEm > 6.4 ? ' is-long' : ''}"${boothAttrs} style="--k: ${(1 / boothEm).toFixed(4)};">${j.booth
+          <div class="ph-booth${boothEm > 5.7 ? ' is-long' : ''}"${boothAttrs} style="--k: ${(1 / boothEm).toFixed(4)};">${j.booth
             ? `<small>บูธ</small><span class="jt-booth-num">${escapeHtml(j.booth)}</span>`
             : `<small>${escapeHtml(j.category)}</small><span class="ph-nob">ใบที่ ${Number(j.seqNumber) || ''}</span>`}</div>
           <div class="ph-side">
@@ -10448,7 +10527,7 @@
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
-    processImageFilesQueue(files, 1100, 0.8, addChatPendingImage);
+    processImageFilesQueue(files, addChatPendingImage);
   }
 
   function handleChatPaste(e) {
@@ -10457,7 +10536,7 @@
       if (item.type.indexOf('image') === 0) {
         e.preventDefault();
         const file = item.getAsFile();
-        compressImage(file, 1100, 0.8, addChatPendingImage);
+        compressPhoto(file, addChatPendingImage);
       }
     }
   }
@@ -10596,11 +10675,12 @@
       setupRealtimeChannels(true);
     }
 
-    outgoing.forEach(({ msgId, msgData }) => postChatMessage(msgId, msgData));
+    const bytes = images.reduce((n, v) => n + v.length * 0.75, 0); // ส่งหลายรูปพร้อมกัน ใช้สัญญาณร่วมกัน
+    outgoing.forEach(({ msgId, msgData }) => postChatMessage(msgId, msgData, bytes));
   }
 
   // ส่งต่อทุกเครื่องทันที แล้วอัปโหลดรูปและบันทึกลงฐานข้อมูล
-  function postChatMessage(msgId, msgData) {
+  function postChatMessage(msgId, msgData, bytes = 0) {
     const fullMsg = { id: msgId, ...msgData };
     const hasHeavyImage = Boolean(msgData.image && msgData.image.length > 150000);
     const broadcastMsg = hasHeavyImage
@@ -10612,7 +10692,7 @@
     const chatMedia = new Map();
     if (isLocalImageData(msgData.image)) chatMedia.set(msgData.image, 'media');
     if (isLocalImageData(msgData.avatar)) chatMedia.set(msgData.avatar, 'avatars');
-    const chatUpload = chatMedia.size ? uploadMediaMap(chatMedia) : Promise.resolve(new Map());
+    const chatUpload = chatMedia.size ? uploadMediaMap(chatMedia, bytes) : Promise.resolve(new Map());
     chatSendsInFlight++;
     withDbRetry(async () => {
       const urlMap = await chatUpload;
@@ -11342,7 +11422,7 @@
       } else if (schedEpoch !== null && Date.now() < schedEpoch) {
         durationMins = 'รอถึงเวลานัดหมาย';
       }
-      const thumbs = [...(j.images || []), ...(j.closeImages || [])].map(src => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)}" decoding="async" onclick="openLightboxFromEl(this)" class="w-9 h-9 object-cover rounded-lg border cursor-pointer inline-block mr-1" />`).join('');
+      const thumbs = [...(j.images || []), ...(j.closeImages || [])].map(src => `<img src="${safeMediaSrc(src)}" data-caption="${escapeHtml(j.jobLabel)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="w-9 h-9 object-cover rounded-lg border cursor-pointer inline-block mr-1" />`).join('');
 
       return `
         <tr class="border-b hover:bg-tint-50 align-top" style="border-color: var(--border);">
@@ -12104,6 +12184,7 @@
   // ==================== ALERTS (WITH QUEUE), IOS SOUND & SERIAL IMAGE OPTIMIZATION ====================
   function checkOverdueAndScheduledJobs() {
     if (!currentUser || currentUser.role !== 'Electrical' || isResettingInProgress) return;
+    if (phEntering()) { phAlertsLater(); return; }
     const now = Date.now();
 
     for (const j of jobs) {
@@ -12186,7 +12267,82 @@
     document.getElementById('lightboxImg').src = src;
     document.getElementById('lightboxDownloadBtn').href = src;
     document.getElementById('lightboxCaption').textContent = caption || 'รูปภาพความละเอียดสูง';
+    setPhotoZoom(1, 0, 0);
     document.getElementById('lightboxModal').classList.remove('hidden');
+  }
+
+  // ซูมรูปในหน้าดูรูป: กางสองนิ้ว แตะสองครั้ง ลากดู · คอม: ล้อเมาส์ ดับเบิลคลิก ลาก
+  // ใช้ scale/translate แยกจาก transform ซึ่งแอนิเมชันตอนเปิดรูปใช้อยู่
+  const PHOTO_ZOOM_MAX = 6;
+  const photoZoom = { k: 1, x: 0, y: 0 };
+  function setPhotoZoom(k, x, y, smooth = false) {
+    const img = document.getElementById('lightboxImg');
+    k = Math.max(1, Math.min(PHOTO_ZOOM_MAX, k));
+    // ลากได้จนขอบรูปถึงกลางจอ รูปจึงไม่หลุดหายไปจากจอ
+    const mx = k > 1 ? img.offsetWidth * k / 2 : 0, my = k > 1 ? img.offsetHeight * k / 2 : 0;
+    Object.assign(photoZoom, { k, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) });
+    img.style.transition = smooth && !JT_REDUCE ? 'scale .22s ease-out, translate .22s ease-out' : 'none';
+    img.style.scale = k > 1 ? String(k) : '';
+    img.style.translate = k > 1 ? `${photoZoom.x}px ${photoZoom.y}px` : '';
+    img.classList.toggle('is-zoomed', k > 1);
+  }
+  // ซูมรอบจุดบนจอ (นิ้ว/เมาส์): จุดนั้นของรูปอยู่ที่เดิม
+  function zoomPhotoAt(k, cx, cy, smooth) {
+    setPhotoZoom(photoZoom.k, photoZoom.x, photoZoom.y); // ถ้ายังขยับอยู่ ให้ไปถึงที่หมายก่อน แล้วค่อยวัดตำแหน่ง
+    const r = document.getElementById('lightboxImg').getBoundingClientRect(), z = photoZoom;
+    k = Math.max(1, Math.min(PHOTO_ZOOM_MAX, k));
+    const ox = r.left + r.width / 2 - z.x, oy = r.top + r.height / 2 - z.y, f = k / z.k; // กลางรูปตอนยังไม่เลื่อน
+    setPhotoZoom(k, cx - ox - (cx - ox - z.x) * f, cy - oy - (cy - oy - z.y) * f, smooth);
+  }
+  {
+    const img = document.getElementById('lightboxImg'), modal = document.getElementById('lightboxModal'), fingers = new Map();
+    let grip = null, tap = null, moved = 0;
+    const hold = () => { // จำท่าตอนเริ่มจับ (หรือเมื่อจำนวนนิ้วเปลี่ยน)
+      const p = [...fingers.values()], a = p[0], b = p[1];
+      grip = !a ? null : b ? { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : { d: 0, x: a.x, y: a.y };
+    };
+    // นิ้ววางตรงไหนของหน้าดูรูปก็ได้ แม้บนปุ่ม (รูปแนวยาวเป็นแถบบาง กางนิ้วบนรูปไม่พอ) · เมาส์: เฉพาะบนรูป
+    modal.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && (e.button !== 0 || e.target !== img)) return;
+      if (e.pointerType === 'mouse') e.preventDefault(); // ไม่ให้เบราว์เซอร์ลากไฟล์รูปออกไป
+      if (fingers.size === 0) moved = 0;
+      if (fingers.size < 2) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+      if (fingers.size === 2) { moved = 99; tap = null; }
+      hold();
+    });
+    modal.addEventListener('pointermove', (e) => {
+      const f = fingers.get(e.pointerId);
+      if (!f || !grip) return;
+      moved = Math.max(moved, Math.hypot(e.clientX - f.x, e.clientY - f.y));
+      Object.assign(f, { x: e.clientX, y: e.clientY });
+      const g = grip;
+      hold();
+      if (g.d && grip.d) zoomPhotoAt(photoZoom.k * grip.d / g.d, grip.x, grip.y);
+      if (photoZoom.k > 1) setPhotoZoom(photoZoom.k, photoZoom.x + grip.x - g.x, photoZoom.y + grip.y - g.y);
+    });
+    const lift = (e) => {
+      if (!fingers.delete(e.pointerId)) return;
+      hold();
+      if (e.type !== 'pointerup' || fingers.size || moved > 10 || e.target !== img) { if (!fingers.size) tap = null; return; }
+      if (tap && Date.now() - tap.t < 330 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 40) {
+        tap = null;
+        if (photoZoom.k > 1) setPhotoZoom(1, 0, 0, true); else zoomPhotoAt(3, e.clientX, e.clientY, true);
+      } else tap = { t: Date.now(), x: e.clientX, y: e.clientY };
+    };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => modal.addEventListener(n, lift));
+    img.addEventListener('dragstart', (e) => e.preventDefault());
+    let width = innerWidth;
+    window.addEventListener('resize', () => { // หมุนจอ: กลับไปเห็นทั้งรูป (แถบที่อยู่เว็บเลื่อนเข้าออก ความกว้างเท่าเดิม ไม่ยุ่ง)
+      if (innerWidth === width) return;
+      width = innerWidth;
+      if (photoZoom.k > 1) setPhotoZoom(1, 0, 0);
+    });
+    modal.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoomPhotoAt(photoZoom.k * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 16 : 1) * (e.ctrlKey ? .01 : .0015)), e.clientX, e.clientY);
+    }, { passive: false });
+    ['gesturestart', 'gesturechange'].forEach((n) => modal.addEventListener(n, (e) => e.preventDefault())); // iPhone: ซูมรูป ไม่ซูมทั้งหน้าเว็บ
   }
 
   // ลิงก์รูปจาก Storage อยู่คนละโดเมน ปุ่มดาวน์โหลดธรรมดาจะเปิดหน้ารูปแทน: โหลดเป็นไฟล์แล้วบันทึกเอง
@@ -12245,15 +12401,23 @@
   // รูปที่ย่อแล้วใหญ่สุด 8 ล้านพิกเซล: iPhone วาดภาพเกินราว 16.7 ล้านพิกเซลไม่ได้ (ได้ภาพว่าง)
   // เช่น ภาพแคปหน้าจอยาวๆ ที่แคบกว่าขนาดย่อ จึงย่อตามพื้นที่ภาพด้วย ไม่ใช่แค่ความกว้าง
   const PHOTO_MAX_PIXELS = 8000000;
+  // รูปในใบงานและแชท: เก็บราว 3 ล้านพิกเซล (เช่น 2309x1299, 2000x1500, 1500x2000) ซูมอ่านตัวหนังสือบนเบรกเกอร์ได้
+  // ภาพแคบยาว (แคปหน้าจอ) ไม่ย่อให้แคบกว่า PHOTO_MIN_WIDTH
+  const PHOTO_KEEP_PIXELS = 3000000, PHOTO_MIN_WIDTH = 1280, PHOTO_QUALITY = 0.85;
+  const PHOTO_SMALL_SIDE = 800; // ด้านยาวสั้นกว่านี้ = มักเป็นรูปตัวอย่างจากห้องแชท ไม่ใช่รูปเต็ม
   // วาดรูปเป็น JPEG ตามขนาดที่ย่อแล้ว ได้ null ถ้าเครื่องวาดไม่ได้ (หน่วยความจำภาพเต็ม/ภาพใหญ่เกิน)
-  function drawPhotoJpeg(src, srcW, srcH, maxWidth, quality) {
-    const scale = Math.min(1, maxWidth / srcW, Math.sqrt(PHOTO_MAX_PIXELS / (srcW * srcH)));
+  function drawPhotoJpeg(src, srcW, srcH, maxWidth, quality, keepPixels = 0) {
+    const area = srcW * srcH;
+    const scale = Math.min(1, Math.max(maxWidth / srcW, Math.sqrt(keepPixels / area)), Math.sqrt(PHOTO_MAX_PIXELS / area));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(srcW * scale));
     canvas.height = Math.max(1, Math.round(srcH * scale));
     try {
       const g = canvas.getContext('2d');
       if (!g) return null;
+      g.imageSmoothingQuality = 'high'; // ย่อแบบละเอียด เส้นบางๆ และตัวหนังสือไม่แตก
+      g.fillStyle = '#FFFFFF'; // รูปพื้นใส (PNG): รองพื้นขาว ไม่งั้นกลายเป็นสีดำ
+      g.fillRect(0, 0, canvas.width, canvas.height);
       g.drawImage(src, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg', quality);
       return /^data:image\/jpeg;base64,./.test(dataUrl) ? dataUrl : null;
@@ -12265,8 +12429,19 @@
     }
   }
 
+  // รูปที่แนบในใบงาน/แชท: เตือนผู้ส่งถ้าไฟล์ที่ได้มาเล็กอยู่แล้ว (เว็บเพิ่มความชัดให้ไม่ได้)
+  let smallPhotoNoteAt = 0;
+  function noteSmallPhoto(w, h) {
+    if (Math.max(w, h) >= PHOTO_SMALL_SIDE || Date.now() - smallPhotoNoteAt < 8000) return; // เลือกหลายรูป: เตือนครั้งเดียว
+    smallPhotoNoteAt = Date.now();
+    showToast('รูปเล็ก อาจดูไม่ชัด', `ขนาดแค่ ${w} × ${h} พิกเซล ถ้าเอามาจากแชท LINE ให้เปิดรูปเต็มหรือบันทึกรูปก่อน แล้วแนบใหม่`);
+  }
+  function compressPhoto(file, callback, onFail) {
+    compressImage(file, PHOTO_MIN_WIDTH, PHOTO_QUALITY, callback, onFail, PHOTO_KEEP_PIXELS, noteSmallPhoto);
+  }
+
   // onFail: เรียกเมื่อรูปนี้ใช้ไม่ได้ (ให้คิวเลือกหลายรูปไปต่อรูปถัดไป)
-  function compressImage(file, maxWidth, quality, callback, onFail) {
+  function compressImage(file, maxWidth, quality, callback, onFail, keepPixels = 0, onSize = null) {
     updateCompressionState(1);
     compressionQueue = compressionQueue.then(async () => {
       let done = false;
@@ -12281,9 +12456,11 @@
       try {
         if (typeof createImageBitmap === 'function') {
           const bitmap = await createImageBitmap(file);
-          const dataUrl = drawPhotoJpeg(bitmap, bitmap.width, bitmap.height, maxWidth, quality);
+          const w = bitmap.width, h = bitmap.height;
+          const dataUrl = drawPhotoJpeg(bitmap, w, h, maxWidth, quality, keepPixels);
           bitmap.close();
           if (dataUrl) {
+            if (onSize) onSize(w, h);
             finish(dataUrl);
             return;
           }
@@ -12295,7 +12472,8 @@
         reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
-            const dataUrl = drawPhotoJpeg(img, img.width, img.height, maxWidth, quality);
+            const dataUrl = drawPhotoJpeg(img, img.width, img.height, maxWidth, quality, keepPixels);
+            if (dataUrl && onSize) onSize(img.width, img.height);
             finish(dataUrl);
             if (!dataUrl) showToast('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้', 'กรุณาลองเลือกไฟล์รูปภาพอื่น');
             resolve();
@@ -13301,7 +13479,7 @@
     hintEl.classList.remove('hidden');
 
     if (files.length) {
-      processImageFilesQueue(files, 1280, 0.8, (base64) => { newJobImages.push(base64); renderImagePreviews('new'); });
+      processImageFilesQueue(files, (base64) => { newJobImages.push(base64); renderImagePreviews('new'); });
     }
     saveDraftForm();
     const sec = document.getElementById('createJobSection');

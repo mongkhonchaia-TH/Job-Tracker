@@ -35,10 +35,26 @@
   by `uploadMediaDataUrl`; rows keep only the link. If Storage is missing or an upload fails, the photo stays inside the
   row as a data URL (nothing is lost). The sender keeps showing its own copy (`localMediaPreview`) so nothing flickers.
   Old rows may still contain base64 photos; everything that displays images goes through `safeMediaSrc`/`safeImgSrc`.
+- **Photo sharpness**: every attached photo (job, closing, both chats) goes through `compressPhoto`: about 3 million pixels
+  (`PHOTO_KEEP_PIXELS`, e.g. 2000x1500 or 1500x2000), never narrower than 1280 px, JPEG 0.85, roughly 300-700 KB. Smaller
+  pictures keep their size. It can't add detail: LINE shrinks photos to about 1706x960, and a preview copied from a chat
+  is only about 500 px, so `noteSmallPhoto` tells the sender when the longer side is under 800 px.
+  - The upload may take up to 60 s, by the total size of everything sent together (`mediaUploadLimitMs`; team chat passes
+    the total itself, because each photo is its own message). `LIVE_ARRIVAL_GRACE_MS` (90 s) must stay well above that,
+    or a job still sending its photos disappears from the other devices.
+  - When the upload fails, the row gets a lighter copy (`lighterPhoto`: 1280 px, 0.8), because a full-size data URL would
+    take as long again to send and fill the database.
+  - Thumbnails load the full file, so lists of photos need `loading="lazy"`.
+  - The photo viewer (`#lightboxModal`) zooms up to 6x with `setPhotoZoom`, which uses the CSS properties `scale` and
+    `translate`; the opening animation uses `transform`, so the two don't fight. Fingers may land anywhere in the viewer
+    (a wide photo is a thin strip on a phone); turning the phone shows the whole photo again.
 
 ## Real-time sync (the part that breaks most easily)
 - Two channels: a broadcast/presence bus (`jt-instant-bus`) for instant updates between devices, and `postgres_changes`
   as the durable source. Every change is broadcast first, then written; receivers dedupe by id/`updatedAt`.
+- **A save that fails** is undone: `fetchSingleJob(id, failedAt)` puts the database's version back even though the local
+  one is newer, and a `sync` broadcast tells the other devices, which already showed the change. Without `failedAt` a job
+  that arrived live in the last 90 s keeps its newer local version (its sender is still uploading).
 - **Never broadcast photo data**: `makeLightweightJobForBroadcast` strips data-URL images; receivers mark the job
   incomplete and fetch it after `job_media_ready`. Links are fine to broadcast.
 - **Who has read a chat** (`chat_reads`, "ใครอ่านแล้ว" in `index.html`): one row per person per thread with a "read up
@@ -60,7 +76,7 @@
   re-tracked only when this device's entry is missing (`ensurePresenceTracked`). The socket heartbeat (15 s,
   `heartbeatCallback('ok')`) is what keeps the watchdog from rebuilding channels during quiet periods.
 - Jobs/chat that arrived live from another device (`recentJobArrivals` / `recentChatArrivals`) are kept by the 12 s
-  background check for up to 60 s even if the database doesn't have them yet (sender still uploading the photo), and
+  background check for up to 90 s even if the database doesn't have them yet (sender still uploading the photo), and
   a newer live update isn't rolled back by an older server snapshot. Without this, photo messages vanished on other
   devices for a few seconds.
 - Rendering is incremental: job cards are keyed (`buildJobCardHtml` + a content signature), chat messages are keyed

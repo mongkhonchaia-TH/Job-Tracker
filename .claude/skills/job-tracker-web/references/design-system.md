@@ -286,19 +286,27 @@ The work page on phones continues the opening scene ("ฉากเปิดไ�
   - `phFly` / `phRing`: the single spark. Never two at once. It flies below popups (z 39); only the arrival from the
     opening scene uses `top: true`. Its canvas takes its size in px from `innerHeight`, not `100vh`, which is taller than
     the visible page while a phone shows its address bar.
-  - `renderHeroToday`: greeting, headline ("เหลืออีก N ใบ"), and the progress line with one dot per open job.
+  - `renderHeroToday`: greeting, headline ("เหลืออีก N ใบ"), and the progress line with one dot per open job. Until the
+    first load is done it says "กำลังโหลดใบงาน", never "no jobs".
   - `buildPhoneCardHtml`: the job card (status light `[data-rail]`, big booth number, chat, buttons by role). A late job
-    has a red frame and a filled red label, also while someone is working on it. Booth names shrink to 20 px at the
-    smallest; longer ones wrap (`.is-long`).
-  - `phFinale`: every job closed, at most once a minute. `phEnter` / `phStop`: arriving, and leaving half-way.
+    has a red frame and a filled red label, also while someone is working on it. The booth number is fitted to the room
+    left beside the status (`cqw` × `phBoothEm`, the width of its letters), 20 px at the smallest; longer ones wrap
+    (`.is-long`). The time under the status wraps at 124 px.
+  - `phSparkToCard`: accept/close. A closed job moves to the end of the list, so `phBoothSpot` notes where its number was
+    before the list is redrawn and `phSparkAway` flies from there to the progress line.
+  - `phFinale`: the last open job was just closed (not: a list of old closed jobs was loaded), at most once a minute and
+    only near the top of the page; further down the card's own spark plays. `phEnter` / `phStop`: arriving, and leaving half-way.
     `phFollowScroll` fades the greeting with the scroll position; call it whenever the page is shown again.
+    `phEntering()` is true while the entrance plays; the overdue alert waits for it (not on a hidden page).
 - **Rules**:
   - No sibling or position selectors (`~`, `+`, `:nth-child`) on `#jobsList > …`. One changed card then restyles the
     whole list (about 60 ms on a slow phone with 150 jobs). Mark the element from JS instead, as `phSwipeHint` does.
   - Measure a card one frame after rendering, not right after (`phStatusSpark`).
   - Letter spacing is 0. Squeezed spacing makes tone marks overlap vowels on iPhones. The login page keeps its older
     spacing: with 0 it becomes 5 px wider than an iPhone 13.
-  - Text contrast at least 4.5:1, buttons at least 44 px (40 px inside popups). `test24.js` measures both.
+  - Text contrast at least 4.5:1, buttons at least 44 px (40 px inside popups). `test24.js` measures both. Exception: the
+    ✕ on a photo thumbnail is 26-28 px in the corner, so that tapping the photo opens it instead of deleting it.
+  - Counter's buttons stay in the order แก้ไข, ตามงาน, ยกเลิก: "ตามงาน" rings phones, so nobody may hit it out of habit.
   - Everything stands still with `prefers-reduced-motion` and on a hidden page (`phCalm()`).
 
 ## 9. Figma → code checklist
