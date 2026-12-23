@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="0252714cfb62" />
+  <meta name="jt-build" content="636dc990def3" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -7056,12 +7056,21 @@
           } else {
             console.error('Job update error:', writeErr);
             showToast('บันทึกการเปลี่ยนแปลงไม่สำเร็จ', `สาเหตุ: ${writeErr.message || 'เชื่อมต่อฐานข้อมูลไม่ได้'} (กำลังโหลดข้อมูลล่าสุดกลับมา)`);
-            setTimeout(async () => {
-              if (!await fetchSingleJob(jobId, updatedLocal.updatedAt)) return;
-              // เครื่องอื่นได้รับการแก้ไขที่ไม่สำเร็จนี้ไปแล้วแบบสด: ส่งของจริงตามไป จะได้ไม่เข้าใจว่ามีคนรับ/ปิดงานแล้ว
-              const real = jobs.find(j => j.id === jobId);
-              if (real) broadcastEvent('job_updated', { job: makeLightweightJobForBroadcast(real), actor: currentUser?.name || '', actionType: 'sync', evtId: `sync_${jobId}_${Date.now()}` });
-            }, 1500);
+            const failedAt = updatedLocal.updatedAt;
+            const undo = async (triesLeft) => {
+              if (await fetchSingleJob(jobId, failedAt)) {
+                // เครื่องอื่นได้รับการแก้ไขที่ไม่สำเร็จนี้ไปแล้วแบบสด: ส่งของจริงไปแทน
+                const real = jobs.find(j => j.id === jobId);
+                if (real) broadcastEvent('job_updated', { job: makeLightweightJobForBroadcast(real), actor: currentUser?.name || '', actionType: 'sync', evtId: `sync_${jobId}_${Date.now()}` });
+                return;
+              }
+              // ยังไม่มีสัญญาณ: ลองใหม่เรื่อยๆ เลิกเมื่อใบงานเปลี่ยนไปแล้ว (เกิน 90 วินาที รอบตรวจปกติแก้ให้เอง)
+              setTimeout(() => {
+                const local = jobs.find(j => j.id === jobId);
+                if (triesLeft > 0 && local && Number(local.updatedAt || 0) === failedAt) undo(triesLeft - 1);
+              }, 3000);
+            };
+            setTimeout(() => undo(30), 1500);
           }
         } finally {
           setTimeout(() => pendingWriteOps.delete(jobId), 1400);
@@ -9767,8 +9776,8 @@
       }[kind];
       if (moving && was !== 'load') {
         const big = finale && phFinaleFlies();
-        phBlurIn(head.querySelectorAll('.ph-w'), big ? 300 : 0);
-        if (big) phBlurIn([box.querySelector('.ph-cap')], 620);
+        phBlurIn(head.querySelectorAll('.ph-w'), big ? 120 : 0);
+        if (big) phBlurIn([box.querySelector('.ph-cap')], 300);
       }
     }
     const left = head.querySelector('[data-k="left"]');
@@ -9967,10 +9976,11 @@
     from[1] = Math.min(from[1], innerHeight - 96);
     to[1] = Math.max(to[1], 40);
     const next = rail.style.background;
+    swapBadgeAndRail(slot, oldStatus); // ป้ายสถานะเปลี่ยนทันทีที่แตะ ส่วนสีของใบงานรอประกายไฟมาถึง
     if (oldRail) rail.style.background = oldRail;
     const arrive = () => {
       rail.style.background = next;
-      swapBadgeAndRail(slot, oldStatus, oldRail);
+      swapBadgeAndRail(slot, '', oldRail);
       num.classList.add('ph-sweep');
       const a = jtAnim(num, [{ backgroundPosition: '100% 0' }, { backgroundPosition: '0% 0' }], { duration: 900, easing: 'ease-out' });
       const off = () => num.classList.remove('ph-sweep');
@@ -12305,6 +12315,7 @@
     modal.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && (e.button !== 0 || e.target !== img)) return;
       if (e.pointerType === 'mouse') e.preventDefault(); // ไม่ให้เบราว์เซอร์ลากไฟล์รูปออกไป
+      if (e.isPrimary) fingers.clear(); // นิ้วแรกแตะจอ: ไม่มีนิ้วอื่นค้างอยู่แน่ๆ (มือถือบางครั้งไม่บอกว่ายกนิ้วแล้ว เช่น มีแจ้งเตือนเด้ง)
       if (fingers.size === 0) moved = 0;
       if (fingers.size < 2) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { e.target.setPointerCapture(e.pointerId); } catch (_) {}

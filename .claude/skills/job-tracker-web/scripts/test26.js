@@ -141,13 +141,29 @@ const DOING = { status: 'กำลังทำ', acceptedBy: 'ช่างหน
   const f1 = await F.evaluate(() => __fx), g1 = await G.evaluate(() => __fx);
   record('closing your own job while others are open: a spark leaves the place where the card was', f1.some(x => x[0] === 'fly') && f1.some(x => x[0] === 'ring' && x[2] > 40 && x[2] < 740), J(f1));
   record('a colleague closing a job you are looking at: the same', g1.some(x => x[0] === 'fly') && g1.some(x => x[0] === 'ring' && x[2] > 40 && x[2] < 740), J(g1));
+  // accepting: the status pill changes at the tap and never shows the old status again when the spark lands
+  const pill = await F.evaluate(async () => {
+    const j = jobs.find(x => x.status === 'รอรับใบงาน'), card = () => document.querySelector(`#jobsList > [data-job-card="${j.id}"]`), t0 = performance.now(), old = [];
+    card().scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 700)); acceptJob(j.id); const t1 = performance.now();
+    while (performance.now() - t1 < 2600) { await new Promise(r => requestAnimationFrame(r)); if (card().querySelector('[data-st]')?.dataset.old) old.push(Math.round(performance.now() - t1)); }
+    return { first: old[0], last: old[old.length - 1], gaps: old.filter((t, i) => i && t - old[i - 1] > 300).length, text: card().querySelector('[data-st]').textContent };
+  });
+  record('accepting a job: the pill rolls to the new status once, at the tap', pill.text === 'กำลังทำ' && pill.first < 500 && !pill.gaps, J(pill));
   for (const id of ['B02', 'B03', 'B04', 'B05']) { m5.db.jobs.get(id).data = { ...m5.db.jobs.get(id).data, ...DONE, updatedAt: Date.now() }; }
   await F.evaluate(() => fetchJobs()); await until(F, () => jobs.filter(j => j.status !== 'งานเสร็จแล้ว').length === 1); await wait(1500);
   await F.evaluate(() => { document.getElementById('jobsList').style.paddingBottom = '900px'; }); await top(F, 'B01', 60);
   const y = await F.evaluate(() => scrollY);
+  await G.evaluate(() => fetchJobs()); await G.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await wait(1200); // the colleague sees the headline
+  const words = G.evaluate(async () => {
+    const end = performance.now() + 9000, head = document.querySelector('.ph-head'), cap = document.querySelector('#heroToday .ph-cap'), delay = (e) => Math.max(0, ...e.getAnimations().map(a => a.effect.getTiming().delay));
+    while (head.dataset.kind !== 'all' && performance.now() < end) await new Promise(r => requestAnimationFrame(r));
+    return [...head.querySelectorAll('.ph-w'), cap].map(delay);
+  });
   await close(F, 'B01'); await flew(F);
   const f2 = await F.evaluate(() => ({ fx: __fx, y: Math.round(scrollY), kind: document.querySelector('.ph-head').dataset.kind }));
   record('closing the last job while scrolled down to it: the spark still flies there', y > 260 && f2.kind === 'all' && f2.fx.some(x => x[0] === 'fly'), J([y, f2]));
+  const said = await words;
+  record('every job closed: the new headline comes at once, the space is not left empty first', said.length === 3 && said[0] > 0 && said[0] <= 150 && said[2] <= 320, J(said));
 
   }
   await Promise.all([cards(), motion()]);

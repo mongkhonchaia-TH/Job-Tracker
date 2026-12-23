@@ -151,6 +151,18 @@ const until = (page, fn, arg = null, timeout = 15000) => page.waitForFunction(fn
   record('accepting fails to save: the card goes back to "waiting" within seconds', tried === 'กำลังทำ' && undone, J([tried, undone]));
   const told = await until(A, () => jobs.find(j => j.booth === 'F1').status === 'รอรับใบงาน', null, 6000);
   record('...and so does the card on Counter\'s screen, so nobody waits for an electrician who has no job', told);
+  // the same with no signal at all when the page tries to undo it: as soon as the signal is back, both screens are right again
+  broken = false; await B.waitForTimeout(1500);
+  await A.evaluate(() => { setJobMode('text'); newJobImages = []; document.getElementById('jobBooth').value = 'F2'; document.getElementById('jobDetails').value = 'ไฟดับ'; isSubmittingJob = false; submitNewJob(); });
+  await until(B, () => jobs.some(j => j.booth === 'F2')); await B.waitForTimeout(1500);
+  let gone = true;
+  await B.context().route(/\/rest\/v1\/jobs/, (route) => gone ? route.abort('internetdisconnected') : route.fallback());
+  await B.evaluate(() => { document.getElementById('toastContainer').innerHTML = ''; acceptJob(jobs.find(j => j.booth === 'F2').id); });
+  const said = await until(B, () => /ไม่สำเร็จ/.test(toasts()), null, 40000); await B.waitForTimeout(12000); // longer than the database library keeps trying by itself
+  const still = await B.evaluate(() => jobs.find(j => j.booth === 'F2').status);
+  gone = false; const waiting = () => jobs.find(j => j.booth === 'F2').status === 'รอรับใบงาน';
+  const [mine, theirs] = await Promise.all([until(B, waiting, null, 8000), until(A, waiting, null, 8000)]);
+  record('no signal while a failed save is undone: both screens are right again soon after the signal is back', said && still === 'กำลังทำ' && mine && theirs, J([said, still, mine, theirs]));
   broken = false;
 
   // the file can't be uploaded (weak signal): the photo goes into the database row, and must be made smaller for that
@@ -250,6 +262,16 @@ const until = (page, fn, arg = null, timeout = 15000) => page.waitForFunction(fn
   const turned = await box(B);
   record('viewer: turning the phone while zoomed shows the whole photo again', turned.t >= 0 && turned.b <= 360 && turned.l >= 0 && turned.r <= 740 && turned.w > 100, J(turned));
   await B.setViewportSize({ width: 360, height: 740 });
+  // the phone never says that a finger was lifted (a notification, switching apps): the next single finger must still move the photo
+  await B.evaluate(() => closeModal('lightboxModal')); await B.waitForTimeout(300); await openIt(B);
+  await touch(B, 'pointerdown', [[mid[0], mid[1], 40]]);
+  await B.evaluate(() => closeModal('lightboxModal')); await B.waitForTimeout(300); await openIt(B);
+  await B.evaluate(([x, y]) => zoomPhotoAt(3, x, y), mid); await settle(B);
+  const g0 = await box(B);
+  await touch(B, 'pointerdown', [[180, 300, 41]]); for (const x of [200, 230, 260]) await touch(B, 'pointermove', [[x, 300, 41]]); await touch(B, 'pointerup', [[260, 300, 41]]); await settle(B);
+  const g1 = await box(B);
+  record('viewer: a finger the phone lost track of does not turn the next drag into a zoom', Math.abs(g1.w - g0.w) < 3 && Math.abs(g1.l - g0.l - 80) < 6, J([g0, g1]));
+  await B.evaluate(() => closeModal('lightboxModal')); await B.waitForTimeout(300); await openIt(B);
   // a flat photo is a thin strip on an upright phone: fingers land beside it
   await B.evaluate(async () => { closeModal('lightboxModal'); const f = await makePhoto(3600, 700); openLightbox(URL.createObjectURL(f), 'แถบ'); }); await B.waitForTimeout(600); await settle(B);
   const fl = await box(B), fy = fl.b + 60;

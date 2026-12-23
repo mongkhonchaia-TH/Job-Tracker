@@ -55,6 +55,8 @@
 - **A save that fails** is undone: `fetchSingleJob(id, failedAt)` puts the database's version back even though the local
   one is newer, and a `sync` broadcast tells the other devices, which already showed the change. Without `failedAt` a job
   that arrived live in the last 90 s keeps its newer local version (its sender is still uploading).
+  With no signal it keeps trying every few seconds until the database answers or the job changes. After
+  `LIVE_ARRIVAL_GRACE_MS` the normal background check would put it right anyway.
 - **Never broadcast photo data**: `makeLightweightJobForBroadcast` strips data-URL images; receivers mark the job
   incomplete and fetch it after `job_media_ready`. Links are fine to broadcast.
 - **Who has read a chat** (`chat_reads`, "ใครอ่านแล้ว" in `index.html`): one row per person per thread with a "read up
