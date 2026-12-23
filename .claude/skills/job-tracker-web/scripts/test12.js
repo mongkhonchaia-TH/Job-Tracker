@@ -43,6 +43,8 @@ const bannerOnTop = (page) => page.evaluate(() => {
   const ok = r.top >= 0 && r.bottom <= innerHeight && r.height > 30 && getComputedStyle(el).opacity === '1' && !!hit && el.contains(hit);
   return { ok, top: Math.round(r.top), h: Math.round(r.height), op: getComputedStyle(el).opacity, hit: hit && (hit.id || String(hit.className).slice(0, 30)) };
 });
+// the banner slides in: give it up to 3 s (a server without a graphics card draws only a few frames a second)
+const bannerShown = async (page) => { let b; for (let i = 0; i < 30; i++) { b = await bannerOnTop(page); if (b.ok) break; await page.waitForTimeout(100); } return b; };
 
 (async () => {
   const mock = createMock({ indexPath });
@@ -57,8 +59,7 @@ const bannerOnTop = (page) => page.evaluate(() => {
   // new job from A
   await A.page.evaluate(() => { setJobMode('text'); document.getElementById('jobDetails').value = 'ทดสอบแจ้งเตือน'; document.getElementById('jobBooth').value = 'N1'; isSubmittingJob = false; submitNewJob(); });
   record('phone: new job banner + sound', await hasToast(B.page, 'ใบงานใหม่') && await B.page.evaluate(() => window.__sounds >= 1), JSON.stringify(await B.page.evaluate(() => [window.__toasts, window.__sounds])));
-  await B.page.waitForTimeout(700);
-  const top1 = await bannerOnTop(B.page);
+  const top1 = await bannerShown(B.page);
   record('phone: banner is visible on top of the screen', top1.ok, JSON.stringify(top1));
   record('sender does not get its own "new job" banner', !(await A.page.evaluate(() => window.__toasts.some(t => t.startsWith('ใบงานใหม่')))));
 
@@ -74,8 +75,7 @@ const bannerOnTop = (page) => page.evaluate(() => {
   // accept and close by B -> A (who created it)
   await B.page.evaluate(() => acceptJob(jobs[0].id));
   record('computer: "รับใบงานแล้ว" banner + sound for the creator', await hasToast(A.page, 'รับใบงานแล้ว:') && await A.page.evaluate(() => window.__sounds >= 1));
-  await A.page.waitForTimeout(700);
-  const top2 = await bannerOnTop(A.page);
+  const top2 = await bannerShown(A.page);
   record('computer: banner is visible on top', top2.ok, JSON.stringify(top2));
   await B.page.waitForTimeout(1200); // past the double-tap guard
   await B.page.evaluate(() => { openCloseJobModal(jobs[0].id); document.getElementById('closeJobNote').value = 'เรียบร้อย'; confirmCloseJob(); });

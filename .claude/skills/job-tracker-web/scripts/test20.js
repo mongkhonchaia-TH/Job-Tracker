@@ -404,14 +404,16 @@ function seed(mock) {
 
   // 11) phone: own layout, none of the computer pieces show
   const P = await open('P', 'แพร', 'กลุ่ม Counter', Object.assign({}, devices['iPhone 13'], { serviceWorkers: 'block' }));
+  await P.fill('#searchInput', 'ไม่มีบูธนี้'); // phones show ✕ only while there is something to clear
   const phone = await P.evaluate(() => {
     const box = document.getElementById('categoryCards');
     const vis = (sel) => [...document.querySelectorAll(sel)].some(e => getComputedStyle(e).display !== 'none' && e.getClientRects().length);
     return { pill: !!box.querySelector('.jt-pill'), seg: !!box.querySelector('.fk-st'), tiles: box.querySelectorAll('.glass-category-tile').length,
       stamp: vis('.jt-stamp'), empty: vis('.jt-chat-empty'), kbd: vis('kbd.jt-kbd'), x: getComputedStyle(document.querySelector('#searchInput + button')).display };
   });
+  await P.fill('#searchInput', '');
   record('phone keeps the sliding filter chips', phone.pill && !phone.seg && phone.tiles === 10, JSON.stringify(phone));
-  record('phone shows no stamp, empty-chat note or key-cap; search ✕ unchanged', !phone.stamp && !phone.empty && !phone.kbd && phone.x !== 'none', JSON.stringify(phone));
+  record('phone shows no stamp, empty-chat note or key-cap; search ✕ shows while typing', !phone.stamp && !phone.empty && !phone.kbd && phone.x !== 'none', JSON.stringify(phone));
 
   // visitors cannot type, so their empty-chat note only says there is no message yet; a Mac says ⌘V
   const V = await open('V', 'วิว', 'ผู้เยี่ยมชม');

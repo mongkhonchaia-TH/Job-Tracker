@@ -269,7 +269,39 @@ Rules for new UI:
   1280 px. `mobile-check.js` (iPhone SE/13, Pixel 7, Galaxy S9+ landscape) must pass, and `desktop-diff.js` must
   list only intended changes.
 
-## 8. Figma → code checklist
+## 8. Phone look (phones and tablets, up to 1279 px)
+
+The work page on phones continues the opening scene ("ฉากเปิดไม่จบ", design 6, chosen by the owner). The computer page
+("Desk D1", 1280 px and up) and the login page keep their own looks and must not change with it.
+
+- **Where**: CSS in `<style id="phoneLook">`, everything inside `@media (max-width: 1279px)`. JS in the "มือถือ" section
+  (names start with `ph`), plus branches on `isDeskLayout()` in the shared renderers.
+- **Tokens**: `--ph-night` page, `--ph-panel` cards and popups, `--ph-text` / `--ph-soft` / `--ph-muted` text,
+  `--ph-glass` and `--ph-edge` glass, `--ph-wait` / `--ph-doing` / `--ph-late` / `--ph-done` / `--ph-off` status colours,
+  `--ph-grad` the blue-violet headline gradient. Main button blue is `#1D5FE0`, closing/LINE green `#0F8453 → #0A7449`.
+- **Parts**:
+  - `phLight`: one small WebGL canvas behind the page. It moves only for a while after something happens
+    (`wake(ms)`), then stops drawing. Phones under about 20 frames a second keep a still picture; without WebGL a CSS
+    gradient shows.
+  - `phFly` / `phRing`: the single spark. Never two at once. It flies below popups (z 39); only the arrival from the
+    opening scene uses `top: true`. Its canvas takes its size in px from `innerHeight`, not `100vh`, which is taller than
+    the visible page while a phone shows its address bar.
+  - `renderHeroToday`: greeting, headline ("เหลืออีก N ใบ"), and the progress line with one dot per open job.
+  - `buildPhoneCardHtml`: the job card (status light `[data-rail]`, big booth number, chat, buttons by role). A late job
+    has a red frame and a filled red label, also while someone is working on it. Booth names shrink to 20 px at the
+    smallest; longer ones wrap (`.is-long`).
+  - `phFinale`: every job closed, at most once a minute. `phEnter` / `phStop`: arriving, and leaving half-way.
+    `phFollowScroll` fades the greeting with the scroll position; call it whenever the page is shown again.
+- **Rules**:
+  - No sibling or position selectors (`~`, `+`, `:nth-child`) on `#jobsList > …`. One changed card then restyles the
+    whole list (about 60 ms on a slow phone with 150 jobs). Mark the element from JS instead, as `phSwipeHint` does.
+  - Measure a card one frame after rendering, not right after (`phStatusSpark`).
+  - Letter spacing is 0. Squeezed spacing makes tone marks overlap vowels on iPhones. The login page keeps its older
+    spacing: with 0 it becomes 5 px wider than an iPhone 13.
+  - Text contrast at least 4.5:1, buttons at least 44 px (40 px inside popups). `test24.js` measures both.
+  - Everything stands still with `prefers-reduced-motion` and on a hidden page (`phCalm()`).
+
+## 9. Figma → code checklist
 
 1. Get the frame (`get_design_context` + `get_screenshot`). Treat the React/Tailwind output as a sketch.
 2. Replace every hex colour with a token (section 3), font with IBM Plex Sans Thai / Mono, and icons with the inline-SVG

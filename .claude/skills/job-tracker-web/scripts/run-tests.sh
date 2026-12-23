@@ -32,6 +32,8 @@
 #   test-booth-files.js  booth-files.py: contact details really covered, crop, turn, the list the page reads (no browser)
 #   test23.js installation / pit drawings per booth: button on the job card, viewer (zoom, save, Back, failed picture),
 #             3D hall (papers, button, list of all booths), reset, broken data
+#   test24.js phone look (opening scene continues into the page): greeting + progress line, chips, cards per role, spark on accept,
+#             all-closed finale, tab bar, every popup dark and readable, chat, phone <-> computer width, reduced motion, 320 px
 # Every test's browser goes through a trap proxy (mock.js) that refuses all outside traffic; a request for the real
 # Supabase project that slips past the mock is printed as LEAK and fails the run.
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). JT_ENGINE=webkit run-tests.sh ... = same tests in WebKit (iPhone). test2.js takes ~2 minutes (waits for an appointment alert).
@@ -41,12 +43,13 @@ here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 # JT_ENGINE=webkit runs every test in WebKit (Safari's engine on iPhone/iPad) through webkit-shim.js
 if [ "${JT_ENGINE:-}" = "webkit" ]; then export NODE_OPTIONS="${NODE_OPTIONS:-} -r $here/webkit-shim.js"; echo "Engine: WebKit (iPhone/iPad Safari)"; fi
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test17.js test18.js test19.js test20.js test21.js test-hall-where.js test-booth-files.js test22.js test23.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test17.js test18.js test19.js test20.js test21.js test-hall-where.js test-booth-files.js test22.js test23.js test24.js)
 failed=0
 for t in "${tests[@]}"; do
-  # test5/test6 need the service worker (offline app, push). In WebKit, Playwright cannot pass a service worker's
-  # requests through the mock, so the WebKit switch blocks it and these two run in Chromium only.
-  if [ "${JT_ENGINE:-}" = "webkit" ] && { [ "$t" = test5.js ] || [ "$t" = test6.js ]; }; then echo "== $t: skipped in WebKit (needs the service worker; run it in Chromium)"; continue; fi
+  # test5/test6/test7 need the service worker (offline app, push, Android share menu). In WebKit, Playwright cannot pass
+  # a service worker's requests through the mock, so the WebKit switch blocks it. test16 slows the CPU through Chromium's
+  # own debugging protocol. These run in Chromium only.
+  if [ "${JT_ENGINE:-}" = "webkit" ] && [[ "$t" =~ ^test(5|6|7|16)\.js$ ]]; then echo "== $t: skipped in WebKit (Chromium only)"; continue; fi
   out=$(timeout 600 node "$t" 2>&1); code=$?
   summary=$(echo "$out" | grep -E "passed$" | tail -1)
   echo "== $t: ${summary:-no summary} (exit $code)"

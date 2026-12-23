@@ -137,6 +137,7 @@ the booth, button in the booth's details, list of all booths that have one). Bot
 - `sw.js` hides a pushed notification when the app is open and focused (`quietIfOpen`): the page shows its own banner.
 
 ## Layout rules learned the hard way (phones)
+- Up to 1279 px the page has its own dark look: see "Phone look" in `design-system.md` before touching colours, cards or motion.
 - Header toolbar: `grid grid-cols-3` on phones, single row (`sm:flex`) on computers; header is sticky only on `sm+`.
 - Text inputs in flex rows need `min-w-0` (inputs don't shrink below ~270 px otherwise) and their buttons `shrink-0`.
 - Popups: overlay `id="…Modal"`, `fixed inset-0 z-40 … flex items-center justify-center p-4`; a shared CSS rule makes

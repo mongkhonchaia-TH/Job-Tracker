@@ -33,7 +33,7 @@ read `.claude/skills/job-tracker-web/references/design-system.md`: tokens, class
    |---|---|
    | Phones | `node mobile-check.js index.html <screenshot-dir>` |
    | Computer layout | `node desktop-diff.js` (compares with `HEAD`) |
-   | Behaviour | `bash run-tests.sh`: about 100 checks against an in-memory Supabase, takes about 5 minutes |
+   | Behaviour | `bash run-tests.sh`: about 900 checks against an in-memory Supabase, takes about 5 minutes |
    | Speed | `node perf.js` (20 jobs should reach the other device in well under 0.5 s) |
    | Memory | `node soak.js` (heap and DOM must stay flat) |
    | Quota use | `node usage.js` (idle devices should get about 0 realtime messages and download about 1 KB a minute) |

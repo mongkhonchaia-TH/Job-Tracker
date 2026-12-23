@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="b88c02ee5d3f" />
+  <meta name="jt-build" content="09f0e79f9302" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -637,15 +637,6 @@
     .jt-hero #onlineUsersList > button { background: rgba(255, 255, 255, .07); color: var(--on-night); }
     .jt-hero #onlineUsersList > button:hover { background: rgba(255, 255, 255, .13); }
     .jt-hero #headerUserAvatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, .14); }
-    .jt-today-big { font: 600 44px/1 var(--mono); letter-spacing: -.02em; color: #fff; }
-    .jt-today-big small { font-size: 20px; color: var(--on-night-muted); font-weight: 500; }
-    .jt-bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .09); display: flex; overflow: hidden; max-width: 560px; }
-    .jt-bar i { display: block; height: 100%; width: 0; transition: width .9s cubic-bezier(.22, 1, .36, 1); }
-    .jt-legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--on-night-muted); }
-    .jt-legend span { display: inline-flex; align-items: center; gap: 6px; }
-    .jt-legend b { color: var(--on-night); font: 600 13px var(--mono); }
-    .jt-legend i { width: 8px; height: 8px; border-radius: 2px; }
-    @media (min-width: 1024px) { .jt-today-big { font-size: 56px; } }
 
     /* แผ่นเนื้อหาสีอ่อนซ้อนขึ้นมาบนหัวเว็บ */
     .jt-sheet { position: relative; z-index: 1; margin-top: -36px; background: var(--bg); border-radius: var(--r-xl) var(--r-xl) 0 0; }
@@ -690,8 +681,6 @@
     }
     /* มือถือ: หัวเว็บเตี้ยลง ให้เห็นรายการงานเร็วขึ้น */
     @media (max-width: 639px) {
-      .jt-today-big { font-size: 36px; }
-      .jt-today-big small { font-size: 17px; }
     }
     /* ใครอ่านแล้ว: แถบใต้แชท (พูดถึงข้อความล่าสุด) + ตัวเลขข้างข้อความของเรา + หน้าต่างรายชื่อ */
     .jt-rd { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; padding: 0 12px; text-align: left; font-size: 12px; line-height: 1;
@@ -783,7 +772,7 @@
     #mobileTabBar .jt-tab-plus { transform-origin: 50% 50%; }
 
     @media (prefers-reduced-motion: reduce) {
-      .jt-hang, .jt-bcard, .jt-tthumb, .jt-tile, .jt-tile b, .jt-bar i,
+      .jt-hang, .jt-bcard, .jt-tthumb, .jt-tile, .jt-tile b,
       .jt-login.is-leaving #loginCard, .jt-login.is-leaving .jt-login-top, .jt-login.is-leaving .jt-stage-hint { transition: none !important; }
       .jt-bscan, .jt-bstamp { animation: none !important; }
       .jt-st.is-late::before { animation: none; }
@@ -880,10 +869,6 @@
     .jt-hero #onlineUsersList > button { background: #fff; border: 1px solid #EAEAE7; color: #111; }
     .jt-hero #onlineUsersList > button:hover { background: #F4F4F3; }
     .jt-hero #headerUserAvatar { box-shadow: 0 0 0 1px #E6E6E3; }
-    #heroToday { background: #fff; border: 1px solid var(--hair); border-radius: 20px; padding: 16px 18px; }
-    .jt-today-big { color: #111; font-family: inherit; font-weight: 600; }
-    .jt-bar { background: #EFEFED; max-width: none; height: 6px; border-radius: 999px; }
-    .jt-legend b { font-family: inherit; }
     .jt-sheet { margin-top: 0; border-radius: 0; }
 
     /* ===================== จอคอม 3 คอลัมน์: "ใบงานบนผังฮอลล์" =====================
@@ -1402,6 +1387,425 @@
     /* ป้ายอยู่ที่เดียวกับแจ้งเตือนเด้ง: ดันแจ้งเตือนลงมาใต้ป้าย จะได้ไม่บังกัน */
     body.jt-update-on #toastContainer { top: calc(env(safe-area-inset-top, 0px) + 66px); }
   </style>
+  <!-- มือถือและแท็บเล็ต (จอแคบกว่า 1280px): ฉากเปิดเว็บต่อเข้ามาในหน้าเว็บ พื้นกลางคืน แสงฟ้าม่วง ประกายไฟดวงเดียว
+       ทุกกฎอยู่ใน @media จึงไม่กระทบจอคอม · สีและชื่อคลาสอยู่ใน references/design-system.md (หัวข้อ Phone look) -->
+  <style id="phoneLook">
+    @media (max-width: 1279px) {
+      :root { --ph-night: #05070C; --ph-panel: #0B101C; --ph-text: #F2F5FF; --ph-soft: #C3CEE8; --ph-muted: #97A5C6; --ph-glass: rgba(255, 255, 255, .065); --ph-edge: rgba(255, 255, 255, .13);
+        --ph-wait: #FFB020; --ph-doing: #3B86FF; --ph-late: #FF5B2E; --ph-done: #25C985; --ph-off: #7C879C; --ph-grad: linear-gradient(100deg, #7DB8FF 0%, #A3A2FF 52%, #DBA6FF 100%); }
+      :root, body { background: var(--ph-night); }
+      #appScreen { position: relative; background: none; color: var(--ph-text); }
+      .ph-light { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: 0; pointer-events: none; display: none; }
+      .ph-gl .ph-light { display: block; }
+      :root:not(.ph-gl) #appScreen::before { content: ''; position: fixed; inset: 0; background: radial-gradient(90% 46% at 0 0, #17469F, rgba(5, 7, 12, 0)), radial-gradient(80% 40% at 100% 90%, #0B1D46, rgba(5, 7, 12, 0)); }
+      /* ประกายไฟอยู่เหนือหน้าล็อกอินที่กำลังเปิดออก (39) แต่ใต้หน้าต่างย่อย (40 ขึ้นไป) · is-top = ออกมาจากฉากเปิด */
+      .ph-fly { position: fixed; left: 0; top: 0; z-index: 39; pointer-events: none; }
+      .ph-fly.is-top { z-index: 2100; }
+      .ph-ring { position: fixed; z-index: 39; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 2px solid; border-radius: 50%; pointer-events: none; }
+
+      /* ---------- หัวเว็บ ---------- */
+      .jt-hero { --on-night: var(--ph-text); --on-night-muted: var(--ph-soft); z-index: 1; background: none; color: var(--ph-text); overflow: visible; }
+      .jt-hero #heroGlobe, .jt-hero-shade { display: none; }
+      .jt-sheet { margin-top: 0; z-index: 1; background: none; border-radius: 0; }
+      #appHero > .relative { padding-bottom: 0; }
+      #appHero .ha:first-child { gap: 9px 10px; }
+      #appHero .jt-logo { display: none; }
+      body > :not(#loginScreen):not(#jtIntro), #appHero *, #jobsList * { letter-spacing: 0; } /* หน้าล็อกอินใช้ของเดิม (ตัวหนังสือกว้างขึ้นจะล้นจอ iPhone) */
+      #appHero h1 { position: relative; width: max-content; font-size: 18px; font-weight: 600; line-height: 1.5; letter-spacing: 0; color: #fff; }
+      .ph-mini { position: absolute; left: calc(100% + 1px); top: -3px; width: 12px; height: 12px; }
+      .ph-mini svg, .ph-star svg { display: block; width: 100%; height: 100%; }
+      #appHero #liveBadge { position: relative; padding: 0 0 0 12px; border: 0; background: none; font-size: 13px; font-weight: 500; line-height: 1.5; }
+      #appHero #liveBadge::before { content: ''; position: absolute; left: 0; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--d); box-shadow: 0 0 0 2px rgba(5, 9, 20, .35); }
+      #appHero #liveBadge { color: #fff; --d: #BBD8FF; }
+      #appHero #liveBadge.text-emerald-700 { --d: #4DF0AE; }
+      #appHero #liveBadge.text-rose-600 { --d: #FF8A7D; }
+      #appHero .ha:first-child > .flex-1 > .min-w-0 { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; }
+      #appHero .ha:first-child > .flex-1 > .min-w-0 > .flex { display: contents; }
+      #appHero h1 { grid-column: 1 / -1; }
+      #appHero #currentUserDisplay { font-size: 13px; line-height: 1.5; color: #DDE7FF; }
+      .jt-hero #headerUserAvatar { width: 40px; height: 40px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+      #appHero .jt-hbtn { min-height: 44px; padding: 0 15px; gap: 7px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(5, 9, 20, .42); color: var(--ph-text); font-size: 14px; font-weight: 500; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); translate: none !important; }
+      #appHero .ha:first-child .jt-hbtn.is-danger svg { display: none; }
+      #onlineUsersList { flex: none; }
+      #appHero .ha:first-child > .flex-1:not(.order-last) { flex: 1 1 0; }
+      #appHero .ha:first-child > .order-last { order: 3; flex: 1 1 0; justify-content: flex-start; width: auto; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 12px), transparent); padding-right: 6px; gap: 6px; }
+      #appHero .ha:first-child::after { content: ''; order: 2; flex-basis: 100%; height: 0; margin: -4px 0; }
+      #phTools { order: 4; flex: none; display: flex; gap: 6px; }
+      #appHero #btnHall3d { padding: 0 12px; gap: 6px; }
+      #btnFullscreen { width: 44px; padding: 0; justify-content: center; gap: 0; }
+      #btnFullscreen svg { width: 17px; height: 17px; }
+      #btnFullscreen span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      #appHero .theme-muted.shrink-0 { font-size: 12.5px; font-weight: 500; color: #DDE7FF; }
+      .jt-hero #onlineUsersList > button { min-height: 44px; padding: 0 9px 0 7px; gap: 5px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(5, 9, 20, .42); color: var(--ph-text); font-size: 13.5px; font-weight: 500; }
+      #onlineUsersList > button > img { width: 26px; height: 26px; border-radius: 50%; }
+
+      #heroToday { margin: clamp(26px, 5.4vh, 46px) 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ph-text); }
+      .ph-hello { display: grid; justify-items: center; text-align: center; will-change: transform; }
+      .ph-hi { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; line-height: 1.6; color: var(--ph-soft); }
+      .ph-hi b { font-weight: 600; color: var(--ph-text); }
+      .ph-head { display: flex; justify-content: center; align-items: baseline; gap: 0 .22em; margin-top: 2px; padding: 0 4px; font-size: clamp(38px, 11.9vw, 58px); font-weight: 600; line-height: 1.42; letter-spacing: 0; white-space: nowrap; color: #fff; }
+      .ph-head[data-kind=all], .ph-head[data-kind=none] { gap: 0; }
+      .ph-w { display: inline-block; }
+      .ph-w b { font-weight: 600; }
+      .ph-head b, .ph-head b span { background: var(--ph-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .ph-head b span { display: inline-block; font-size: 1.12em; font-variant-numeric: tabular-nums; }
+      .ph-head b { padding-right: .04em; }
+      .ph-line { position: relative; width: min(296px, 82vw); height: 30px; margin-top: 8px; }
+      .ph-line::before, .ph-fill { content: ''; position: absolute; left: 0; right: 0; top: 14px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .17); }
+      .ph-fill { background: linear-gradient(90deg, rgba(47, 107, 255, .25), #3F8BFF 45%, #A98BFF); transform-origin: 0 50%; box-shadow: 0 0 14px rgba(79, 139, 255, .85); }
+      .ph-dots i { position: absolute; top: 11px; width: 8px; height: 8px; margin-left: -8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--ph-night), 0 0 12px var(--c); }
+      .ph-dots u { position: absolute; top: 13px; height: 4px; border-radius: 4px; background: var(--c); }
+      .is-wait { --c: var(--ph-wait); }
+      .is-doing { --c: var(--ph-doing); }
+      .is-late { --c: var(--ph-late); }
+      .ph-run { position: absolute; top: 0; bottom: 0; right: 100%; width: 100%; pointer-events: none; }
+      .ph-star { position: absolute; right: -15px; top: 0; width: 30px; height: 30px; }
+      .ph-star::before { content: ''; position: absolute; inset: -65%; border-radius: 50%; background: radial-gradient(closest-side, rgba(91, 155, 255, .6), rgba(91, 155, 255, 0)); }
+      .ph-star svg { position: relative; }
+      .ph-cap { min-height: 44px; margin-top: -4px; padding: 0 16px; font-size: 15px; line-height: 1.5; color: var(--ph-soft); }
+      .ph-cap b { font-weight: 600; color: var(--ph-text); }
+      #heroBtnRow { justify-content: center; margin-top: 0; }
+      #heroBtnRow .jt-hbtn.is-danger { color: #FFB9B2; }
+
+      /* ---------- ช่องค้นหา = กล่องพิมพ์ในฉากเปิด ---------- */
+      #appScreen > main > div { padding-top: 6px; }
+      #phAsk > .relative { width: 100%; border-radius: 999px; background: rgba(13, 19, 35, .74); border: 1px solid var(--ph-edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 18px 40px rgba(0, 0, 0, .35); }
+      #phAsk > .relative > span { display: none; }
+      #phAsk #searchInput { height: 58px; padding: 0 62px 0 23px; border: 0; border-radius: 999px; background: none; color: var(--ph-text); font-size: 16px; outline: none; box-shadow: none; text-overflow: ellipsis; }
+      #phAsk > .relative:focus-within { border-color: #6EA3FF; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 0 0 4px rgba(79, 139, 255, .22); }
+      #searchInput::placeholder { color: #A9B6D6; opacity: 1; }
+      #phAsk button { position: absolute; right: 0; top: 0; bottom: 0; width: 60px; display: grid; place-items: center; padding: 0; }
+      #phAsk button i, .ph-send i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #1D5FE0; color: #fff; font-style: normal; font-size: 15px; }
+      #searchInput:placeholder-shown ~ button:not(.ph-go), #searchInput:not(:placeholder-shown) ~ .ph-go { display: none; }
+
+      /* ---------- ชิปสถานะ = ตัวกรอง ---------- */
+      .jt-chips { margin: 0 -12px; padding: 2px 12px; gap: 7px; max-width: none; border-radius: 0; background: none; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 34px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+      .jt-pill { top: 2px; height: calc(100% - 4px); border-radius: 999px; background: #EAF0FF; box-shadow: none; }
+      .glass-category-tile { min-height: 44px; padding: 0 15px !important; gap: 8px !important; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(13, 19, 35, .62); color: #DCE6FF; font-size: 14.5px; font-weight: 500; }
+      .glass-category-tile.is-active { background: none; border-color: transparent; color: #0A1020; font-weight: 600; }
+      .glass-category-tile > .rounded-full:first-child:not(.jt-count) { width: 8px; height: 8px; background: var(--c, #8FA0C4) !important; box-shadow: 0 0 10px var(--c, transparent); }
+      .glass-category-tile .jt-count { min-width: 0; padding: 0; background: none !important; color: inherit !important; font-size: 15px; font-weight: 600; }
+      .glass-category-tile > .bg-orange-500 { --c: var(--ph-wait); }
+      .glass-category-tile > .bg-amber-500 { --c: var(--ph-doing); }
+      .glass-category-tile > .bg-red-500, .glass-category-tile > .bg-rose-500 { --c: var(--ph-late); }
+      .glass-category-tile > .bg-emerald-500 { --c: var(--ph-done); }
+      #jobsHead { margin: 4px 2px 12px; }
+      #jobsHead > .flex { width: 100%; justify-content: space-between; gap: 10px; }
+      #listTitle { min-width: 0; font-size: 19px !important; font-weight: 600; letter-spacing: 0; color: var(--ph-text); }
+      #filteredCountBadge { padding: 0; border: 0; background: none; color: var(--ph-soft); font-size: 17px; font-weight: 600; }
+      #jobsHead .theme-muted { color: var(--ph-muted); }
+      [data-empty] { border: 1px solid var(--ph-edge) !important; border-radius: 26px !important; background: var(--ph-glass); color: var(--ph-soft) !important; }
+
+      /* ---------- ใบงาน ---------- */
+      .job-slot { border-radius: 28px; }
+      #jobsList { gap: 14px; }
+      .glass-ticket-card.ph-card { position: relative; padding: 16px 16px 15px; border: 1px solid rgba(255, 255, 255, .11); border-radius: 28px; background: var(--ph-panel); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13); color: var(--ph-text); overflow: hidden; contain-intrinsic-size: auto 400px; }
+      .glass-ticket-card.ph-card.is-late { border-color: rgba(255, 91, 46, .85); box-shadow: 0 0 0 1.5px rgba(255, 91, 46, .55), 0 0 26px -6px rgba(255, 91, 46, .5), inset 0 1px 0 rgba(255, 255, 255, .13); }
+      .ph-card > * { position: relative; }
+      .ph-lamp { position: absolute !important; inset: 0 0 auto; height: 230px; z-index: 0; overflow: hidden; opacity: .62; pointer-events: none; --wait: var(--ph-wait); --tint: #1F66F2; --late: var(--ph-late); --done: #12915C; --off: #465067;
+        -webkit-mask: radial-gradient(118% 100% at 4% -6%, #000 0, rgba(0, 0, 0, .62) 26%, rgba(0, 0, 0, .2) 58%, transparent 88%); mask: radial-gradient(118% 100% at 4% -6%, #000 0, rgba(0, 0, 0, .62) 26%, rgba(0, 0, 0, .2) 58%, transparent 88%); }
+      .ph-lamp > i { position: absolute; inset: 0; }
+      .is-doing .ph-lamp { opacity: .84; }
+      .is-wait .ph-lamp { opacity: .5; }
+      .is-done .ph-lamp { opacity: .5; }
+      .is-cancel .ph-lamp { opacity: .5; }
+      .ph-id { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+      .ph-booth { flex: 1; min-width: 0; --sw: calc(min(100vw, 520px) - 190px); }
+      .ph-booth[data-booth-history] { cursor: pointer; }
+      .ph-booth small { display: block; font-size: 14px; font-weight: 500; line-height: 1.4; color: #E4ECFF; }
+      .ph-booth .jt-booth-num, .ph-nob { display: inline-block; font-weight: 600; font-size: max(20px, min(52px, calc(var(--sw) * var(--k)))); line-height: 1.12; letter-spacing: 0; white-space: nowrap; color: #fff; font-family: inherit; }
+      .ph-booth.is-long .jt-booth-num { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+      .ph-nob { font-size: 34px; line-height: 1.5; letter-spacing: 0; }
+      .ph-sweep { background: linear-gradient(100deg, #fff 0 34%, #8FE3FF 40%, #5B9BFF 46%, #8A74FF 52%, #FF9FD0 57%, rgba(255, 255, 255, .15) 64% 100%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+      .ph-side { flex: none; display: grid; justify-items: end; gap: 3px; }
+      .ph-side .jt-st { min-height: 30px; padding: 0 12px 0 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; background: rgba(5, 9, 20, .5); color: #F2F5FF; font-size: 13.5px; font-weight: 500; gap: 7px; white-space: nowrap; }
+      .ph-side .jt-st::before { width: 8px; height: 8px; background: var(--c); box-shadow: 0 0 9px var(--c); }
+      .jt-st-wait { --c: var(--ph-wait); }
+      .jt-st-doing { --c: #5B9BFF; }
+      .jt-st-done { --c: var(--ph-done); }
+      .jt-st-cancel { --c: #A3AFC9; }
+      .ph-side .jt-st-late { min-height: 28px; margin-top: 3px; padding: 0 11px; border: 0; background: #C8371C; color: #fff; font-size: 13px; line-height: 1.5; }
+      .ph-side .jt-st-late::before { display: none; }
+      .ph-timer { margin-top: 2px; font-size: 14px; font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; color: #DDE6FB; white-space: nowrap; }
+      .is-late .ph-timer { font-weight: 600; color: #FFD3C4; }
+      .ph-what { margin-top: 9px; font-size: 18.5px; font-weight: 500; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; color: #fff; }
+      .is-cancel .ph-what { text-decoration: line-through; color: var(--ph-muted); }
+      .ph-when { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; padding: 5px 13px 5px 9px; border: 1px solid rgba(255, 176, 32, .4); border-radius: 999px; background: rgba(255, 176, 32, .12); color: #FFD892; font-size: 14px; font-weight: 500; line-height: 1.5; }
+      .ph-meta { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 7px 0 13px; font-size: 13.5px; line-height: 1.65; color: var(--ph-muted); }
+      .ph-meta > span { overflow-wrap: anywhere; }
+      .ph-meta b { font-weight: 500; color: #D5DEF5; }
+      .ph-meta b.is-hot { color: #FF9C80; }
+      .ph-card .jt-draw { min-height: 56px; max-width: none; margin: 0 0 13px; padding: 6px 17px 6px 7px; gap: 11px; border: 1px solid rgba(110, 163, 255, .34); border-radius: 18px; background: rgba(59, 134, 255, .13); color: #DCE8FF; box-shadow: none; }
+      .ph-card .jt-draw > i { width: 42px; height: 42px; border-radius: 13px; background: #1D5FE0; color: #fff; }
+      .ph-card .jt-draw b { font-size: 15px; font-weight: 500; line-height: 1.45; color: #fff; }
+      .ph-card .jt-draw small { font-size: 13px; line-height: 1.45; color: #B9C9EC; }
+      .ph-card .jt-draw > em { font-size: 14.5px; font-weight: 600; color: #A9C9FF; }
+      .ph-card .jt-draw.is-guess { border-color: rgba(255, 176, 32, .34); background: rgba(255, 176, 32, .1); }
+      .ph-card .jt-draw.is-guess > i { background: #FFB020; color: #1B1204; }
+      .ph-card .jt-draw.is-guess > em { color: #FFD07A; }
+      .ph-card .jt-draw.is-guess small { color: #EBCF9C; }
+      .ph-pics { display: grid; gap: 5px; margin: 0 0 13px; border-radius: 18px; overflow: hidden; }
+      .ph-pics[data-n="2"] { grid-template-columns: 1fr 1fr; }
+      .ph-pics[data-n="3"], .ph-pics[data-n="6"] { grid-template-columns: repeat(3, 1fr); }
+      .ph-pics[data-n="4"] { grid-template-columns: repeat(4, 1fr); }
+      .ph-pics[data-n="5"] { grid-template-columns: repeat(6, 1fr); }
+      .ph-pics[data-n="5"] img { grid-column: span 2; }
+      .ph-pics[data-n="5"] img:nth-child(n + 4) { grid-column: span 3; }
+      .ph-pics img { width: 100%; height: 112px; object-fit: cover; background: #1A2236; }
+      .ph-pics[data-n="1"] img { height: 160px; }
+      .ph-card .jt-closebox { margin: 0 0 13px; padding: 0; border: 0; background: none; font-size: 14.5px; line-height: 1.6; color: var(--ph-soft); }
+      .ph-card .jt-closebox.is-cancel > b { font-weight: 500; color: #FFB4AB; }
+      .ph-card .jt-closebox.is-cancel div b { font-weight: 500; color: var(--ph-text); }
+      .ph-by { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 500; color: var(--ph-text); }
+      .ph-by svg { flex: none; width: 22px; height: 22px; }
+      .ph-cnote { padding-left: 31px; overflow-wrap: anywhere; }
+      .ph-card .job-used { margin: 0; padding: 0 0 0 31px; border: 0; background: none; font-size: 14px; color: var(--ph-soft); }
+      .ph-card .used-k { color: var(--ph-text); }
+      .ph-card .jt-closebox .ph-pics { margin: 9px 0 0; }
+
+      .ph-card .ph-chat { border: 0; border-radius: 0; background: none; overflow: visible; }
+      .ph-chat .jt-note-head { display: flex; padding: 0; margin-bottom: 7px; background: none !important; border: 0; font-size: 13.5px; font-weight: 500; color: var(--ph-soft) !important; }
+      .ph-chat.is-empty .jt-note-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .ph-chat > [data-ticket-chat-id] { max-height: 190px; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+      .ph-chat .jt-rd { height: 44px; padding: 0 2px; border: 0; color: var(--ph-muted); }
+      .ph-chat .jt-rd-nm, .ph-chat .jt-rd.is-none { color: var(--ph-muted); }
+      .ph-chat .jt-rd > svg { color: #7FB2FF; }
+      .ph-chat .jt-rd-av > * { flex: none; width: 22px; height: 22px; }
+      .ph-chat .jt-rd-n { color: #A9C9FF; }
+      .ph-msg { display: flex; flex-direction: column; align-items: flex-start; }
+      .ph-msg.is-me { align-items: flex-end; }
+      .ph-who { margin: 0 0 2px 36px; font-size: 12.5px; line-height: 1.5; color: var(--ph-muted); }
+      .is-me > .ph-who { margin: 0 4px 2px 0; }
+      .ph-row { display: flex; align-items: flex-end; gap: 8px; max-width: 94%; }
+      .ph-face { flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+      .ph-bub { padding: 7px 14px; border-radius: 19px 19px 19px 6px; background: rgba(255, 255, 255, .1); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; color: var(--ph-text); }
+      .is-me .ph-bub { border-radius: 19px 19px 6px 19px; background: #1D5FE0; color: #fff; }
+      .ph-time { flex: none; font-size: 12px; line-height: 1.5; color: var(--ph-muted); }
+      .ph-nimg { max-width: 176px; margin: 3px -8px -1px; border-radius: 13px; }
+      .ph-card .ph-bar { display: flex; align-items: center; gap: 0; min-height: 52px; margin-top: 2px; padding: 0 3px 0 5px; border: 1px solid var(--ph-edge) !important; border-radius: 999px; background: rgba(255, 255, 255, .06) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+      .ph-bar .jt-icon-btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; background: none; color: #C3CEE8; }
+      .ph-bar .jt-icon-btn + .jt-icon-btn { margin-left: -5px; }
+      .ph-bar input.glass-input { flex: 1; min-width: 0; height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ph-text); font-size: 16px; outline: none; box-shadow: none; }
+      .ph-bar:focus-within { border-color: #6EA3FF !important; box-shadow: 0 0 0 4px rgba(79, 139, 255, .2); }
+      .ph-card input::placeholder { color: #A3B0D0; opacity: 1; }
+      .ph-send { flex: none; width: 46px !important; height: 46px !important; display: grid; place-items: center; background: none; }
+      .ph-send i { width: 38px; height: 38px; }
+      .jt-note-pending { display: flex; align-items: center; gap: 8px; padding: 6px 2px; font-size: 13px; color: var(--ph-soft); background: none; }
+      .jt-note-pending em { flex: 1; font-style: normal; }
+      .ph-pend { display: flex; gap: 5px; overflow-x: auto; }
+      .ph-pend span { position: relative; flex: none; }
+      .ph-pend img { width: 44px; height: 44px; border-radius: 11px; object-fit: cover; }
+      .ph-pend button { position: absolute; inset: 0; border-radius: 11px; background: rgba(5, 9, 20, .5); color: #fff; }
+      .ph-clr { min-height: 44px; font-weight: 500; color: #FFB4AB; }
+
+      .ph-card .jt-actions { display: grid; gap: 8px; margin-top: 11px; padding: 0; border: 0; grid-template-columns: 1fr; }
+      .ph-card .jt-actions.is-two { grid-template-columns: 1.55fr 1fr; }
+      .ph-card .jt-actions.is-three { grid-template-columns: 1.3fr auto minmax(0, 1.05fr); }
+      .ph-card .jt-actions.is-ctr { grid-template-columns: 1.2fr 1fr 1.25fr; }
+      .is-ctr .is-line { grid-column: 1 / -1; }
+      .ph-b { min-width: 0; min-height: 50px; padding: 2px 12px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--ph-edge) !important; border-radius: 999px !important; background: rgba(255, 255, 255, .07); color: var(--ph-text); font-size: 15px; font-weight: 500; line-height: 1.35; white-space: nowrap; }
+      .ph-b.is-line { white-space: normal; font-size: 14px; }
+      .ph-b small { font-size: 12px; white-space: nowrap; }
+      .ph-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #06C755; }
+      .is-three .ph-dot { display: none; }
+      .ph-b.is-white { background: #EAF0FF; border-color: #EAF0FF !important; color: #0A1020; font-weight: 600; }
+      .ph-b.is-red { color: #FFB4AB; }
+      .ph-b.is-go { border-color: transparent !important; color: #fff; font-size: 17px; font-weight: 600; }
+      .ph-b.is-blue { background: linear-gradient(180deg, #2C6FF2, #1D5FE0); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 26px rgba(29, 95, 224, .45); }
+      .ph-b.is-green { background: linear-gradient(180deg, #0F8453, #0A7449); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+      .is-done .ph-b, .is-cancel .ph-b { min-height: 46px; }
+      /* คำบอกวิธีปัดมีแค่ใบแรก (phSwipeHint) อย่าเลือกด้วย ~ หรือ :nth-child ใน #jobsList: ใบงานเปลี่ยนใบเดียวจะคำนวณสไตล์ใหม่ทั้งรายการ */
+      .job-slot:not(.ph-hint) .ph-card .jt-swipe-hint { display: none; }
+      .ph-card .jt-swipe-hint { margin-top: 9px; text-align: center; font-size: 13px; line-height: 1.5; color: var(--ph-muted); }
+
+      .swipe-reveal { flex-direction: row; align-items: center; justify-content: flex-start; gap: 13px; padding: 0 0 0 20px; border-radius: 28px; background: linear-gradient(90deg, #1D5FE0, #0A1B45); font-size: 17px; font-weight: 600; line-height: 1.4; color: #fff; }
+      .swipe-reveal b { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .16); transform: scale(.82); transition: transform .16s; }
+      .swipe-reveal b svg { width: 26px; height: 26px; }
+      .job-slot.is-armed .swipe-reveal b { transform: none; }
+      .swipe-reveal-left { justify-content: flex-end; padding: 0 20px 0 0; background: linear-gradient(270deg, #3A3F86, #0D1226); text-align: right; }
+      .jt-burst { display: none; }
+      .job-slot.jt-newglow::after { inset: 0; border-radius: 28px; }
+      .jt-skel-card { border: 0; border-radius: 28px; background: rgba(255, 255, 255, .06); }
+      .jt-skel { background-image: linear-gradient(90deg, #1B2438 0%, #1B2438 40%, #2B3753 50%, #1B2438 60%, #1B2438 100%); }
+
+      /* ---------- แถบล่างเป็นแคปซูลแก้ว ---------- */
+      #mobileTabBar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+      #mobileTabBar::before { content: ''; position: absolute; left: -12px; right: -12px; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); height: calc(112px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(rgba(5, 7, 12, 0), var(--ph-night) 58%); pointer-events: none; }
+      #mobileTabBar > div { max-width: 480px; height: 62px; margin: 0 auto; padding: 0; border: 1px solid rgba(255, 255, 255, .15); border-radius: 999px; background: #0D1424; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 14px 34px rgba(0, 0, 0, .55); }
+      #mobileTabBar button { color: #AEBAD8; font-size: 12px; font-weight: 500; line-height: 1.45; }
+      #mobileTabBar button.is-active { color: #fff; background: none; }
+      #mobileTabBar button svg { width: 23px; height: 23px; }
+      #mobileTabBar .jt-tabpill { top: 0; left: 0; height: 100%; padding: 0; }
+      #mobileTabBar > div > button { min-width: 0; }
+      #mobileTabBar .jt-tabpill i { width: calc(100% - 10px); max-width: none; height: 50px; margin: 5px auto; border-radius: 999px; background: radial-gradient(90% 120% at 50% 115%, rgba(79, 139, 255, .85), rgba(79, 139, 255, .16) 70%); }
+      #tabNewJobBtn svg { color: #2C6FF2; }
+      #heroBtnRow { margin-bottom: 20px; }
+      #newJobPill { border-radius: 999px; background: #1D5FE0; color: #fff; min-height: 46px; font-size: 15px; font-weight: 600; }
+
+      /* ---------- ส่งใบงานใหม่ (Counter) ---------- */
+      #createJobSection, #glassyKpiGrid, #pushBanner { border: 1px solid rgba(255, 255, 255, .13); border-radius: 28px; background: var(--ph-panel); color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13); }
+      #createJobSection .theme-muted, #glassyKpiGrid .theme-muted, #pushBanner .theme-muted { color: var(--ph-soft); }
+      #glassyKpiGrid .text-tint-700, #glassyKpiGrid .text-tint-600 { color: #A9C9FF; }
+      #glassyKpiGrid .h-1\.5 { background: rgba(255, 255, 255, .1); }
+      #glassyKpiGrid .h-1\.5 > div { background: linear-gradient(90deg, #2F7BFF, #A78BFF); }
+      #glassyKpiGrid .rounded-full.bg-tint-50, #glassyKpiGrid .rounded-full.bg-tint-100 { background-color: rgba(255, 255, 255, .12); }
+      #glassyKpiGrid .border-t { border-color: rgba(255, 255, 255, .12); }
+      #createJobSection h2 { font-size: 19px; font-weight: 600; }
+      #createJobSection h2 svg { color: #6EA3FF; }
+      #createJobSection .text-rose-600 { color: #FF9A8F; }
+      #createJobSection .text-amber-700 { color: #FFD892; }
+      #createJobSection .text-sky-700 { color: #A9C9FF; }
+      #createJobSection #newPhotoAttachmentBox { border-color: rgba(110, 163, 255, .4); border-radius: 22px; background: rgba(255, 255, 255, .05); }
+      #newPhotoAttachmentBox label { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--ph-text); font-size: 14.5px; }
+      #newPhotoAttachmentBox label.bg-tint-600 { border-color: transparent; background: #1D5FE0; color: #fff; }
+      #newPhotoAttachmentBox .theme-muted { font-size: 13px; }
+      #pushBanner > .bg-tint-50 { background: #1D5FE0; color: #fff; }
+      #pushBanner button { min-width: 44px; min-height: 44px; }
+      #pushBannerBtn { border-radius: 999px; background: #1D5FE0; font-size: 14.5px; font-weight: 600; }
+      .ios-banner { border-radius: 24px; background: #141C2E; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 0 0 1px var(--ph-edge), 0 18px 40px rgba(0, 0, 0, .55); }
+      .ios-banner .bg-tint-600 { border-radius: 50%; background: #1D5FE0; }
+      #createJobSection label, #createJobSection p { font-size: 13.5px; font-weight: 500; }
+      #createJobSection .glass-input { min-height: 52px; padding: 12px 17px; border: 1px solid var(--ph-edge); border-radius: 20px; background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; font-weight: 500; color-scheme: dark; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+      #createJobSection .glass-input::placeholder { color: #A3B0D0; font-weight: 400; opacity: 1; }
+      #createJobSection .glass-input:focus { border-color: #6EA3FF; background: rgba(255, 255, 255, .08); box-shadow: 0 0 0 4px rgba(79, 139, 255, .2); }
+      #createJobSection #modeSeg { border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .06); }
+      #modeSeg button { min-height: 40px; font-size: 14px; color: var(--ph-soft) !important; }
+      #modeSeg .jt-seg-thumb { background: #1D5FE0; box-shadow: none; }
+      #modeSeg:not(.has-thumb) .bg-white { background: #1D5FE0; }
+      #modeSeg button.text-tint-700 { color: #fff !important; }
+      #categoryPillsContainer > button { min-height: 44px; border: 1px solid var(--ph-edge) !important; background: rgba(255, 255, 255, .06) !important; color: #DCE6FF !important; font-size: 14.5px; font-weight: 500; }
+      #categoryPillsContainer > button.is-sel { border-color: #EAF0FF !important; background: #EAF0FF !important; color: #0A1020 !important; font-weight: 600; }
+      #categoryPillsContainer > button.is-sel > :first-child:not(:only-child) { background: #1D5FE0; }
+      #pasteLineBtn { min-height: 44px; border: 1px solid var(--ph-edge); background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 14px; font-weight: 500; box-shadow: none; }
+      #submitJobBtn { min-height: 54px; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-size: 17px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 26px rgba(29, 95, 224, .45); }
+      #newPhotoAttachmentBox { border-color: rgba(110, 163, 255, .4); border-radius: 20px; background: rgba(255, 255, 255, .05); }
+
+      /* ---------- แชททีม ---------- */
+      #lineChatWidget { --separator: rgba(255, 255, 255, .1); --hair: rgba(255, 255, 255, .1); --ink-muted: var(--ph-muted); border: 1px solid rgba(255, 255, 255, .15); border-radius: 28px; background: var(--ph-panel); color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 24px 60px rgba(0, 0, 0, .6); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      #lineChatWidget .glass-header, #lineChatBody { background: none; border-color: rgba(255, 255, 255, .1); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      #lineChatWidget .theme-muted, #lineChatBody .text-slate-500, #lineChatBody .text-slate-400 { color: var(--ph-soft); font-size: 12.5px; }
+      #lineChatWidget > .glass-header .w-9 { background: #1D5FE0; }
+      #chatToggleIcon { color: #A9C9FF; }
+      #lineChatWidget > .glass-header { color: var(--ph-text); }
+      #chatMessagesBox .bg-tint-600 { background: #1D5FE0; }
+      #chatMessagesBox [class*="EEF1F6"] { background: rgba(255, 255, 255, .1) !important; color: var(--ph-text); }
+      #chatMessagesBox img.border-white { border-color: rgba(255, 255, 255, .25); }
+      #chatMessagesBox .bg-emerald-50 { background: rgba(37, 201, 133, .14); border-color: rgba(37, 201, 133, .35); color: var(--ph-text); }
+      #chatMessagesBox .bg-slate-50 { background: rgba(255, 255, 255, .06); border-color: var(--ph-edge); color: var(--ph-text); }
+      #chatMessagesBox .text-emerald-700 { color: #7EE7B8; }
+      #chatMessagesBox .jt-bot-card { background: rgba(255, 91, 46, .13); border: 1px solid rgba(255, 91, 46, .35); }
+      #chatMessagesBox .jt-bot-card button { min-height: 40px; }
+      #chatMessagesBox .jt-bot-card button[class*="FF5A3C"] { background: #C8371C; }
+      #lineChatBody .jt-rd { border-color: rgba(255, 255, 255, .1); color: var(--ph-muted); }
+      #lineChatBody .jt-icon-btn { color: var(--ph-soft); }
+      #chatInput { min-height: 44px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; }
+      #chatInput::placeholder { color: #A3B0D0; opacity: 1; }
+      #lineChatBody button.bg-tint-600 { width: 42px; height: 42px; background: #1D5FE0; }
+      #lineChatBody { height: min(420px, calc(100vh - 110px)); height: min(420px, calc(100dvh - 110px)); }
+      #lineChatBody > :not(#chatMessagesBox) { flex: none; }
+      #chatStickerGrid { max-height: min(196px, 26vh); }
+      #chatImgPreviewBar, #chatStickerTray { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .1); }
+      #chatImgPreviewBar .text-slate-700, #chatStickerTray .text-slate-700 { color: var(--ph-text); }
+      #chatImgPreviewBar .text-rose-600 { color: #FFB4AB; }
+
+      /* ---------- หน้าต่างย่อย: แผ่นแก้วเข้มแบบเดียวกับใบงาน ---------- */
+      [id$="Modal"].fixed { background: rgba(3, 5, 10, .72); color: var(--ph-text); color-scheme: dark; --separator: var(--ph-edge); --border: var(--ph-edge); --hair: var(--ph-edge); }
+      [id$="Modal"].fixed > .glass-panel { border: 1px solid var(--ph-edge); border-radius: 28px; background: var(--ph-panel) !important; color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 24px 60px rgba(0, 0, 0, .6); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      [id$="Modal"] *, #lineChatWidget *, #toastContainer *, #createJobSection *, #glassyKpiGrid * { letter-spacing: 0; }
+      [id$="Modal"] h3 { font-size: 19px; font-weight: 600; line-height: 1.5; color: var(--ph-text); }
+      [id$="Modal"] .theme-muted, [id$="Modal"] .text-slate-400, [id$="Modal"] .text-slate-500, [id$="Modal"] .text-slate-600 { color: var(--ph-soft); }
+      [id$="Modal"] .text-slate-700, [id$="Modal"] .text-slate-800, [id$="Modal"] .text-slate-900 { color: var(--ph-text); }
+      [id$="Modal"] .text-rose-600, [id$="Modal"] .text-rose-700, [id$="Modal"] .text-rose-800 { color: #FFB4AB; }
+      [id$="Modal"] .text-emerald-600, [id$="Modal"] .text-emerald-700, [id$="Modal"] .text-emerald-800, [id$="Modal"] h3.text-\[\#05843a\] { color: #7EE7B8; }
+      [id$="Modal"] .text-amber-700, [id$="Modal"] .text-amber-800, [id$="Modal"] .text-orange-700 { color: #FFD892; }
+      [id$="Modal"] .text-sky-700, [id$="Modal"] .text-sky-800, [id$="Modal"] .text-blue-700, [id$="Modal"] .text-blue-800, [id$="Modal"] .text-tint-600, [id$="Modal"] .text-tint-700 { color: #A9C9FF; }
+      [id$="Modal"] .text-purple-700 { color: #D3C2FF; }
+      [id$="Modal"] .text-xs, [id$="Modal"] .text-\[11px\], [id$="Modal"] .text-\[10px\] { font-size: 13.5px; line-height: 1.5; }
+      [id$="Modal"] .bg-sky-100, [id$="Modal"] .bg-blue-100 { background-color: rgba(110, 163, 255, .16); }
+      [id$="Modal"] .bg-rose-100, [id$="Modal"] .bg-rose-50 { background-color: rgba(255, 91, 70, .15); }
+      [id$="Modal"] .bg-emerald-100 { background-color: rgba(37, 201, 133, .16); }
+      [id$="Modal"] .bg-amber-100 { background-color: rgba(255, 176, 32, .15); }
+      [id$="Modal"] .bg-slate-100, [id$="Modal"] .bg-white, [id$="Modal"] .glass-sub, [id$="Modal"] .bg-tint-50 { border-color: var(--ph-edge); background: rgba(255, 255, 255, .06); color: var(--ph-text); }
+      /* ช่องกรอก */
+      [id$="Modal"] .glass-input { min-height: 50px; padding: 10px 16px; border: 1px solid var(--ph-edge); border-radius: 18px; background-color: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; font-weight: 500; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+      [id$="Modal"] select.glass-input { background-color: #161D2E; }
+      [id$="Modal"] .glass-input::placeholder { color: #A3B0D0; font-weight: 400; opacity: 1; }
+      [id$="Modal"] .glass-input:focus { border-color: #6EA3FF; outline: none; box-shadow: 0 0 0 4px rgba(79, 139, 255, .2); }
+      /* ปุ่ม: ฟ้า/เขียว/แดง = ปุ่มหลักของหน้าต่างนั้น นอกนั้นเป็นแก้วใส */
+      [id$="Modal"] button:not(.ios-switch), [id$="Modal"] a[id], [id$="Modal"] label.cursor-pointer { min-height: 46px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--ph-text); font-size: 14.5px; font-weight: 500; line-height: 1.4; box-shadow: none; }
+      [id$="Modal"] a[id], [id$="Modal"] label.cursor-pointer { display: inline-flex; align-items: center; justify-content: center; }
+      [id$="Modal"] button.hidden { display: none; }
+      [id$="Modal"] .justify-between > button { min-width: 64px; }
+      [id$="Modal"] button.bg-tint-600 { border-color: transparent; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+      [id$="Modal"] button.bg-emerald-600, [id$="Modal"] label.bg-emerald-600, [id$="Modal"] button.bg-\[\#05843a\], [id$="Modal"] a.bg-\[\#05843a\] { border-color: transparent; background: linear-gradient(180deg, #0F8453, #0A7449); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+      [id$="Modal"] button.bg-rose-600 { border-color: transparent; background: linear-gradient(180deg, #D23A2E, #B82A20); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+      [id$="Modal"] button.text-rose-600 { color: #FFB4AB; }
+      [id$="Modal"] .flex > button[onclick^="confirm"], [id$="Modal"] .flex > button[onclick^="saveEdited"] { flex: 1; min-height: 52px; font-size: 16.5px; }
+      [id$="Modal"] .border-dashed { border-color: rgba(110, 163, 255, .4); border-radius: 20px; }
+      /* แผ่นเลื่อนขึ้นจากล่าง (จอแคบ) */
+      .fixed.ios-sheet > .glass-panel { border-bottom: 0; }
+      /* แจ้งเตือนสำคัญ */
+      #persistentAlertModal > .glass-panel { border-color: rgba(255, 91, 46, .5); background: linear-gradient(180deg, rgba(255, 91, 46, .2), rgba(255, 91, 46, 0) 130px), var(--ph-panel) !important; }
+      #alertModalTitle { color: #FFC2AE; }
+      #alertModalBody { font-size: 15.5px; line-height: 1.6; }
+      #alertQueueBadge { background: #C03A17; font-size: 13px; }
+      #persistentAlertModal button { width: calc(100% - 28px); min-height: 52px; margin: 0 14px 14px; border: 0 !important; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-size: 16.5px; font-weight: 600; }
+      /* ของที่ใช้จริงตอนปิดงาน */
+      .used-box { padding: 13px 14px; border: 1px solid var(--ph-edge); border-radius: 22px; background: rgba(255, 255, 255, .05); }
+      .used-hd b { font-size: 15.5px; font-weight: 600; color: var(--ph-text); }
+      .used-hd small { font-size: 12.5px; color: var(--ph-muted); }
+      .used-row { border-color: var(--ph-edge); border-radius: 16px; background: rgba(255, 255, 255, .06); color: var(--ph-text); }
+      .used-nm { color: var(--ph-text); }
+      .used-nm em { font-size: 12.5px; color: var(--ph-soft); }
+      .used-nm em.tech { color: #FFD892; }
+      .used-unit { font-size: 13px; color: var(--ph-soft); }
+      [id$="Modal"] .used-step button { width: 44px; min-height: 44px; font-size: 20px; }
+      .used-lbl { font-size: 13px; color: var(--ph-soft); }
+      .used-none { min-height: 44px; margin-top: 4px; color: var(--ph-soft); }
+      [id$="Modal"] .used-chips button { min-height: 42px; }
+      /* ปุ่มยืนยันติดขอบล่างเสมอ ไม่ต้องเลื่อนหา */
+      :is(#closeJobModal, #editJobModal) > .glass-panel > .justify-end { position: sticky; bottom: 0; z-index: 2; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom, 0px)); padding: 22px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border: 0; background: linear-gradient(rgba(11, 16, 28, 0), #0B101C 20px); }
+      #closeUsedNone { accent-color: #3B86FF; }
+      /* สรุป + ประวัติบูธ: แถวบนพอดีจอ ปุ่มล่างสองช่อง ส่ง LINE เป็นปุ่มหลัก */
+      #summaryModal .justify-between > .items-center { width: 100%; }
+      #summaryModal #summaryStatusFilter { flex: 1; min-width: 0; font-size: 15px; }
+      #summaryModal .justify-between .items-center > button { flex: none; }
+      :is(#summaryModal, #boothHistoryModal) button.bg-tint-600 { border-color: var(--ph-edge); background: rgba(255, 255, 255, .07); font-weight: 500; box-shadow: none; }
+      :is(#summaryModal, #boothHistoryModal) .border-t { display: grid; grid-template-columns: 1fr 1fr; }
+      :is(#summaryModal, #boothHistoryModal) .border-t > button { padding: 8px 12px; }
+      #summaryModal .border-t > button:first-child { grid-column: 1 / -1; min-height: 50px; font-size: 16px; }
+      /* ตั้งค่า */
+      .ios-switch { background: #3A4358; }
+      .ios-switch:checked { background: #1F9D62; }
+      /* ใครอ่านแล้วบ้าง */
+      #readersModal { --tint: #A9C9FF; }
+      .rds-q { background: rgba(255, 255, 255, .07); color: var(--ph-soft); }
+      .rds-q b { color: var(--ph-text); }
+      .rds-p small, .rds-p time { font-size: 13px; color: var(--ph-soft); }
+      .rds-p > i { background: #22304F; color: var(--ph-text); }
+      /* สลับ เพิ่ม/เก็บ กับ ทุกงาน */
+      #boothHistoryList > div { border-radius: 22px; background: rgba(255, 255, 255, .05); }
+      .bh-label { font-size: 12.5px; font-weight: 600; color: var(--ph-soft); }
+      .bh-used-chip { background: rgba(37, 201, 133, .16); color: #7EE7B8; border-color: rgba(37, 201, 133, .35); }
+      .bh-diff-chip { background: rgba(255, 176, 32, .15); color: #FFD892; border-color: rgba(255, 176, 32, .35); }
+      #boothModeItems.bg-white, #boothModeAll.bg-white { border-color: transparent; background: #1D5FE0; color: #fff; }
+      #boothModeItems:not(.bg-white), #boothModeAll:not(.bg-white) { border-color: transparent; background: none; }
+
+      /* ---------- ก่อนฉากเข้า ---------- */
+      .ph-pre :is(.ph-hi, .ph-head, .ph-line, .ph-cap, #phAsk, #categoryCards, #jobsHead, #jobsList, #mobileTabBar) { opacity: 0; }
+    }
+    @media (min-width: 640px) and (max-width: 1279px) { .jt-chips { margin: 0 -24px; padding: 2px 24px; } #phAsk { width: 100%; max-width: 560px; margin: 0 auto; } .ph-booth { --sw: 240px; } }
+    /* จอที่มีแถบเมนูล่าง: แชทและปุ่ม "มีงานใหม่" ลอยเหนือแถบ */
+    @media (max-width: 639px) {
+      #lineChatWidget { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; }
+      #lineChatBody { height: min(420px, calc(100vh - 220px)); height: min(420px, calc(100dvh - 220px)); }
+      body.chat-open #appScreen main { padding-bottom: calc(580px + env(safe-area-inset-bottom, 0px)); }
+      #newJobPill { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+    }
+    @media (max-width: 340px) { #appHero h1 { font-size: 16px; } #headerUserAvatar { display: none; } .ph-b { font-size: 14px; padding: 2px 9px; gap: 6px; } .ph-b.is-go { font-size: 16px; } .ph-b.is-line { font-size: 13px; } .ph-side .jt-st:not(.jt-st-late) { font-size: 13px; padding: 0 10px 0 8px; } .ph-booth { --sw: calc(100vw - 178px); } #phTools #btnHall3d svg { display: none; } #appHero .jt-hbtn { padding: 0 12px; } }
+    @media (min-width: 1280px) { .ph-light, .ph-mini, .ph-go, #phAsk, #phTools { display: none; } }
+    @media (prefers-reduced-motion: reduce) { .ph-hello { transform: none !important; } }
+  </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-tint-500 selection:text-white">
 <script>
@@ -1427,6 +1831,8 @@
     } catch (e) {}
   })();
 </script>
+<!-- สีไล่ของประกายไฟ ใช้ร่วมกันทุกดวงในหน้า -->
+<svg width="0" height="0" class="absolute" aria-hidden="true"><defs><linearGradient id="phSpark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9CC4FF"/><stop offset=".5" stop-color="#2F7BFF"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs></svg>
 <div id="jtIntro"><button id="jtIntroSkip" type="button" aria-label="ข้ามอินโทร">ข้าม</button></div>
 
 <script>
@@ -1683,7 +2089,7 @@
           <span class="jt-logo"><svg class="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <h1 class="text-[16px] sm:text-[17px] font-semibold tracking-tight">ระบบรับ-ปิดใบงาน</h1>
+              <h1 class="text-[16px] sm:text-[17px] font-semibold tracking-tight"><span>ระบบรับ-ปิดใบงาน</span><i class="ph-mini" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M14 0C15.3 8.2 19.8 12.7 28 14 19.8 15.3 15.3 19.8 14 28 12.7 19.8 8.2 15.3 0 14 8.2 12.7 12.7 8.2 14 0Z" fill="url(#phSpark)"/><circle cx="14" cy="14" r="2.6" fill="#FFD36B"/></svg></i></h1>
               <span id="liveBadge" onclick="forceManualSyncAndReconnect()" class="cursor-pointer px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-700 border border-sky-500/25">
                 กำลังเชื่อมต่อ...
               </span>
@@ -1700,6 +2106,8 @@
           <span class="text-[11px] font-semibold theme-muted shrink-0">ออนไลน์ (<span id="onlineCount" class="tabular-nums">0</span>)</span>
           <div id="onlineUsersList" class="flex items-center gap-1.5"></div>
         </div>
+        <!-- มือถือ: ปุ่มฮอลล์ 3D กับเต็มจอย้ายมาอยู่ข้างรายชื่อคนออนไลน์ (phPlaceControls) -->
+        <div id="phTools"></div>
 
         <div class="flex items-center gap-2 shrink-0">
           <img id="headerUserAvatar" src="" alt="" class="w-9 h-9 rounded-full object-cover" />
@@ -1709,7 +2117,7 @@
         </div>
       </div>
 
-      <!-- งานวันนี้: ปิดแล้วกี่ใบ + แถบสัดส่วนสถานะ (เติมโดย renderHeroToday) -->
+      <!-- มือถือ: คำทักทาย เหลือกี่ใบ เส้นความคืบหน้า (เติมโดย renderHeroToday) จอคอมใช้ deskSub แทน -->
       <div id="heroToday" class="ha mt-3 sm:mt-7" aria-live="polite"></div>
 
       <!-- จอคอม: หัวข้อใหญ่ + สรุปสั้นๆ แบบเว็บตัวอย่าง (ข้อความเติมโดย renderDeskSub) -->
@@ -1736,8 +2144,8 @@
         <button onclick="openSettingsModal()" class="hidden sm:inline-flex jt-hbtn">
           <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>เสียง / กรอบ
         </button>
-        <button onclick="toggleFullscreen()" class="inline-flex jt-hbtn">
-          <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>เต็มจอ
+        <button id="btnFullscreen" onclick="toggleFullscreen()" title="เต็มจอ" class="inline-flex jt-hbtn">
+          <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>เต็มจอ</span>
         </button>
         <button id="btnResetJobs" onclick="openResetModal()" class="inline-flex jt-hbtn is-danger">
           <svg class="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>รีเซ็ตนับ 1
@@ -1841,6 +2249,9 @@
           </div>
         </section>
 
+        <!-- มือถือ: ช่องค้นหาย้ายมาอยู่เหนือตัวกรอง (phPlaceControls) -->
+        <section id="phAsk"></section>
+
         <!-- ตัวกรองใบงาน (10 หมวด) -->
         <section id="kpiSection">
           <div id="categoryCards" class="jt-chips" role="group" aria-label="กรองใบงาน"></div>
@@ -1856,7 +2267,8 @@
             <div class="relative w-full sm:w-80">
               <span class="absolute left-3 inset-y-0 flex items-center pointer-events-none theme-muted"><svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
               <input id="searchInput" type="text" oninput="debouncedRenderJobs()" placeholder="ค้นหาเลขใบงาน, บูธ, รายละเอียด, ชื่อ..." class="w-full pl-9 pr-9 py-2 rounded-2xl bg-white border border-tint-100 text-base sm:text-sm outline-none focus:ring-2 focus:ring-tint-500/40 transition" />
-              <button type="button" aria-label="ล้างคำค้นหา" onclick="document.getElementById('searchInput').value=''; scheduleRenderJobs(true);" class="absolute right-0 inset-y-0 w-11 flex items-center justify-center text-sm theme-muted hover:text-slate-900">✕</button>
+              <button type="button" aria-label="ล้างคำค้นหา" onclick="document.getElementById('searchInput').value=''; scheduleRenderJobs(true);" class="absolute right-0 inset-y-0 w-11 flex items-center justify-center text-sm theme-muted hover:text-slate-900"><i class="not-italic">✕</i></button>
+              <button type="button" class="ph-go" aria-label="ค้นหา" onclick="document.getElementById('searchInput').focus()"><i><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></i></button>
               <kbd class="jt-kbd jt-desk-only" aria-hidden="true" title="กด / เพื่อค้นหา">/</kbd>
             </div>
           </div>
@@ -4158,59 +4570,6 @@
     return Math.max(1, Math.round((j.completedAt - start) / 60000));
   }
 
-  // ตัวเลขบนหัวเว็บ: สร้างโครงครั้งเดียว แล้วเปลี่ยนเฉพาะตัวเลข/ความกว้างแถบ (ไม่วาดใหม่ทั้งก้อน)
-  const heroShown = { done: 0, anim: null };
-  function renderHeroToday(st) {
-    deskStats = st;
-    renderDeskSub();
-    deskMeterUpdate();
-    const box = document.getElementById('heroToday');
-    if (!box) return;
-    if (!box.firstElementChild) {
-      box.innerHTML = `
-        <div class="flex items-end gap-x-4 gap-y-1 flex-wrap">
-          <div class="jt-today-big"><span data-k="done">0</span><small>/<span data-k="total">0</span></small></div>
-          <div class="pb-1">
-            <div class="text-sm font-semibold" style="color: var(--on-night);">ปิดงานแล้ว <span data-k="pct" class="jt-mono">0</span>%</div>
-            <div data-k="note" class="text-[13px] theme-muted"></div>
-          </div>
-        </div>
-        <div class="jt-bar mt-3.5" aria-hidden="true"><i data-k="bDone" style="background:#3DDC97"></i><i data-k="bDoing" style="background:#5B8CFF"></i><i data-k="bWait" style="background:#FFB547"></i><i data-k="bLate" style="background:#FF7A4D"></i></div>
-        <div class="jt-legend mt-2.5">
-          <span><i style="background:#5B8CFF"></i>กำลังทำ <b data-k="active">0</b></span>
-          <span><i style="background:#FFB547"></i>รอรับ <b data-k="waiting">0</b></span>
-          <span><i style="background:#FF7A4D"></i>ล่าช้า <b data-k="overdue">0</b></span>
-          <span data-k="cancelWrap" class="hidden"><i style="background:#6B7584"></i>ยกเลิก <b data-k="cancelled">0</b></span>
-        </div>`;
-    }
-    const q = (k) => box.querySelector(`[data-k="${k}"]`);
-    const setText = (k, v) => { const el = q(k); if (el && el.textContent !== String(v)) el.textContent = v; };
-    const M = jtMotion();
-    // นับขึ้นแบบเคลื่อนไหวเฉพาะตัวเลขใหญ่ และเฉพาะตอนหน้าเว็บแสดงอยู่
-    if (heroShown.anim) { try { heroShown.anim.stop(); } catch (e) {} heroShown.anim = null; }
-    if (M && !document.hidden && heroShown.done !== st.done) {
-      const from = Number(q('done').textContent) || 0, el = q('done');
-      heroShown.anim = M.animate(from, st.done, { duration: 0.8, ease: [0.22, 1, 0.36, 1], onUpdate: v => { el.textContent = Math.round(v); } });
-    } else {
-      setText('done', st.done);
-    }
-    heroShown.done = st.done;
-    setText('total', st.activeBase);
-    setText('pct', st.completionPct);
-    setText('note', st.remaining ? `เหลืออีก ${st.remaining} ใบ` : (st.activeBase ? 'เคลียร์งานครบแล้ว' : 'ยังไม่มีใบงาน'));
-    setText('active', st.active);
-    setText('waiting', st.waiting);
-    setText('overdue', st.overdue);
-    setText('cancelled', st.cancelled);
-    q('cancelWrap').classList.toggle('hidden', !st.cancelled);
-    const base = Math.max(1, st.activeBase);
-    const w = (n) => (Math.max(0, n) / base * 100).toFixed(2) + '%';
-    [['bDone', st.done], ['bDoing', st.doing], ['bWait', st.wait], ['bLate', st.late]].forEach(([k, n]) => {
-      const el = q(k), v = w(n);
-      if (el.style.width !== v) el.style.width = v;
-    });
-  }
-
   function renderGlassyStats() {
     const kpiGrid = document.getElementById('glassyKpiGrid');
     const progCard = document.getElementById('glassyProgressCard');
@@ -5413,8 +5772,8 @@
       const s4 = $('.ji-s4'), mark = $('.ji-mark');
       A(s4, [{ opacity: 1 }, { opacity: 1 }], { duration: 10, delay: 4150 });
       A(mark, [{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 480, delay: 4500 });
-      // จบ: ชื่อระบบขยายนิดหนึ่ง แล้วจางเข้าหน้าล็อกอิน/หน้าแอป
-      T(() => { if (done) return; A(mark, [{ transform: 'scale(1)' }, { transform: 'scale(1.04)' }], { duration: 350, easing: 'ease-out', composite: 'replace' }); finish(350); }, 5050);
+      // จบ: มือถือที่ล็อกอินอยู่ ฉากนี้กลายเป็นหน้าเว็บเลย · นอกนั้นชื่อระบบขยายนิดหนึ่ง แล้วจางเข้าหน้าล็อกอิน/หน้าแอป
+      T(() => { if (done || phMorphFromIntro(root, mark, big, finish)) return; A(mark, [{ transform: 'scale(1)' }, { transform: 'scale(1.04)' }], { duration: 350, easing: 'ease-out', composite: 'replace' }); finish(350); }, 5050);
     };
     // รอฟอนต์ไทย (มีในเว็บเอง) ไม่เกิน 0.4 วินาที แล้วเล่นเลย
     let started = false;
@@ -5505,6 +5864,7 @@
   }
   // ตั้งตำแหน่งเริ่มของหัวเว็บ/แผ่นเนื้อหาไว้ก่อน (ยังถูกหน้าล็อกอินบังอยู่) ภาพจึงไม่กระตุก
   function prepareAppEntrance() {
+    if (!isDeskLayout()) { phPrepare(); return; }
     const t = appEntranceTargets();
     if (t.hero) t.hero.style.transform = 'translateY(-100%)';
     if (t.sheet) t.sheet.style.transform = 'translateY(60px)';
@@ -5519,6 +5879,7 @@
     if (hg) hg.style.opacity = '';
   }
   function playAppEntrance() {
+    if (!isDeskLayout()) { clearAppEntrance(); requestAnimationFrame(() => phArrive()); return; }
     const M = jtMotion();
     if (!M || !currentUser) { clearAppEntrance(); return; }
     const t = appEntranceTargets();
@@ -5556,8 +5917,9 @@
   }
 
   function enterApp(shouldFetchFresh = true, isExplicitLogin = false) {
-    leaveLoginScreen(isExplicitLogin);
+    const entrance = leaveLoginScreen(isExplicitLogin);
     document.getElementById('appScreen').classList.remove('hidden');
+    phEnter(entrance);
     document.getElementById('lineChatWidget').classList.remove('hidden');
     // จำว่าผู้ใช้เปิดหรือย่อแชทไว้ ถ้ายังไม่เคยเลือก: เปิดเองเฉพาะคอมจอกว้าง (แชทมีคอลัมน์ของตัวเอง ไม่บังงาน)
     // มือถือและแท็บเล็ตเริ่มแบบย่อ กดปุ่มแชทเพื่อเปิด
@@ -5573,6 +5935,7 @@
     document.getElementById('btnResetJobs').style.display = canCreate ? '' : 'none';
     document.getElementById('tabNewJobBtn').style.display = canCreate ? '' : 'none';
     document.getElementById('deskNewJobBtn').style.display = canCreate ? '' : 'none';
+    jtSyncTabs();
 
     startContinuousRefreshRateMonitor();
     restoreJobsBackupFromLocal();
@@ -5581,6 +5944,7 @@
     restoreDraftForm();
     renderGlassyStats();
     renderCategoryCards();
+    scheduleFilterPill(false); // ชิปอาจวาดไว้ตั้งแต่หน้านี้ยังซ่อนอยู่ (วัดความกว้างไม่ได้)
     scheduleRenderJobs(true);
 
     if (sb && (!isBusSubscribed || !isDbSyncSubscribed)) {
@@ -5691,6 +6055,7 @@
     currentUser = null;
     document.getElementById('pushBanner').classList.add('hidden');
     cancelLoginTransition();
+    phStop();
     stopHeroGlobe();
     document.getElementById('appScreen').classList.add('hidden');
     document.getElementById('lineChatWidget').classList.add('hidden');
@@ -5857,7 +6222,7 @@
     container.innerHTML = JOB_CATEGORIES_META.map(c => {
       const isSelected = currentVal === c.name;
       return `
-        <button type="button" onclick="selectNewJobCategory('${c.name}')" class="min-h-[36px] px-3.5 py-1.5 rounded-2xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 ${isSelected ? c.activeBg + ' shadow-sm' : 'glass-sub hover:opacity-85'}">
+        <button type="button" onclick="selectNewJobCategory('${c.name}')" class="min-h-[36px] px-3.5 py-1.5 rounded-2xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 ${isSelected ? c.activeBg + ' shadow-sm is-sel' : 'glass-sub hover:opacity-85'}">
           <span class="w-2 h-2 rounded-full ${isSelected ? 'bg-white' : c.dot}"></span>
           <span>${c.name}</span>
         </button>
@@ -7479,9 +7844,9 @@
     const box = document.getElementById('categoryCards');
     const before = box ? box.__lastHtml : null;
     const desk = isDeskLayout();
-    const order = desk ? deskFilterOrder(categories) : categories;
+    const order = desk ? deskFilterOrder(categories) : phoneFilterOrder(categories);
     const keepFocus = desk && box && box.contains(document.activeElement) ? document.activeElement.title : '';
-    setHtmlIfChanged(box, desk ? deskFilterHtml(order) : '<span class="jt-pill" aria-hidden="true"></span>' + categories.map(c => {
+    setHtmlIfChanged(box, desk ? deskFilterHtml(order) : '<span class="jt-pill" aria-hidden="true"></span>' + order.map(c => {
       const isSelected = selectedFilter === c.name;
       const countCls = isSelected ? 'bg-tint-50 text-tint-700' : (c.alert && c.count > 0 ? 'bg-rose-500 text-white' : 'bg-black/5 text-slate-600');
       return `
@@ -7511,6 +7876,11 @@
   function deskFilterOrder(categories) {
     const st = Object.keys(DESK_FILTER_KEY).map(n => categories.find(c => c.name === n)).filter(Boolean);
     return st.concat(categories.filter(c => !DESK_FILTER_KEY[c.name]));
+  }
+  // มือถือ: สถานะที่ใช้บ่อยมาก่อน แล้วค่อยประเภทงาน (แถวเดียวเลื่อนข้างได้)
+  const PHONE_FILTER_FIRST = ['งานทั้งหมด', 'รอรับใบงาน', 'กำลังทำ', 'ล่าช้าเกิน 30 นาที', 'งานเสร็จแล้ว'];
+  function phoneFilterOrder(categories) {
+    return PHONE_FILTER_FIRST.map(n => categories.find(c => c.name === n)).concat(categories.filter(c => !PHONE_FILTER_FIRST.includes(c.name)));
   }
   function deskFilterHtml(order) {
     const tile = (c) => {
@@ -7588,6 +7958,7 @@
     renderCategoryCards();
     scheduleFilterPill(true);
     scheduleRenderJobs(true);
+    if (!isDeskLayout()) phLight.wake(1600);
   }
 
   function debouncedRenderJobs() {
@@ -7772,7 +8143,7 @@
       const pendingNoteImgs = getNotePendingImages(j.id);
       const key = [
         jobContentSig(j), currentUser.role, currentUser.name,
-        isJobOverdue(j) ? 1 : 0, jobDraws(j) ? draws.ver : 0, pendingNoteImgs.length, pendingNoteImgs.reduce((n, x) => n + x.length, 0)
+        isDeskLayout() ? 1 : 0, isJobOverdue(j) ? 1 : 0, jobDraws(j) ? draws.ver : 0, pendingNoteImgs.length, pendingNoteImgs.reduce((n, x) => n + x.length, 0)
       ].join('\u0002');
       const existing = prevNodes.get(String(j.id));
       if (existing && existing.__renderKey === key) {
@@ -7849,6 +8220,7 @@
 
     refreshTimerBadges(now);
     applyDeskSelection();
+    phSwipeHint(container);
     if (deferredBuild) scheduleRenderJobs(true);
 
     if (activeInputId && document.activeElement !== activeEl) {
@@ -8122,7 +8494,6 @@
   }
 
   // แถบเมนูล่าง (มือถือ): ปุ่มที่ใช้งานอยู่ตามสิ่งที่เปิดอยู่จริง พื้นสีอ่อนเลื่อนตามไป (ไม่อ่านตำแหน่ง ใช้ลำดับปุ่ม)
-  const JT_TABS = ['list', 'sum', 'new', 'chat', 'set'];
   let jtComposerFocus = false, jtComposerBlurTimer = 0;
   function jtActiveTab() {
     const open = (id) => { const m = document.getElementById(id); return !!m && !m.classList.contains('hidden'); };
@@ -8148,7 +8519,10 @@
     }
     const act = jtActiveTab();
     row.querySelectorAll('button[data-tabfx]').forEach(b => b.classList.toggle('is-active', b.getAttribute('data-tabfx') === act));
-    pill.style.setProperty('--i', String(Math.max(0, JT_TABS.indexOf(act))));
+    // นับเฉพาะปุ่มที่แสดงอยู่ (ช่างไม่มีปุ่ม "ส่งใบงาน" แถบจึงเหลือ 4 ช่อง)
+    const shown = [...row.querySelectorAll('button[data-tabfx]')].filter(b => b.style.display !== 'none').map(b => b.getAttribute('data-tabfx'));
+    pill.style.width = (100 / shown.length) + '%';
+    pill.style.setProperty('--i', String(Math.max(0, shown.indexOf(act))));
   }
   function jtWatchComposerFocus() {
     const sec = document.getElementById('createJobSection');
@@ -8264,7 +8638,10 @@
 
   // 1) ป้ายสถานะเลื่อนเปลี่ยนคำ + แถบสีซ้ายของการ์ดไหลเปลี่ยนสี
   function playStatusSwap(slot, oldStatus, oldRail) {
-    if (JT_REDUCE) return;
+    if (JT_REDUCE || (!isDeskLayout() && phStatusSpark(slot, oldStatus, oldRail))) return;
+    swapBadgeAndRail(slot, oldStatus, oldRail);
+  }
+  function swapBadgeAndRail(slot, oldStatus, oldRail) {
     const badge = slot.querySelector('[data-st]');
     if (badge && oldStatus && badge.textContent !== oldStatus) {
       const text = badge.textContent;
@@ -8437,6 +8814,7 @@
   }
 
   function buildJobCardHtml(j, ctx) {
+    if (!isDeskLayout()) return buildPhoneCardHtml(j, ctx);
     const { now } = ctx;
     const isCancelled = j.status === 'ยกเลิกใบงาน';
     const isDone = j.status === 'งานเสร็จแล้ว';
@@ -9057,14 +9435,646 @@
       </section>`);
   }
 
+  // ==================== มือถือ: แสง ประกายไฟ คำทักทาย (ฉากเปิดเว็บต่อเข้ามาในหน้าเว็บ) ====================
+  // จอคอม (กว้าง 1280px ขึ้นไป) ไม่ใช้ส่วนนี้ · เป็นของตกแต่งทั้งหมด: เครื่องที่ไม่มี WebGL หรือตั้ง "ลดการเคลื่อนไหว" ยังใช้งานได้ครบ
+  const PH_OUT = 'cubic-bezier(.16, 1, .3, 1)';
+  const PH_IO = 'cubic-bezier(.65, 0, .2, 1)';
+  const PH_STAR = 'M14 0C15.3 8.2 19.8 12.7 28 14 19.8 15.3 15.3 19.8 14 28 12.7 19.8 8.2 15.3 0 14 8.2 12.7 12.7 8.2 14 0Z';
+  const PH_SPARK = `<svg viewBox="0 0 28 28" aria-hidden="true"><path d="${PH_STAR}" fill="url(#phSpark)"/><circle cx="14" cy="14" r="2.6" fill="#FFD36B"/></svg>`;
+  const phCalm = () => JT_REDUCE || document.hidden;
+  const phEl = (sel) => document.querySelector(sel);
+  const phMid = (el, fx = 0.5, fy = 0.5) => { const r = el.getBoundingClientRect(); return [r.left + r.width * fx, r.top + r.height * fy]; };
+  const phClock = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit' }); // สร้างครั้งเดียว (toLocaleTimeString ทีละใบช้า)
+  const phTime = (t) => { const d = new Date(t); return isNaN(d) ? '-' : phClock.format(d); }; // เวลาเสียใบเดียวต้องไม่ทำให้ทั้งรายการหาย
+
+  // 1) แสงพื้นหลังแบบเดียวกับฉากเปิด: ไหลตอนเปิดหน้า เลื่อนจอ หรือมีงานเปลี่ยน แล้วค่อยๆ หยุดเอง (ประหยัดแบต)
+  const phLight = (() => {
+    const FRAGMENT = `precision highp float; uniform vec2 r; uniform float t, e, b;
+      float n(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        vec2 u = gl_FragCoord.xy / r; u.y = 1. - u.y; vec2 p = vec2(u.x, u.y * r.y / r.x);
+        vec2 q = p + .15 * vec2(sin(p.y * 2.1 + t * .50), cos(p.x * 2.7 - t * .41)) + .06 * vec2(sin(p.y * 4.3 - t * .63 + 1.7), sin(p.x * 5.1 + t * .47));
+        float d = q.x * .82 + q.y * .62 - .66 - .07 * sin(t * .33) + b * .04;
+        float a = smoothstep(.40, -.46, d); a = a * a * (1.6 - .6 * a);
+        vec3 c = mix(vec3(.085, .355, .91), vec3(.02, .56, .50), smoothstep(.22, .95, q.y - q.x * .55));
+        c = mix(c, vec3(.34, .30, .98), smoothstep(.45, 1.05, q.x) * .75);
+        vec3 o = vec3(.0196, .0275, .047) + c * a * e;
+        float f = exp(-pow(length((q - vec2(1.08, 1.62)) * vec2(1.15, .95)), 2.)); o += vec3(.03, .10, .34) * f * (.75 + .25 * e);
+        float g = smoothstep(.62, -.5, (r.y / r.x - q.y) * .62 + q.x * .34 - .52);
+        o += (vec3(.07, .20, .74) + vec3(.22, .06, .26) * smoothstep(.3, 1., q.x)) * g * g * b;
+        gl_FragColor = vec4(o + (n(gl_FragCoord.xy + fract(t)) - .5) / 110., 1.);
+      }`;
+    const value = { e: 1, b: 0 }; // e = ความสว่าง, b = แสงบานตอนปิดงานครบ
+    const tweens = {};
+    let canvas = null, gl = null, uniforms = {}, raf = 0, last = 0, clock = 11.4, flowUntil = 0, speed = 0;
+    let gap = 16, frames = 0, slow = false; // slow = เครื่องวาดแสงไม่ทัน (ต่ำกว่าราว 20 ภาพ/วินาที): หยุดเป็นภาพนิ่ง ให้ส่วนอื่นลื่น
+
+    function setup() {
+      gl = null;
+      try { gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, powerPreference: 'low-power' }); } catch (e) {}
+      if (!gl) return;
+      const shader = (kind, src) => { const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }'));
+      gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAGMENT));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl = null; return; }
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'p');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      uniforms = {};
+      for (const k of 'rteb') uniforms[k] = gl.getUniformLocation(prog, k);
+      document.documentElement.classList.add('ph-gl');
+      size();
+      if (flowUntil > performance.now()) run();
+    }
+    function draw() {
+      if (!gl || isDeskLayout()) return;
+      gl.uniform2f(uniforms.r, canvas.width, canvas.height);
+      gl.uniform1f(uniforms.t, clock);
+      gl.uniform1f(uniforms.e, value.e);
+      gl.uniform1f(uniforms.b, value.b);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    // วาดเล็กแล้วขยาย (กว้างไม่เกิน 430 จุด): แสงฟุ้งอยู่แล้ว มองไม่ต่าง แต่เครื่องช้าไม่กระตุก
+    function size() {
+      if (!gl) return;
+      const w = Math.min(430, innerWidth), h = Math.round(w * (canvas.clientHeight || innerHeight) / (canvas.clientWidth || innerWidth));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+      draw();
+    }
+    function tick(now) {
+      raf = 0;
+      const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      gap += (Math.min(120, now - last) - gap) * 0.1;
+      last = now;
+      if (++frames > 24 && gap > 50) {
+        slow = true;
+        flowUntil = speed = 0;
+        for (const k in tweens) { value[k] = tweens[k].to; delete tweens[k]; }
+        draw();
+        return;
+      }
+      let busy = false;
+      for (const k in tweens) {
+        const a = tweens[k], x = Math.min(1, Math.max(0, (now - a.start) / a.ms));
+        value[k] = a.from + (a.to - a.from) * (1 - (1 - x) ** 3);
+        if (x >= 1) delete tweens[k];
+        busy = true;
+      }
+      const flowing = now < flowUntil;
+      speed += ((flowing ? 1 : 0) - speed) * Math.min(1, dt * (flowing ? 5 : 1.6));
+      clock += dt * speed;
+      draw();
+      if (busy || flowing || speed > 0.012) raf = requestAnimationFrame(tick); else speed = 0;
+    }
+    function run() {
+      if (raf || !gl || isDeskLayout()) return;
+      last = performance.now();
+      gap = 16;
+      frames = 0;
+      raf = requestAnimationFrame(tick);
+    }
+    return {
+      init() {
+        if (canvas) { size(); return; }
+        canvas = document.createElement('canvas');
+        canvas.className = 'ph-light';
+        canvas.setAttribute('aria-hidden', 'true');
+        document.getElementById('appScreen').prepend(canvas);
+        canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; document.documentElement.classList.remove('ph-gl'); });
+        canvas.addEventListener('webglcontextrestored', setup);
+        window.addEventListener('resize', size);
+        // เตรียมแสงตอนเครื่องว่าง หลังวาดใบงานรอบแรก (เครื่องช้าใช้เวลาเตรียมเป็นร้อยมิลลิวินาที) ระหว่างรอเห็นสีไล่จาก CSS
+        if (window.requestIdleCallback) requestIdleCallback(setup, { timeout: 700 });
+        else setTimeout(setup, 250);
+      },
+      get still() { return slow; },
+      dim(k) { if (canvas) canvas.style.opacity = k; },
+      wake(ms) { if (phCalm() || slow) return; flowUntil = Math.max(flowUntil, performance.now() + ms); run(); },
+      to(k, x, ms = 900, delay = 0) {
+        if (phCalm() || !gl || slow) { this.set(k, x); return; }
+        tweens[k] = { from: value[k], to: x, start: performance.now() + delay, ms };
+        run();
+      },
+      set(k, x) { delete tweens[k]; value[k] = x; draw(); },
+      rest() { flowUntil = 0; for (const k in tweens) delete tweens[k]; value.e = 1; value.b = 0; }
+    };
+  })();
+
+  // 2) ประกายไฟ: ทั้งหน้ามีดวงเดียว บินโค้งมีหางแสง · legs = [{ to: [x, y], ms, bend, hit }] ตำแหน่งบนจอ
+  let phFlyEnd = null;
+  function phFly(legs, opts = {}) {
+    if (phCalm()) { legs.forEach(l => l.hit && l.hit()); return Promise.resolve(); }
+    if (phFlyEnd) phFlyEnd();
+    return new Promise((resolve) => {
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
+      if (!c) { legs.forEach(l => l.hit && l.hit()); resolve(); return; }
+      canvas.className = opts.top ? 'ph-fly is-top' : 'ph-fly';
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.width = innerWidth * dpr;
+      canvas.height = innerHeight * dpr;
+      canvas.style.width = innerWidth + 'px'; // ไม่ใช้ 100vh: บนมือถือสูงกว่าจอที่เห็นตอนแถบที่อยู่เว็บโผล่ ประกายไฟจะตกผิดที่
+      canvas.style.height = innerHeight + 'px';
+      document.body.append(canvas);
+      const star = new Path2D(PH_STAR);
+      const glow = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      [['rgba(127, 178, 255, .75)', 0], ['rgba(47, 107, 255, .34)', 0.4], ['rgba(47, 107, 255, 0)', 1]].forEach(([k, s]) => glow.addColorStop(s, k));
+      let from = opts.from, total = 0;
+      const path = legs.map(l => {
+        const to = l.to, dx = to[0] - from[0], dy = to[1] - from[1], bend = l.bend ?? 0.28;
+        const leg = { from, to, mid: [(from[0] + to[0]) / 2 - dy * bend * 2, (from[1] + to[1]) / 2 + dx * bend * 2], start: total, ms: l.ms, hit: l.hit, s0: l.s0 ?? 1, s1: l.s1 ?? 1,
+          ease: l.ease || (x => x < 0.5 ? 4 * x * x * x : 1 - (2 - 2 * x) ** 3 / 2) };
+        total += l.ms;
+        from = to;
+        return leg;
+      });
+      const at = (t) => {
+        let leg = path[0];
+        for (const l of path) if (t >= l.start) leg = l;
+        const x = leg.ease(Math.min(1, Math.max(0, (t - leg.start) / leg.ms))), y = 1 - x;
+        return [0, 1].map(i => y * y * leg.from[i] + 2 * x * y * leg.mid[i] + x * x * leg.to[i]).concat(leg.s0 + (leg.s1 - leg.s0) * x);
+      };
+      const begin = performance.now(), tail = opts.tail || 150;
+      let raf = 0, landed = 0;
+      const end = () => {
+        cancelAnimationFrame(raf);
+        path.slice(landed).forEach(l => l.hit && l.hit());
+        landed = path.length;
+        canvas.remove();
+        if (phFlyEnd === end) phFlyEnd = null;
+        resolve();
+      };
+      phFlyEnd = end;
+      const step = (now) => {
+        const t = now - begin;
+        while (landed < path.length && t >= path[landed].start + path[landed].ms) { const hit = path[landed++].hit; if (hit) hit(); }
+        if (t >= total || phFlyEnd !== end) { end(); return; }
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.clearRect(0, 0, innerWidth, innerHeight);
+        const [x, y, s] = at(t), S = (opts.size || 26) * s;
+        let px = x, py = y, len = 0;
+        c.lineCap = 'round';
+        for (let i = 1; i <= 22; i++) {
+          const [ax, ay] = at(Math.max(0, t - tail * i / 22)), k = 1 - i / 22;
+          len += Math.hypot(ax - px, ay - py);
+          c.strokeStyle = `rgba(${i < 7 ? '110, 170, 255' : i < 14 ? '64, 112, 255' : '132, 96, 255'}, ${(0.62 * k * k).toFixed(3)})`;
+          c.lineWidth = Math.max(0.6, S * 0.5 * k);
+          c.beginPath(); c.moveTo(px, py); c.lineTo(ax, ay); c.stroke();
+          px = ax; py = ay;
+        }
+        c.save();
+        c.translate(x, y);
+        c.save(); c.scale(S * 1.25, S * 1.25); c.fillStyle = glow; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore();
+        // ยืดตามทิศที่บิน ยิ่งเร็วยิ่งยืด
+        if (len > 2) {
+          const back = at(t - 16), ang = Math.atan2(y - back[1], x - back[0]), v = Math.min(1, len / 90);
+          c.rotate(ang); c.scale(1 + v * 0.35, 1 - v * 0.28); c.rotate(-ang);
+        }
+        c.rotate(t / 520);
+        c.scale(S / 28, S / 28);
+        c.translate(-14, -14);
+        const fill = c.createLinearGradient(0, 0, 28, 28);
+        [['#9CC4FF', 0], ['#2F7BFF', 0.5], ['#22D3EE', 1]].forEach(([k, stop]) => fill.addColorStop(stop, k));
+        c.fillStyle = fill; c.fill(star);
+        c.fillStyle = '#FFD36B'; c.beginPath(); c.arc(14, 14, 2.7, 0, 7); c.fill();
+        c.restore();
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    });
+  }
+  function phRing(x, y, color = '#7FA8FF') {
+    if (phCalm()) return;
+    const ring = document.createElement('i');
+    ring.className = 'ph-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.style.cssText = `left: ${x}px; top: ${y}px; border-color: ${color}`;
+    document.body.append(ring);
+    const a = jtAnim(ring, [{ transform: 'scale(.3)', opacity: 0.9 }, { transform: 'scale(2.1)', opacity: 0 }], { duration: 520, easing: 'ease-out' });
+    const done = () => ring.remove();
+    if (a) a.finished.then(done, done); else done();
+  }
+  function phBlurIn(els, delay = 0, step = 110) {
+    els.forEach((el, i) => jtAnim(el, [{ opacity: 0, transform: 'translateY(16px)', filter: 'blur(9px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 560, delay: delay + i * step, easing: PH_OUT, fill: 'backwards' }));
+  }
+
+  // 3) คำทักทายบนหัวเว็บ + เส้นความคืบหน้า (จุดบนเส้น = งานที่ยังไม่ปิด สีตามสถานะ)
+  const phHello = { stats: null, left: null, all: null, arrived: false, waiting: false, held: false, timer: 0, steps: new Set(), finaleUntil: 0, finaleAt: -1e9 };
+  const phStep = (ms, fn) => { const id = setTimeout(() => { phHello.steps.delete(id); fn(); }, ms); phHello.steps.add(id); };
+  function phShowJobs(name) { selectCategory(name); scrollToJobsList(); }
+  function phProgress() { const st = phHello.stats; return st && st.activeBase ? st.done / st.activeBase : 0; }
+  function phSetLine(p, ms) {
+    const run = phEl('#heroToday .ph-run'), fill = phEl('#heroToday .ph-fill');
+    if (!run) return;
+    const was = run.__p ?? 0;
+    run.__p = p;
+    run.style.transform = `translateX(${p * 100}%)`;
+    fill.style.transform = `scaleX(${p})`;
+    if (!ms || phCalm() || was === p) return;
+    jtAnim(run, [{ transform: `translateX(${was * 100}%)` }, { transform: `translateX(${p * 100}%)` }], { duration: ms, easing: PH_IO });
+    jtAnim(fill, [{ transform: `scaleX(${was})` }, { transform: `scaleX(${p})` }], { duration: ms, easing: PH_IO });
+  }
+  function phDotsHtml(st) {
+    if (!st.activeBase) return '';
+    const kinds = [['late', st.late], ['wait', st.wait], ['doing', st.doing]].filter(([, n]) => n > 0);
+    const pct = (n) => (n / st.activeBase * 100).toFixed(2) + '%';
+    let at = st.done;
+    // ไม่เกิน 16 ใบ: ใบละจุด · มากกว่านั้นเป็นแถบสี (จุดจะเบียดกันจนอ่านไม่ออก)
+    if (st.activeBase <= 16) return kinds.map(([k, n]) => Array.from({ length: n }, () => `<i class="is-${k}" style="left: ${pct(++at)};"></i>`).join('')).join('');
+    return kinds.map(([k, n]) => { const html = `<u class="is-${k}" style="left: ${pct(at)}; width: ${pct(n)};"></u>`; at += n; return html; }).join('');
+  }
+  function renderHeroToday(st) {
+    deskStats = st;
+    renderDeskSub();
+    deskMeterUpdate();
+    const box = document.getElementById('heroToday');
+    if (!box || isDeskLayout()) return;
+    if (!box.firstElementChild) {
+      box.innerHTML = `
+        <div class="ph-hello">
+          <p class="ph-hi">สวัสดี <b></b></p>
+          <button type="button" class="ph-head" onclick="phShowJobs('งานทั้งหมด')"></button>
+          <div class="ph-line" aria-hidden="true"><i class="ph-fill"></i><span class="ph-dots"></span><span class="ph-run"><i class="ph-star">${PH_SPARK}</i></span></div>
+          <button type="button" class="ph-cap" onclick="phShowJobs('งานเสร็จแล้ว')"></button>
+        </div>`;
+    }
+    const first = !phHello.stats, moving = phHello.arrived && !first;
+    phHello.stats = st;
+    phSetText(box.querySelector('.ph-hi b'), currentUser?.name || '');
+
+    const kind = !st.activeBase ? 'none' : st.remaining ? 'left' : 'all';
+    const all = kind === 'all';
+    const head = box.querySelector('.ph-head');
+    if (head.dataset.kind !== kind) {
+      head.dataset.kind = kind;
+      head.innerHTML = {
+        none: '<span class="ph-w"><b>พร้อม</b></span><span class="ph-w">รับงานแล้ว</span>',
+        left: '<span class="ph-w">เหลืออีก </span><span class="ph-w"><b><span data-k="left"></span> ใบ</b></span>',
+        all: '<span class="ph-w"><b>ปิดครบ</b></span><span class="ph-w">ทุกใบแล้ว</span>'
+      }[kind];
+      if (moving) phBlurIn(head.querySelectorAll('.ph-w'), all ? 620 : 0);
+    }
+    const left = head.querySelector('[data-k="left"]');
+    if (left && phSetText(left, st.remaining) && moving) {
+      jtAnim(left, [{ opacity: 0, transform: 'translateY(.45em)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 460, easing: PH_OUT });
+    }
+    let cap = 'ยังไม่มีใบงาน';
+    if (kind === 'left') cap = `ปิดแล้ว <b>${st.done}</b> จาก ${st.activeBase} ใบ`;
+    if (all) cap = `เคลียร์งานครบ ${phTime(jobs.reduce((t, j) => j.status === 'งานเสร็จแล้ว' ? Math.max(t, jobClosedTime(j)) : t, 0))} น.`;
+    setHtmlIfChanged(box.querySelector('.ph-cap'), cap);
+    setHtmlIfChanged(box.querySelector('.ph-dots'), phDotsHtml(st));
+
+    if (phHello.waiting || phHello.held) phSetLine(0, 0); else phSetLine(phProgress(), moving ? 900 : 0);
+    if (!moving) phLight.set('b', all ? 0.85 : 0);
+    else if (phHello.all === false && all) phFinale();
+    else if (phHello.all && !all) phLight.to('b', 0, 1200);
+    if (moving && phHello.left !== st.remaining) phLight.wake(2500);
+    phHello.left = st.remaining;
+    phHello.all = all;
+  }
+  // เปลี่ยนข้อความเฉพาะเมื่อต่างจากเดิม คืนค่า true เมื่อเปลี่ยน
+  function phSetText(el, text) {
+    if (!el || el.textContent === String(text)) return false;
+    el.textContent = text;
+    return true;
+  }
+
+  // ปิดงานครบ: ประกายไฟดวงใหญ่กวาดเข้ามาจากมุมขวาบน แสงบานทั้งหน้า (ฉากจบแบบเดียวกับฉากเปิด)
+  function phFinale() {
+    // ใบที่ปิดแล้วเด้งกลับมาแวบเดียว (รูปยังอัปโหลดไม่เสร็จ) ไม่ต้องฉลองซ้ำ
+    if (performance.now() - phHello.finaleAt < 60000) { phLight.to('b', 0.85, 900); return; }
+    phHello.finaleAt = performance.now();
+    phHello.finaleUntil = performance.now() + 2600;
+    phLight.wake(9000);
+    phLight.to('b', 1.2, 1100, 250);
+    phLight.to('e', 1.3, 700, 250);
+    phStep(1700, () => { phLight.to('b', 0.85, 2200); phLight.to('e', 1, 2200); });
+    const star = phEl('#heroToday .ph-star'), line = phEl('#heroToday .ph-line');
+    if (!star || scrollY > 260 || phCalm()) return;
+    const end = phMid(line, 1), middle = [innerWidth * 0.52, phMid(phEl('#heroToday .ph-head'))[1] - 6];
+    star.style.opacity = 0;
+    phFly([
+      { to: middle, ms: 640, bend: 0.24, s0: 4.4, s1: 2.6, ease: x => 1 - (1 - x) ** 3, hit: () => phRing(...middle) },
+      { to: end, ms: 620, bend: -0.34, s0: 2.6, s1: 1 }
+    ], { from: [innerWidth * 1.15, -60], size: 28, tail: 190 }).then(() => { star.style.opacity = ''; });
+  }
+
+  // 4) เข้าหน้าเว็บ: แสงสว่างขึ้น คำค่อยๆ ชัด ประกายไฟบินไปเกาะเส้นความคืบหน้า
+  // พักหน้าไว้ก่อน (ยังถูกหน้าล็อกอิน/ฉากเปิดบังอยู่) ถ้าไม่มีใครมาเปิดภายใน 9.5 วินาที เปิดเอง
+  function phPrepare() {
+    phLight.init();
+    if (phCalm()) { phSettle(); return; }
+    phHello.waiting = true;
+    phHello.arrived = false;
+    document.documentElement.classList.add('ph-pre');
+    phLight.set('e', 0.15);
+    phSetLine(0, 0);
+    clearTimeout(phHello.timer);
+    phHello.timer = setTimeout(phArriveIfWaiting, 9500);
+  }
+  function phSettle() {
+    clearTimeout(phHello.timer);
+    phHello.waiting = false;
+    phHello.arrived = true;
+    document.documentElement.classList.remove('ph-pre');
+    phLight.set('e', 1);
+    phSetLine(phProgress(), 0);
+  }
+  function phArriveIfWaiting() { if (phHello.waiting) phArrive(); }
+  function phArrive(from) {
+    if (!currentUser) return;
+    const line = phEl('#heroToday .ph-line');
+    phSettle();
+    phLight.init();
+    phFollowScroll();
+    // เปิดจากแจ้งเตือน/รีเฟรชแล้วหน้าเลื่อนลงไปอยู่ที่ใบงาน: ไม่มีอะไรให้เล่นบนจอ
+    if (isDeskLayout() || phCalm() || !line || scrollY > 200) return;
+    phLight.wake(9000);
+    phLight.to('e', 1.55, 700);
+    phStep(720, () => phLight.to('e', 1, 1900));
+    const wait = from ? 380 : 0;
+    const words = [...document.querySelectorAll('#heroToday .ph-w')];
+    const rise = (el, y, delay, ms = 620) => jtAnim(el, [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, delay: delay + wait, easing: PH_OUT, fill: 'backwards' });
+    // วัดตำแหน่งก่อนเริ่มเล่น (ระหว่างเล่น ตำแหน่งจะขยับ)
+    const last = words[words.length - 1].getBoundingClientRect(), head = phEl('#heroToday .ph-head').getBoundingClientRect();
+    const beside = [last.right + 10, head.top + head.height * 0.3], start = phMid(line, 0);
+    phBlurIn([phEl('#heroToday .ph-hi')], 60 + wait);
+    phBlurIn(words, 180 + wait, 150);
+    phBlurIn([phEl('#heroToday .ph-cap')], 900 + wait);
+    jtAnim(line, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 560 + wait, fill: 'backwards' });
+    rise(phEl('#phAsk > .relative'), 18, 640, 560);
+    [...document.querySelectorAll('#categoryCards > .glass-category-tile')].slice(0, 5).forEach((chip, i) => jtAnim(chip, [{ opacity: 0, transform: 'translateX(64px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 780 + wait + i * 80, easing: PH_OUT, fill: 'backwards' }));
+    jtAnim(phEl('#categoryCards .jt-pill'), [{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 860 + wait, fill: 'backwards' });
+    [phEl('#jobsHead'), ...[...document.getElementById('jobsList').children].slice(0, 2)].forEach((el, i) => rise(el, 34, 960 + i * 110));
+    rise(phEl('#mobileTabBar > div'), 90, 900);
+    if (!from) jtAnim(phEl('#appHero .ha'), [{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'backwards' });
+    const star = phEl('#heroToday .ph-star');
+    star.style.opacity = 0;
+    phHello.held = true; // เส้นรอประกายไฟมาถึงก่อน
+    phSetLine(0, 0);
+    phFly([
+      { to: beside, ms: from ? 1000 : 760, bend: from ? -0.42 : 0.3, hit: () => phRing(...beside) },
+      { to: start, ms: 520, bend: 0.2 }
+    ], { from: from || [innerWidth * 0.98, innerHeight * 0.74], size: 28, tail: 180, top: !!from }).then(() => {
+      star.style.opacity = '';
+      phHello.held = false;
+      phSetLine(phProgress(), 900);
+    });
+  }
+  // ต่อจากฉากเปิด: ชื่อระบบย่อไปอยู่บนหัวเว็บ ประกายไฟบินต่อไปที่คำทักทาย (ไม่ตัดฉาก) · คืนค่า false = ให้ฉากเปิดจางจบแบบเดิม
+  function phMorphFromIntro(intro, mark, big, finish) {
+    const title = phEl('#appHero h1'), name = title && title.querySelector('span');
+    if (!currentUser || isDeskLayout() || phCalm() || !phHello.waiting || !title.offsetWidth || scrollY > 40) return false;
+    const m = mark.getBoundingClientRect(), n = name.getBoundingClientRect(), spark = phMid(big.querySelector('svg'));
+    title.style.visibility = 'hidden';
+    big.style.visibility = 'hidden';
+    intro.style.background = 'transparent';
+    jtAnim(intro, [{ backgroundColor: '#05070C' }, { backgroundColor: 'rgba(5, 7, 12, 0)' }], { duration: 620, easing: 'ease-in-out' });
+    intro.querySelectorAll('.ji-glow, .ji-glow2, #jtIntroSkip').forEach(el => jtAnim(el, [{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 560, fill: 'forwards' }));
+    jtAnim(mark, [{ transform: 'none', opacity: 1 }, { transform: `translate(${n.left + n.width / 2 - m.left - m.width / 2}px, ${n.top + n.height / 2 - m.top - m.height / 2}px) scale(${n.width / m.width})`, opacity: 1 }], { duration: 680, easing: PH_IO, fill: 'forwards' });
+    phLight.set('e', 0.5);
+    phArrive(spark);
+    setTimeout(() => { title.style.visibility = ''; finish(0); }, 690);
+    return true;
+  }
+  // เข้าระบบแล้ว: withEntrance = หน้าล็อกอินเรียก phPrepare ไว้แล้ว และจะเรียก phArrive เองเมื่อเปิดหน้า
+  function phEnter(withEntrance) {
+    if (isDeskLayout()) return;
+    phLight.init();
+    phFollowScroll(); // ออกจากระบบหรือหมุนจอตอนเลื่อนลงอยู่: คำทักทายต้องไม่ค้างจาง
+    if (withEntrance) return;
+    if (window.jtIntroBusy && !phCalm()) { phPrepare(); jtIntroOnDone(phArriveIfWaiting); }
+    else { phSettle(); phLight.wake(4000); }
+  }
+  // หยุดทุกอย่างที่กำลังเล่น (ออกจากระบบ หรือสลับไปจอคอมกลางทาง)
+  function phStop() {
+    phHello.steps.forEach(clearTimeout);
+    phHello.steps.clear();
+    if (phFlyEnd) phFlyEnd();
+    document.querySelectorAll('.ph-ring').forEach(r => r.remove());
+    phSettle();
+    phLight.rest();
+    phHello.stats = null;
+    phHello.arrived = false;
+    const title = phEl('#appHero h1'), star = phEl('#heroToday .ph-star');
+    if (title) title.style.visibility = '';
+    if (star) star.style.opacity = '';
+  }
+
+  // 5) สถานะเปลี่ยน: ประกายไฟออกจากปุ่ม บินไปที่เลขบูธ แสงในใบงานเปลี่ยนสี แล้วเลขบูธสว่างวาบ
+  // คืนค่า false = เล่นไม่ได้ ให้ใช้แบบธรรมดา
+  // วัดตำแหน่งหลังจอวาดใบงานใหม่เสร็จหนึ่งเฟรม: วัดทันทีเบราว์เซอร์ต้องจัดหน้าทั้งรายการซ้ำ เครื่องช้าจะสะดุด
+  function phStatusSpark(slot, oldStatus, oldRail) {
+    const num = slot.querySelector('.jt-booth-num, .ph-nob'), rail = slot.querySelector('[data-rail]'), acts = slot.querySelector('.jt-actions');
+    if (!num || !rail || !acts || phCalm()) return false;
+    const next = rail.style.background;
+    if (oldRail) rail.style.background = oldRail;
+    requestAnimationFrame(() => setTimeout(() => {
+      rail.style.background = next;
+      if (slot.isConnected && currentUser && !isDeskLayout()) phSparkToCard(slot, num, rail, acts, oldStatus, oldRail);
+    }));
+    return true;
+  }
+  function phSparkToCard(slot, num, rail, acts, oldStatus, oldRail) {
+    const r = slot.getBoundingClientRect();
+    if (phCalm() || r.bottom < 60 || r.top > innerHeight - 90) { swapBadgeAndRail(slot, oldStatus, oldRail); return; } // อยู่นอกจอ
+    const done = !!slot.querySelector('.ph-card.is-done');
+    const from = phMid(acts, 0.2), to = phMid(num, 0.5, 0.55);
+    from[1] = Math.min(from[1], innerHeight - 96);
+    to[1] = Math.max(to[1], 40);
+    const next = rail.style.background;
+    if (oldRail) rail.style.background = oldRail;
+    const arrive = () => {
+      rail.style.background = next;
+      swapBadgeAndRail(slot, oldStatus, oldRail);
+      num.classList.add('ph-sweep');
+      const a = jtAnim(num, [{ backgroundPosition: '100% 0' }, { backgroundPosition: '0% 0' }], { duration: 900, easing: 'ease-out' });
+      const off = () => num.classList.remove('ph-sweep');
+      if (a) a.finished.then(off, off); else off();
+      phRing(to[0], to[1], done ? '#5BE3A6' : '#7FA8FF');
+    };
+    if (performance.now() < phHello.finaleUntil) { arrive(); return; } // ประกายไฟกำลังเล่นฉากปิดครบอยู่
+    phRing(...from);
+    phLight.wake(2600);
+    phLight.to('e', 1.25, 300);
+    phStep(420, () => phLight.to('e', 1, 1200));
+    // โค้งไปทางซ้ายได้ไม่เกินขอบจอ
+    const room = Math.max(0, (from[0] + to[0]) / 2 - 34) / Math.max(1, Math.abs(to[1] - from[1]));
+    const legs = [{ to, ms: 520, bend: -Math.min(0.3, room), hit: arrive }];
+    if (done) legs.push({ to: [innerWidth * 0.62, -40], ms: 460, bend: 0.22, s1: 0.6, ease: x => x * x });
+    phFly(legs, { from, size: 30, tail: 170 });
+  }
+
+  // 6) ใบงานบนมือถือ: แผ่นแก้วมีแสงสีสถานะส่องจากมุม เลขบูธตัวใหญ่
+  const phIcon = (d, w = 18, sw = 2) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const PH_ICONS = {
+    camera: phIcon('<path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="3.5"/>', 21, 1.8),
+    picture: phIcon('<path d="M3 4h18v16H3z"/><path d="m4 18 6-7 4 5 2.5-3 4 5"/><path d="M15.5 8.5v.01"/>', 21, 1.8),
+    send: phIcon('<path d="M12 19V5M5 12l7-7 7 7"/>', 18, 2.4),
+    clock: phIcon('<path d="M12 7v5.5l3.5 2"/><circle cx="12" cy="12" r="9"/>', 17),
+    chat: phIcon('<path d="M3 4h18v13H9l-5 4v-4H3z"/>', 24, 2.2)
+  };
+  // ความกว้างโดยประมาณของเลขบูธ (หน่วย em): ใช้ย่อเลขบูธยาวให้พอดีบรรทัดเดียว โดยไม่ต้องวัดบนจอ
+  function phBoothEm(text) {
+    let n = 0;
+    for (const c of String(text)) n += /[MW@]/i.test(c) ? 0.86 : /[.,:·]/.test(c) ? 0.27 : /[I1l]/.test(c) ? 0.5 : /[-\s]/.test(c) ? 0.38 : /[ัิ-ฺ็-๎]/.test(c) ? 0 : 0.63;
+    return Math.max(1.9, n);
+  }
+  // คำบอกวิธีปัดรับงาน โชว์เฉพาะใบแรกที่ปัดได้
+  let phHintSlot = null;
+  function phSwipeHint(list) {
+    const first = isDeskLayout() ? null : list.querySelector(':scope > .can-swipe[data-job-card]'); // ไม่นับสำเนาของใบที่กำลังเลื่อนออก
+    if (first === phHintSlot) return;
+    if (phHintSlot) phHintSlot.classList.remove('ph-hint');
+    if (first) first.classList.add('ph-hint');
+    phHintSlot = first;
+  }
+  function buildPhoneCardHtml(j, ctx) {
+    const isCancelled = j.status === 'ยกเลิกใบงาน', isDone = j.status === 'งานเสร็จแล้ว', isOpen = !isCancelled && !isDone;
+    const st = isDone ? 'done' : isCancelled ? 'cancel' : j.status === 'กำลังทำ' ? 'doing' : 'wait';
+    const late = isJobOverdue(j), hot = late && st === 'wait';
+    const id = jsArg(j.id), role = currentUser.role, label = escapeHtml(j.jobLabel);
+    const sched = formatThaiSchedule(j.scheduledDate, j.scheduledTime);
+    const isSched = j.category === 'งานนัดหมาย' && getScheduledEpoch(j) !== null, timerBase = getJobTimerBaseEpoch(j);
+    const rail = isCancelled ? 'var(--off)' : hot ? 'var(--late)' : { done: 'var(--done)', doing: 'var(--tint)', wait: 'var(--wait)' }[st];
+    const canSwipe = role === 'Electrical' && st === 'wait'; // ปัดขวา = รับงาน
+    const canType = role !== 'ผู้เยี่ยมชม';                    // ปัดซ้าย = พิมพ์แชท
+
+    const pics = (list, caption) => list && list.length ? `<div class="ph-pics" data-n="${Math.min(list.length, 6)}">${list.map((src, i) =>
+      `<img src="${safeMediaSrc(src)}" data-caption="${label} - ${caption} ${i + 1}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="cursor-pointer" />`).join('')}</div>` : '';
+
+    const notes = j.notes || [], reads = notes.length ? threadReaders(j.id) : null;
+    const chat = notes.map((n, i) => {
+      const me = n.sender === currentUser.name;
+      const img = n.image ? `<img src="${safeMediaSrc(n.image)}" data-caption="รูปในแชทใบงาน ${label} จาก ${escapeHtml(n.sender)}" loading="lazy" decoding="async" onclick="openLightboxFromEl(this)" class="ph-nimg cursor-pointer" />` : '';
+      const time = `<span class="ph-time">${escapeHtml(n.time)}</span>`, bubble = `<div class="ph-bub">${n.text ? `<div>${escapeHtml(n.text)}</div>` : ''}${img}</div>`;
+      return `<div class="ph-msg${me ? ' is-me' : ''}"><span class="ph-who">${escapeHtml(n.sender)} • ${escapeHtml(n.role)}</span><div class="ph-row">${me
+        ? `<span class="jt-rd-meta"><button type="button" class="jt-rd-n" data-rdpos="${i + 1}" onclick="openReaders(${id}, ${i + 1})">${readCountText(reads, i + 1, n.sender)}</button>${time}</span>${bubble}`
+        : `<img src="${safeImgSrc(n.avatar)}" alt="" class="ph-face" />${bubble}${time}`}</div></div>`;
+    }).join('');
+
+    const btn = (cls, fn, html) => `<button onclick="${fn}(${id})" class="jt-act ph-b ${cls}">${html}</button>`;
+    const photos = collectJobSharePhotos(j).length;
+    const share = btn('is-line', 'shareJobToLine', `<i class="ph-dot" aria-hidden="true"></i><span>${photos ? `แชร์รูปเข้า LINE <small>(${photos} รูป)</small>` : 'แชร์ LINE'}</span>`);
+    let acts = share, layout = 'one';
+    if (role === 'กลุ่ม Counter' && isOpen) {
+      layout = 'ctr';
+      acts = btn('is-white', 'sendFollowUpAlert', `ตามงาน (${Number(j.followUpCount) || 0})`) + btn('', 'openEditJobModal', 'แก้ไข') + btn('is-red', 'openCancelJobModal', 'ยกเลิกใบงาน') + share;
+    } else if (role === 'กลุ่ม Counter' && isCancelled) {
+      layout = 'two';
+      acts = btn('is-white', 'restoreCancelledJob', 'กู้คืนใบงาน') + share;
+    } else if (role === 'Electrical' && st === 'wait') {
+      layout = 'three';
+      acts = btn('is-go is-blue', 'acceptJob', 'รับใบงาน') + btn('', 'openCloseJobModal', 'ปิดงาน') + share;
+    } else if (role === 'Electrical' && isOpen) {
+      layout = 'two';
+      acts = btn('is-go is-green', 'openCloseJobModal', 'ปิดงาน') + share;
+    }
+
+    const pend = getNotePendingImages(j.id), used = isDone ? usedItemsText(j) : '', boothEm = phBoothEm(j.booth || '');
+    const boothAttrs = j.booth ? ` data-booth-history role="button" tabindex="0" title="ดูประวัติบูธ" onclick="event.stopPropagation(); openBoothHistory(${jsArg(j.booth)})"` : '';
+    return `
+      <div class="job-slot${canSwipe ? ' can-swipe' : ''}${canType ? ' can-swipe-left' : ''}">
+      ${canSwipe ? `<div class="swipe-reveal" aria-hidden="true"><b>${PH_SPARK}</b><span>ปล่อยเพื่อ<br>รับงาน</span></div>` : ''}
+      ${canType ? `<div class="swipe-reveal swipe-reveal-left" aria-hidden="true"><span>ปล่อยเพื่อ<br>พิมพ์แชท</span><b>${PH_ICONS.chat}</b></div>` : ''}
+      <article class="glass-ticket-card ph-card is-${st}${late ? ' is-late' : ''}${hot ? ' is-hot' : ''}">
+        <i class="ph-lamp" data-rail style="background: ${rail};"></i>
+        <div class="ph-id">
+          <div class="ph-booth${boothEm > 6.4 ? ' is-long' : ''}"${boothAttrs} style="--k: ${(1 / boothEm).toFixed(4)};">${j.booth
+            ? `<small>บูธ</small><span class="jt-booth-num">${escapeHtml(j.booth)}</span>`
+            : `<small>${escapeHtml(j.category)}</small><span class="ph-nob">ใบที่ ${Number(j.seqNumber) || ''}</span>`}</div>
+          <div class="ph-side">
+            <span data-st class="jt-st jt-st-${st}">${escapeHtml(j.status)}</span>
+            ${isOpen ? `<span data-timer-base="${Number(timerBase) || 0}" data-timer-is-sched="${isSched ? '1' : '0'}" class="ph-timer">${formatJobElapsedBadge(isSched, timerBase, ctx.now)}</span>` : ''}
+            ${late ? '<span class="jt-st jt-st-late is-late">ล่าช้าเกิน 30 นาที</span>' : ''}
+          </div>
+        </div>
+        <p class="ph-what">${escapeHtml(j.details)}</p>
+        ${sched ? `<div class="ph-when">${PH_ICONS.clock}นัด ${escapeHtml(sched)}</div>` : ''}
+        <div class="ph-meta">
+          <span><b class="ph-cat${j.category === 'งานเร่งด่วน' ? ' is-hot' : ''}">${escapeHtml(j.category)}</b> ${label}</span>
+          <span>แจ้งโดย <b>${escapeHtml(j.createdBy)}</b> ${phTime(j.createdAt)} น.</span>
+          ${j.acceptedBy && !isCancelled ? `<span>ผู้รับงาน: <b>${escapeHtml(j.acceptedBy)}</b></span>` : ''}
+          ${j.editedBy ? `<span>แก้ไขโดย ${escapeHtml(j.editedBy)} (${escapeHtml(j.editedTimeStr || '')})</span>` : ''}
+        </div>
+        ${jobDrawHtml(j)}
+        ${pics(j.images, 'รูปที่')}
+        ${isCancelled ? `<div class="jt-closebox is-cancel"><b>ยกเลิกใบงานโดย: ${escapeHtml(j.cancelledBy)} (${escapeHtml(j.cancelledTimeStr || '')} น.)</b><div>เหตุผลการยกเลิก: <b>${escapeHtml(j.cancelReason || '-')}</b></div></div>` : ''}
+        ${isDone ? `<div class="jt-closebox is-done"><b class="ph-by">${PH_SPARK}<span>ปิดงานโดย: ${escapeHtml(j.completedBy)}</span></b><div class="ph-cnote">หมายเหตุ: ${escapeHtml(j.closeNote || '-')}</div>${used
+          ? `<div class="job-used">${j.usedNone ? 'ไม่ได้ใช้ของ' : `<b class="used-k">ของที่ใช้:</b> ${escapeHtml(used)}`}</div>` : ''}${pics(j.closeImages, 'รูปปิดงานที่')}</div>` : ''}
+        <div class="ph-chat glass-chat-surface${notes.length ? '' : ' is-empty'}">
+          <div class="jt-note-head"><span>แชทในใบงานนี้ (${notes.length})</span></div>
+          ${notes.length ? `<div data-ticket-chat-id="${escapeHtml(j.id)}" class="overflow-y-auto smooth-scroll-box">${chat}</div>${readLineHtml(j.id, reads)}` : ''}
+          ${pend.length ? `<div class="jt-note-pending"><div class="ph-pend">${pend.map((src, i) =>
+            `<span><img src="${safeMediaSrc(src)}" alt="" />${pend.length > 1 ? `<button type="button" onclick="removeNotePendingImage(${id}, ${i})" aria-label="ลบรูปนี้">✕</button>` : ''}</span>`).join('')}</div>
+            <em>${pend.length > 1 ? `แนบ ${pend.length} รูปแล้ว` : 'แนบรูปในแชทใบงานนี้แล้ว'}</em><button onclick="clearNotePendingImage(${id})" class="ph-clr">✕ ${pend.length > 1 ? 'ลบทั้งหมด' : 'ลบรูป'}</button></div>` : ''}
+          ${canType ? `<div class="jt-note-bar ph-bar">
+            <label class="jt-icon-btn" title="ถ่ายรูปส่งในใบงาน">${PH_ICONS.camera}<span class="sr-only">ถ่ายรูป</span><input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleNoteImageSelect(event, ${id})" /></label>
+            <label class="jt-icon-btn" title="เลือกรูปส่งในใบงาน">${PH_ICONS.picture}<span class="sr-only">เลือกรูป</span><input type="file" accept="image/*" multiple class="hidden" onchange="handleNoteImageSelect(event, ${id})" /></label>
+            <input id="noteInput_${escapeHtml(j.id)}" type="text" onpaste="handleNotePaste(event, ${id})" onkeydown="if(event.key==='Enter') addPostSubmitNote(${id})" placeholder="พิมพ์ข้อความ..." class="glass-input" />
+            <button onclick="addPostSubmitNote(${id})" aria-label="ส่ง" class="ph-send"><i>${PH_ICONS.send}</i></button>
+          </div>` : ''}
+        </div>
+        <div class="jt-actions is-${layout}">${acts}</div>
+        ${canSwipe ? '<div class="jt-swipe-hint">ปัดการ์ดไปทางขวาเพื่อรับงานได้ →</div>' : ''}
+      </article>
+      </div>`;
+  }
+
+  // 7) ที่อยู่ของช่องค้นหาและปุ่มฮอลล์ 3D/เต็มจอ: มือถืออยู่ใกล้คำทักทาย จอคอมอยู่ที่เดิม (ย้ายชิ้นเดิม ไม่สร้างซ้ำ)
+  function phPlaceControls() {
+    const search = document.getElementById('searchInput').parentElement;
+    const hall = document.getElementById('btnHall3d'), full = document.getElementById('btnFullscreen');
+    const ask = document.getElementById('phAsk'), phone = !isDeskLayout();
+    if (phone === (search.parentElement === ask)) return;
+    if (phone) {
+      ask.append(search);
+      document.getElementById('phTools').append(hall, full);
+    } else {
+      document.getElementById('jobsHead').append(search);
+      document.getElementById('deskNewJobBtn').after(hall);
+      document.getElementById('btnResetJobs').before(full);
+    }
+  }
+  phPlaceControls();
+  // แตะช่องค้นหา: เลื่อนช่องขึ้นไปบนสุด ผลค้นหาจะได้ไม่จมอยู่หลังแป้นพิมพ์
+  document.getElementById('searchInput').addEventListener('focus', () => {
+    if (isDeskLayout()) return;
+    setTimeout(() => window.scrollTo({ top: document.getElementById('phAsk').getBoundingClientRect().top + scrollY - 10, behavior: JT_REDUCE ? 'auto' : 'smooth' }), 60);
+  });
+  // เลื่อนจอ: คำทักทายถอยจางไปอยู่กับที่ (เลื่อนลงแล้วจะทับแถวปุ่มข้างล่าง) แสงหรี่ลงให้อ่านใบงานชัด
+  let phScrollRaf = 0;
+  function phFollowScroll() {
+    const y = Math.max(0, scrollY), k = Math.min(1, y / 340), hello = phEl('#heroToday .ph-hello');
+    phLight.dim(1 - k * 0.62);
+    if (hello && !JT_REDUCE) {
+      hello.style.transform = y ? `scale(${(1 - k * 0.08).toFixed(3)})` : '';
+      hello.style.opacity = y ? Math.max(0, 1 - k * 1.1).toFixed(3) : '';
+    }
+    return y;
+  }
+  window.addEventListener('scroll', () => {
+    if (phScrollRaf || !currentUser || isDeskLayout()) return;
+    phScrollRaf = requestAnimationFrame(() => { phScrollRaf = 0; if (phFollowScroll() < 900) phLight.wake(500); });
+  }, { passive: true });
+
   // สลับระหว่างจอคอมกับจอเล็ก (หมุนแท็บเล็ต/ย่อหน้าต่าง): วาดส่วนของจอคอมให้ครบ
   function onDeskLayoutChange() {
+    phPlaceControls();
     if (!currentUser) return;
+    phStop();
+    phEnter(false);
     if (!isDeskLayout()) closeDeskComposer();
     if (deskOpenNode) deskOpenNode.classList.remove('is-open');
     deskOpenNode = null;
     syncChatOpenSpacing();
     syncDeskChrome();
+    renderGlassyStats();
     renderCategoryCards();
     scheduleRenderJobs(true);
   }
@@ -9090,7 +10100,7 @@
   // แถบเมนูล่าง (มือถือ)
   function scrollToJobsList() {
     if (isDeskLayout()) { showDeskJobs(); return; }
-    document.getElementById('jobsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('kpiSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function focusNewJobComposer() {
