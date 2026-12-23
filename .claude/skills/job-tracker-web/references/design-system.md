@@ -94,6 +94,9 @@ Everything else (`slate`, `white`, …) is stock Tailwind.
 
 Category colours per job come from `getCategoryColorStyle(job)` / `getBaseCategoryPalette(category)` in the script
 (left rail, badge, card tint). Extend those functions rather than hard-coding colours in a card.
+On phones every card has a filled label with the job type (`.ph-cat`: general = orange outline, urgent = red, extra =
+cyan, change = blue, appointment = yellow). The filter dots and the picked type in Counter's form use the same colours.
+Staff sort jobs by these colours, so a new look must keep all five.
 
 ### Typography
 

@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="636dc990def3" />
+  <meta name="jt-build" content="099144cef1ff" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -1499,6 +1499,9 @@
       .glass-category-tile > .bg-amber-500 { --c: var(--ph-doing); }
       .glass-category-tile > .bg-red-500, .glass-category-tile > .bg-rose-500 { --c: var(--ph-late); }
       .glass-category-tile > .bg-emerald-500 { --c: var(--ph-done); }
+      .glass-category-tile > .bg-cyan-500 { --c: #22D3EE; }
+      .glass-category-tile > .bg-blue-500 { --c: #3B82F6; }
+      .glass-category-tile > .bg-yellow-400 { --c: #FACC15; }
       #jobsHead { margin: 4px 2px 12px; }
       #jobsHead > .flex { width: 100%; justify-content: space-between; gap: 10px; }
       #listTitle { min-width: 0; font-size: 19px !important; font-weight: 600; letter-spacing: 0; color: var(--ph-text); }
@@ -1523,6 +1526,13 @@
       .ph-booth { flex: 1; min-width: 0; --sw: calc(min(100vw, 520px) - 214px); }
       .ph-booth[data-booth-history] { cursor: pointer; }
       .ph-booth small { display: block; font-size: 14px; font-weight: 500; line-height: 1.4; color: #E4ECFF; }
+      .ph-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 26px; margin-bottom: 2px; }
+      /* ป้ายประเภทงาน: สีเดียวกับปุ่มกรองและหน้าเดิม */
+      .ph-cat { flex: none; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 24px; white-space: nowrap; background: rgba(24, 12, 4, .6); color: #FFC48F; box-shadow: inset 0 0 0 1px rgba(251, 146, 60, .65); }
+      .ph-cat.is-urgent { background: #DC2626; color: #fff; }
+      .ph-cat.is-add { background: #22D3EE; color: #04222A; }
+      .ph-cat.is-fix { background: #2563EB; color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .34); }
+      .ph-cat.is-appt { background: #FACC15; color: #2B2100; }
       .ph-booth .jt-booth-num, .ph-nob { display: inline-block; font-weight: 600; font-size: max(20px, min(52px, calc(var(--sw) * var(--k)))); line-height: 1.12; letter-spacing: 0; white-space: nowrap; color: #fff; font-family: inherit; }
       /* เลขบูธย่อตามที่ว่างจริงข้างป้ายสถานะ (เครื่องเก่าที่ไม่รู้จัก cqw ใช้ค่าประมาณ --sw) */
       @supports (width: 1cqw) { .ph-booth { container-type: inline-size; } .ph-booth .jt-booth-num, .ph-nob { font-size: max(20px, min(52px, calc(99cqw * var(--k)))); } }
@@ -1546,7 +1556,6 @@
       .ph-meta { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 7px 0 13px; font-size: 13.5px; line-height: 1.65; color: var(--ph-muted); }
       .ph-meta > span { overflow-wrap: anywhere; }
       .ph-meta b { font-weight: 500; color: #D5DEF5; }
-      .ph-meta b.is-hot { color: #FF9C80; }
       .ph-card .jt-draw { min-height: 56px; max-width: none; margin: 0 0 13px; padding: 6px 17px 6px 7px; gap: 11px; border: 1px solid rgba(110, 163, 255, .34); border-radius: 18px; background: rgba(59, 134, 255, .13); color: #DCE8FF; box-shadow: none; }
       .ph-card .jt-draw > i { width: 42px; height: 42px; border-radius: 13px; background: #1D5FE0; color: #fff; }
       .ph-card .jt-draw b { font-size: 15px; font-weight: 500; line-height: 1.45; color: #fff; }
@@ -1688,7 +1697,12 @@
       #modeSeg button.text-tint-700 { color: #fff !important; }
       #categoryPillsContainer > button { min-height: 44px; border: 1px solid var(--ph-edge) !important; background: rgba(255, 255, 255, .06) !important; color: #DCE6FF !important; font-size: 14.5px; font-weight: 500; }
       #categoryPillsContainer > button.is-sel { border-color: #EAF0FF !important; background: #EAF0FF !important; color: #0A1020 !important; font-weight: 600; }
-      #categoryPillsContainer > button.is-sel > :first-child:not(:only-child) { background: #1D5FE0; }
+      #categoryPillsContainer > button.is-sel > :first-child:not(:only-child) { background: currentColor; }
+      #categoryPillsContainer > .is-sel.bg-orange-600 { border-color: #C2410C !important; background: #C2410C !important; color: #fff !important; }
+      #categoryPillsContainer > .is-sel.bg-red-600 { border-color: #DC2626 !important; background: #DC2626 !important; color: #fff !important; }
+      #categoryPillsContainer > .is-sel.bg-cyan-600 { border-color: #22D3EE !important; background: #22D3EE !important; color: #04222A !important; }
+      #categoryPillsContainer > .is-sel.bg-blue-600 { border-color: #2563EB !important; background: #2563EB !important; color: #fff !important; }
+      #categoryPillsContainer > .is-sel.bg-yellow-400 { border-color: #FACC15 !important; background: #FACC15 !important; color: #2B2100 !important; }
       #pasteLineBtn { min-height: 44px; border: 1px solid var(--ph-edge); background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 14px; font-weight: 500; box-shadow: none; }
       #submitJobBtn { min-height: 54px; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-size: 17px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 26px rgba(29, 95, 224, .45); }
       #newPhotoAttachmentBox { border-color: rgba(110, 163, 255, .4); border-radius: 20px; background: rgba(255, 255, 255, .05); }
@@ -10065,6 +10079,8 @@
       acts = btn('is-go is-green', 'openCloseJobModal', 'ปิดงาน') + share;
     }
 
+    const catKey = { 'งานเร่งด่วน': ' is-urgent', 'งานเพิ่มเติม': ' is-add', 'งานแก้ไข': ' is-fix', 'งานนัดหมาย': ' is-appt' }[j.category] || '';
+    const cat = j.category ? `<b class="ph-cat${catKey}">${escapeHtml(j.category)}</b>` : '';
     const pend = getNotePendingImages(j.id), used = isDone ? usedItemsText(j) : '', boothEm = phBoothEm(j.booth || `ใบที่ ${Number(j.seqNumber) || ''}`);
     const boothAttrs = j.booth ? ` data-booth-history role="button" tabindex="0" title="ดูประวัติบูธ" onclick="event.stopPropagation(); openBoothHistory(${jsArg(j.booth)})"` : '';
     return `
@@ -10075,8 +10091,8 @@
         <i class="ph-lamp" data-rail style="background: ${rail};"></i>
         <div class="ph-id">
           <div class="ph-booth${boothEm > 5.7 ? ' is-long' : ''}"${boothAttrs} style="--k: ${(1 / boothEm).toFixed(4)};">${j.booth
-            ? `<small>บูธ</small><span class="jt-booth-num">${escapeHtml(j.booth)}</span>`
-            : `<small>${escapeHtml(j.category)}</small><span class="ph-nob">ใบที่ ${Number(j.seqNumber) || ''}</span>`}</div>
+            ? `<div class="ph-top"><small>บูธ</small>${cat}</div><span class="jt-booth-num">${escapeHtml(j.booth)}</span>`
+            : `<div class="ph-top">${cat}</div><span class="ph-nob">ใบที่ ${Number(j.seqNumber) || ''}</span>`}</div>
           <div class="ph-side">
             <span data-st class="jt-st jt-st-${st}">${escapeHtml(j.status)}</span>
             ${isOpen ? `<span data-timer-base="${Number(timerBase) || 0}" data-timer-is-sched="${isSched ? '1' : '0'}" class="ph-timer">${formatJobElapsedBadge(isSched, timerBase, ctx.now)}</span>` : ''}
@@ -10086,7 +10102,7 @@
         <p class="ph-what">${escapeHtml(j.details)}</p>
         ${sched ? `<div class="ph-when">${PH_ICONS.clock}นัด ${escapeHtml(sched)}</div>` : ''}
         <div class="ph-meta">
-          <span><b class="ph-cat${j.category === 'งานเร่งด่วน' ? ' is-hot' : ''}">${escapeHtml(j.category)}</b> ${label}</span>
+          <span>${label}</span>
           <span>แจ้งโดย <b>${escapeHtml(j.createdBy)}</b> ${phTime(j.createdAt)} น.</span>
           ${j.acceptedBy && !isCancelled ? `<span>ผู้รับงาน: <b>${escapeHtml(j.acceptedBy)}</b></span>` : ''}
           ${j.editedBy ? `<span>แก้ไขโดย ${escapeHtml(j.editedBy)} (${escapeHtml(j.editedTimeStr || '')})</span>` : ''}

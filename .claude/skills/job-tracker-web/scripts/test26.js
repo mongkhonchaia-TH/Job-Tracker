@@ -167,6 +167,32 @@ const DOING = { status: 'กำลังทำ', acceptedBy: 'ช่างหน
 
   }
   await Promise.all([cards(), motion()]);
+  // ---------- 7) every job type has its own colour on the card, the same as its filter chip ----------
+  for (const w of [320, 360]) {
+    const TYPES = ['งานทั่วไป', 'งานเร่งด่วน', 'งานเพิ่มเติม', 'งานแก้ไข', 'งานนัดหมาย'], when = { scheduledDate: '2099-12-31', scheduledTime: '10:30' };
+    const m6 = mockWith([...TYPES.map((category, i) => ['HA' + (11 + i), 9 - i, { category, ...(i === 4 ? when : {}) }]), ...TYPES.map((category, i) => ['MW0' + i, 60 + i, { category, ...(i === 4 ? day(-130) : {}) }]), ['N1', 40, { booth: '', category: 'งานเพิ่มเติม' }], ['K1', 41, { ...DOING, category: 'งานแก้ไข' }], ['K2', 42, { ...DONE, category: 'งานนัดหมาย', ...when }]]);
+    const H = await open(m6, 'H' + w, 'มายด์', 'กลุ่ม Counter', { size: { width: w, height: 740 } }); await still(H);
+    await H.evaluate(() => document.querySelectorAll('.job-slot, .glass-ticket-card, [data-job-card]').forEach(e => { e.style.contentVisibility = 'visible'; }));
+    const t = await H.evaluate(async (TYPES) => {
+      const rgb = (c) => c.match(/[\d.]+/g).map(Number), hue = ([r, g, b]) => { const M = Math.max(r, g, b), d = M - Math.min(r, g, b); return d < 30 ? null : Math.round(((M === r ? (g - b) / d + 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60) % 360); };
+      const strong = (e) => { const s = getComputedStyle(e), b = rgb(s.backgroundColor); return (b[3] ?? 1) > .6 ? b : rgb(s.color); }; // filled label, or a soft one with coloured text
+      const cards = jobs.map(j => { const c = document.querySelector(`[data-job-card="${j.id}"]`), e = c.querySelector('.ph-cat'); if (!e) return { type: j.category }; const r = e.getBoundingClientRect(), side = c.querySelector('.ph-side').getBoundingClientRect(), num = c.querySelector('.jt-booth-num, .ph-nob').getBoundingClientRect(); return { type: j.category, says: e.textContent, once: c.innerText.split(j.category).length === 2, hue: hue(strong(e)), clear: (r.right <= side.left || [...c.querySelector('.ph-side').children].every(k => { const q = k.getBoundingClientRect(); return q.left >= r.right || q.top >= r.bottom; })) && r.bottom <= num.top + 6 && r.left >= 0 && e.scrollWidth <= e.clientWidth + 1 }; });
+      const chip = Object.fromEntries([...document.querySelectorAll('.glass-category-tile')].map(b => [TYPES.find(t => b.textContent.includes(t)), b.querySelector('span')]).filter(x => x[0]).map(([t, d]) => [t, hue(rgb(getComputedStyle(d).backgroundColor))]));
+      const form = {}; // Counter's form: the chosen type fills its button with the same colour
+      for (const k of TYPES) { selectNewJobCategory(k); await new Promise(r => setTimeout(r, 350)); form[k] = hue(strong([...document.querySelectorAll('#categoryPillsContainer > button')].find(b => b.textContent.trim() === k))); }
+      return { cards, chip, form };
+    }, TYPES);
+    const by = Object.fromEntries(TYPES.map(k => [k, [...new Set(t.cards.filter(c => c.type === k).map(c => c.hue))]])), hues = TYPES.map(k => by[k][0]);
+    const near = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+    record(`${w} px: every job type has its own colour, also without a booth, in progress and closed`, t.cards.length === 13 && t.cards.every(c => c.says === c.type && c.once && c.clear && typeof c.hue === 'number') && TYPES.every(k => by[k].length === 1) && hues.every((h, i) => hues.every((g, k) => i === k || near(h, g) >= 15)), J([by, t.cards.length, t.cards.filter(c => !c.clear || !c.once || c.says !== c.type || typeof c.hue !== 'number')]));
+    record(`${w} px: the label has the colour of its filter chip`, Object.keys(t.chip).length === 4 && Object.entries(t.chip).every(([k, h]) => near(h, by[k][0]) <= 20), J([t.chip, by]));
+    record(`${w} px: choosing a type in Counter's form shows that colour`, TYPES.every(k => typeof t.form[k] === 'number' && near(t.form[k], by[k][0]) <= 20), J(t.form));
+    const dull = await H.evaluate((TYPES) => { const lum = (c) => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; }, bad = [];
+      const check = (e, what) => { const s = getComputedStyle(e), n = (c) => c.match(/[\d.]+/g).map(Number), b = n(s.backgroundColor), a = b[3] ?? 1, back = [0, 1, 2].map(i => b[i] * a + [122, 90, 30][i] * (1 - a)), x = lum(n(s.color).slice(0, 3)), y = lum(back), k = (Math.max(x, y) + .05) / (Math.min(x, y) + .05); if (k < 4.5) bad.push(what + ' ' + k.toFixed(1)); };
+      document.querySelectorAll('.ph-cat').forEach(e => check(e, e.textContent)); return bad; }, TYPES);
+    record(`${w} px: every type label is easy to read`, !dull.length, J(dull));
+    await H.context().close();
+  }
   record('no page errors', errors.length === 0, errors.slice(0, 4).join(' | '));
   await browser.close();
   const ok = results.filter(r => r.ok).length;
