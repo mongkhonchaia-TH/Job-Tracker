@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="099144cef1ff" />
+  <meta name="jt-build" content="ce5621eb38d3" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -390,6 +390,14 @@
     .used-chips button.r { border-color: rgba(220,38,38,.35); color: #B91C1C; }
     .used-chips button.b { border-color: rgba(37,99,235,.35); color: #1D4ED8; }
     .used-chips button.g { border-color: rgba(5,150,105,.35); color: #047857; }
+    .used-chips button.r.is-on { background: #B91C1C; border-color: #B91C1C; color: #fff; }
+    .used-ask { position: relative; flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin: 2px 0 4px; padding: 0 10px 10px; scroll-margin: 16px 0 112px; border-radius: 14px; background: #FEF2F2; border: 1px solid rgba(220,38,38,.35); }
+    .used-ask[hidden] { display: none; }
+    .used-ask span { grid-column: 1 / -1; padding-right: 40px; font-size: 13.5px; font-weight: 700; line-height: 44px; color: #7F1D1D; }
+    .used-box .used-chips .used-ask button { min-height: 46px; font-size: 15px; font-weight: 700; border-radius: 12px; color: #fff; border: 0; }
+    .used-box .used-chips .used-ask button.pw { background: #B91C1C; }
+    .used-box .used-chips .used-ask button.lt { background: #92600A; }
+    .used-box .used-chips .used-ask button.x { position: absolute; top: 0; right: 2px; width: 44px; min-height: 44px; padding: 0; background: none; color: #7F1D1D; font-size: 16px; }
     .used-other { display: flex; gap: 6px; margin-top: 8px; }
     .used-other input { flex: 1; min-width: 0; }
     .used-none { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: #475569; }
@@ -573,6 +581,8 @@
     .jt-line-st { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--on-night-muted); }
     .jt-line-st.is-ok { color: #3DDC97; }
     .jt-line-st.is-err { color: #FF9A9A; }
+    /* แจ้งเตือนที่ต้องกดรับ (มีเสียงดังวนจนกว่าจะกด) อยู่บนสุดเสมอ แม้เปิดรูปหรือหน้าต่างอื่นค้างไว้ */
+    #persistentAlertModal { z-index: 80; }
     .jt-hand { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: #05070D; color: #fff; text-align: center; }
     .jt-hand-box { width: 100%; max-width: 360px; }
     .jt-hand-ic { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; background: rgba(255,255,255,.08); color: #9AA4B2; }
@@ -1792,8 +1802,17 @@
       .used-lbl { font-size: 13px; color: var(--ph-soft); }
       .used-none { min-height: 44px; margin-top: 4px; color: var(--ph-soft); }
       [id$="Modal"] .used-chips button { min-height: 42px; }
+      .used-ask { margin: 4px 0 6px; border-color: rgba(255, 138, 107, .5); border-radius: 18px; background: rgba(255, 91, 46, .12); }
+      .used-ask span { font-size: 15px; font-weight: 600; color: var(--ph-text); }
+      .used-box .used-chips .used-ask button { min-height: 50px; font-size: 16.5px; border-radius: 14px; }
+      .used-box .used-chips .used-ask button.x { min-height: 44px; color: var(--ph-soft); }
       /* ปุ่มยืนยันติดขอบล่างเสมอ ไม่ต้องเลื่อนหา */
       :is(#closeJobModal, #editJobModal) > .glass-panel > .justify-end { position: sticky; bottom: 0; z-index: 2; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom, 0px)); padding: 22px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border: 0; background: linear-gradient(rgba(11, 16, 28, 0), #0B101C 20px); }
+      /* แท็บเล็ต: กล่องเลื่อนในตัวเอง ปุ่มยืนยันจึงติดขอบล่างของกล่อง (เดิมมีเนื้อหาโผล่ใต้ปุ่ม และมุมล่างของกล่องขาด) */
+      @media (min-width: 640px) {
+        :is(#closeJobModal, #editJobModal) > .glass-panel { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+        :is(#closeJobModal, #editJobModal) > .glass-panel > .justify-end { margin-bottom: 0; }
+      }
       #closeUsedNone { accent-color: #3B86FF; }
       /* สรุป + ประวัติบูธ: แถวบนพอดีจอ ปุ่มล่างสองช่อง ส่ง LINE เป็นปุ่มหลัก */
       #summaryModal .justify-between > .items-center { width: 100%; }
@@ -2609,7 +2628,7 @@
 
       <div class="p-3.5 rounded-xl bg-white space-y-2">
         <div class="font-semibold">4. สีใบงานตามหมวด</div>
-        <p class="text-[11px] theme-muted">เกิน 30 นาที: แบ่ง 2 สี 50/50 (สีหมวด + สีแดง) และมีกรอบแดงรอบใบงาน</p>
+        <p class="text-[11px] theme-muted">ใบงานใช้สีตามหมวดงาน ถ้าเกิน 30 นาทีจะขึ้นป้าย “ล่าช้า” และมีสีแดงที่ขอบใบงาน</p>
       </div>
 
       <div class="p-3.5 rounded-xl bg-white space-y-2">
@@ -2742,6 +2761,7 @@
   // แชทที่กำลังอัปโหลดรูป/บันทึกลงฐานข้อมูลอยู่ (ปุ่ม "โหลดใหม่" รอให้เสร็จก่อน)
   let chatSendsInFlight = 0;
   const jobWriteQueues = new Map();
+  const ownJobRevs = new Map(); // ใบงาน -> เวลาแก้ไขที่เครื่องนี้เพิ่งส่งไปบันทึก (จำเสียงสะท้อนของตัวเองได้)
   const followUpCooldowns = new Map();
   const incompleteJobIds = new Set();   // ใบงานที่ในเครื่องยังไม่มีรูปครบ (รับมาแบบย่อ) ต้องโหลดเต็มอีกครั้ง
   const incompleteChatIds = new Set();  // ข้อความแชทที่ยังไม่มีรูป ต้องโหลดเต็มอีกครั้ง
@@ -2757,7 +2777,13 @@
   let lastChatFullCheckAt = 0;
   const recentJobArrivals = new Map();
   const recentChatArrivals = new Map();
+  // ของคนอื่น (ควรเตือน) ไหม: ยังไม่ได้เข้าสู่ระบบ = ไม่เตือน ไม่ให้รายละเอียดงานไปขึ้นหรือดังที่หน้าล็อกอิน
+  function isFromOthers(name) { return Boolean(currentUser) && name !== currentUser.name; }
   function noteLiveArrival(map, id) { if (id) map.set(id, Date.now()); }
+  // ปล่อยเครื่องหมาย "กำลังบันทึก" ของคำสั่งนี้ (มีคำสั่งใหม่กว่ากำลังบันทึกใบเดียวกันอยู่ = ไม่แตะ)
+  function releasePendingWrite(jobId, stamp, ms) {
+    setTimeout(() => { if (pendingWriteOps.get(jobId) === stamp) pendingWriteOps.delete(jobId); }, ms);
+  }
   function isRecentLiveArrival(map, id, now = Date.now()) {
     const t = map.get(id);
     if (!t) return false;
@@ -2924,6 +2950,13 @@
     return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  let photoWaitingToldAt = 0;
+  function tellPhotoWaiting() {
+    if (Date.now() - photoWaitingToldAt < 20000) return; // ส่งหลายรูปพร้อมกัน บอกครั้งเดียว
+    photoWaitingToldAt = Date.now();
+    showToast('สัญญาณไม่ดี กำลังลองส่งรูปให้ใหม่', 'รูปยังไม่ถึงระบบ อย่าเพิ่งปิดหน้านี้');
+  }
+
   // คืนลิงก์ไฟล์ใน Storage หรือคืนรูปเดิม (data:) ถ้าอัปโหลดไม่ได้
   // together: ขนาดรวมของรูปที่ส่งพร้อมกัน (ไบต์)
   function uploadMediaDataUrl(dataUrl, folder = 'media', together = 0) {
@@ -2942,10 +2975,17 @@
         }
         const path = folder === 'avatars' ? `avatars/${name}.${ext}` : `media/${getTodayLocalISO()}/${name}.${ext}`;
         const bucket = sb.storage.from(MEDIA_BUCKET);
-        const res = await Promise.race([
-          bucket.upload(path, bytes, { contentType: mime, cacheControl: '31536000', upsert: false }),
-          new Promise(r => setTimeout(() => r(null), mediaUploadLimitMs(Math.max(together, bytes.length))))
-        ]);
+        // สัญญาณหลุด (ไม่มีรหัสตอบกลับ): ลองส่งใหม่เองจนครบเวลา ไม่งั้นรูปทั้งรูปจะไปอยู่ในฐานข้อมูล
+        const limitMs = mediaUploadLimitMs(Math.max(together, bytes.length)), endsAt = Date.now() + limitMs;
+        const upload = async () => {
+          for (let cuts = 1; ; cuts++) {
+            const r = await bucket.upload(path, bytes, { contentType: mime, cacheControl: '31536000', upsert: false });
+            if (!r.error || r.error.statusCode || r.error.status || Date.now() + 1500 > endsAt) return r;
+            if (cuts === 2) tellPhotoWaiting();
+            await new Promise(ok => setTimeout(ok, 1500));
+          }
+        };
+        const res = await Promise.race([upload(), new Promise(r => setTimeout(() => r(null), limitMs))]);
         if (!res) return dataUrl;
         if (res.error) {
           const code = String(res.error.statusCode || res.error.status || '');
@@ -2970,7 +3010,8 @@
     })();
     mediaUploadMemo.set(dataUrl, task);
     // เก็บผลไว้สักพักให้การบันทึกที่ลองใหม่ใช้ลิงก์เดิม แล้วปล่อยหน่วยความจำ
-    task.then(() => setTimeout(() => { if (mediaUploadMemo.get(dataUrl) === task) mediaUploadMemo.delete(dataUrl); }, 120000));
+    // ส่งไม่สำเร็จไม่ต้องจำ: ครั้งหน้าจะได้ลองส่งใหม่
+    task.then((url) => setTimeout(() => { if (mediaUploadMemo.get(dataUrl) === task) mediaUploadMemo.delete(dataUrl); }, url === dataUrl ? 0 : 120000));
     return task;
   }
 
@@ -3021,6 +3062,18 @@
     }));
     return urlMap;
   }
+
+  // เหมือน uploadMediaMap แต่แยกผล: links = ส่งเป็นไฟล์แล้ว, inline = ส่งไม่ได้ (ใช้เฉพาะตอนบันทึก รูปเต็มยังเก็บไว้ลองส่งใหม่)
+  async function sendMedia(mediaMap, sent, atLeast = 0) {
+    const got = await uploadMediaMap(mediaMap, atLeast);
+    for (const v of mediaMap.keys()) {
+      const url = got.get(v) || v;
+      (isLocalImageData(url) ? sent.inline : sent.links).set(v, url);
+      if (!isLocalImageData(url)) sent.inline.delete(v);
+    }
+    return sent;
+  }
+  const newSent = () => ({ links: new Map(), inline: new Map() });
 
   // หลังรีเซ็ต: ลบโฟลเดอร์รูปรายวันที่เก่ากว่า MEDIA_KEEP_DAYS (ทำเบื้องหลัง ไม่สำเร็จก็ไม่กระทบอะไร)
   async function cleanupOldMediaFiles() {
@@ -3530,7 +3583,7 @@
 
       const lastNotified = lastLeaveAlertAt.get(key) || 0;
       const cooldownMs = explicitLogout ? 8000 : 10 * 60 * 1000;
-      if (now - lastNotified > cooldownMs) {
+      if (currentUser && now - lastNotified > cooldownMs) {
         lastLeaveAlertAt.set(key, now);
         showToast(`🔴 ${name} ออกจากระบบแล้ว`, 'ออฟไลน์จากระบบ');
         playPresenceSound('leave');
@@ -3610,19 +3663,22 @@
     return job.createdAt || Date.now();
   }
 
+  // 45 นาที / 3 ชม. 19 นาที / 1 วัน 2 ชม. (ไม่ใช้ "น." เพราะหมายถึงเวลานาฬิกา)
+  function minutesText(mins) {
+    if (mins < 60) return `${mins} นาที`;
+    const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+    return (d ? [`${d} วัน`, h && `${h} ชม.`] : [`${h} ชม.`, m && `${m} นาที`]).filter(Boolean).join(' ').replace(/ /g, '\u00a0');
+  }
+  // ช่องแคบในรายการบนจอคอม: หน่วยเดียว (45 นาที / 21 ชม. / 2 วัน)
+  function shortAge(mins) { return mins < 60 ? `${mins} นาที` : mins < 1440 ? `${Math.floor(mins / 60)} ชม.` : `${Math.floor(mins / 1440)} วัน`; }
   function formatJobElapsedBadge(isSched, baseEpoch, now = Date.now()) {
     const diffMs = now - baseEpoch;
     if (isSched && diffMs < 0) {
       const minsUntil = Math.ceil(Math.abs(diffMs) / 60000);
-      if (minsUntil >= 60) {
-        const hrs = Math.floor(minsUntil / 60);
-        const rem = minsUntil % 60;
-        return `อีก\u00a0${hrs}\u00a0ชม.${rem > 0 ? `\u00a0${rem}\u00a0น.` : ''} ถึงเวลานัด`;
-      }
-      return `อีก ${minsUntil} นาทีถึงเวลานัด`;
+      return minsUntil >= 60 ? `อีก\u00a0${minutesText(minsUntil)} ถึงเวลานัด` : `อีก ${minsUntil} นาทีถึงเวลานัด`;
     }
     const mins = Math.max(0, Math.floor(diffMs / 60000));
-    return isSched ? `เลยเวลานัด ${mins} นาที` : `${mins} นาทีที่แล้ว`;
+    return isSched ? `เลยเวลานัด ${minutesText(mins)}` : `${minutesText(mins)}ที่แล้ว`.replace('.ที่', '.\u00a0ที่');
   }
 
   // ==================== SUPABASE INITIALIZATION & SELF-HEALING REALTIME ====================
@@ -3752,6 +3808,28 @@
     await loadAllData();
   }
 
+  // สัญญาณหลุดหรือเซิร์ฟเวอร์ไม่ว่างชั่วคราว (ลองใหม่ได้) ต่างจากฐานข้อมูลปฏิเสธจริงซึ่งมีรหัสบอกเหตุผล
+  function isPassingError(err) { return !err?.code || /^(PGRST00\d|08|53|57)/.test(String(err.code)); }
+
+  // ใบงานใหม่/แชท: สัญญาณหลุดให้ลองส่งต่อไปเองจนครบเวลา (เดิมลอง 3 ครั้งใน 2 วินาทีแล้วเลิก) ฐานข้อมูลปฏิเสธจริงหยุดทันที
+  let SAVE_WAIT_MS = 90000;
+  // prepare = อัปโหลดรูปที่ยังไม่ได้ส่ง (ทำใหม่ทุกรอบ), insert = บันทึก / มีการรีเซ็ตระหว่างนั้น: ของเก่าไม่บันทึกและไม่เตือน (dropped)
+  async function saveWithPatience(record, prepare, insert, onWaiting) {
+    const dropped = async () => {
+      while (isResettingInProgress) await new Promise(r => setTimeout(r, 250)); // เครื่องที่กดรีเซ็ต: รอผลก่อน (ใส่รหัสผิด = ไม่ได้รีเซ็ต)
+      return isRecordBeforeReset(record);
+    };
+    let until = 0;
+    for (let told = false; ; told = true) {
+      try { await prepare(); } catch (e) { console.warn('prepare failed:', e); }
+      if (!until) until = Date.now() + SAVE_WAIT_MS;
+      const res = await withDbRetry(async () => ((await dropped()) ? { dropped: true } : insert()));
+      if (!res?.error || !isPassingError(res.error) || Date.now() > until) return res;
+      if (!told) onWaiting();
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+
   async function withDbRetry(operationFn, maxAttempts = 3) {
     let lastError = null;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -3789,6 +3867,16 @@
   const BUS_TOPIC = 'jt-instant-bus';
   let channelSetupChain = Promise.resolve();
   let busSubscribedAt = 0;
+
+  // เซิร์ฟเวอร์ไม่รับคำขอเข้าช่องบนการเชื่อมต่อนี้แล้ว (ขอถี่เกินไป): หยุดขอซ้ำ แล้วรอบหน้าเปิดการเชื่อมต่อใหม่
+  let realtimeSocketRefused = false;
+  function socketState() { try { return sb.realtime.connectionState(); } catch (e) { return 'closed'; } }
+  function noteRealtimeRefusal(ch, err) {
+    if (!/RateLimit|too many/i.test(String(err?.message || ''))) return false;
+    realtimeSocketRefused = true;
+    try { ch.channelAdapter.rejoinTimer.reset(); } catch (e) {}
+    return true;
+  }
 
   function forceDetachChannel(ch) {
     if (!ch || !sb) return;
@@ -3856,6 +3944,16 @@
         .filter(c => c.topic === `realtime:${BUS_TOPIC}`)
         .forEach(forceDetachChannel);
     } catch (e) {}
+    if (realtimeSocketRefused) {
+      realtimeSocketRefused = false;
+      // ต้องปิดสนิทก่อน: ถ้าสั่งต่อใหม่ตอนกำลังปิด ไลบรารีจะไม่ต่อให้ และถ้าไม่รอให้คำสั่งปิดจบ มันจะไปหยุดสัญญาณชีพของการเชื่อมต่อใหม่
+      try { await Promise.race([Promise.resolve(sb.realtime.disconnect()).catch(() => {}), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
+      for (let i = 0; i < 30 && socketState() !== 'closed'; i++) await new Promise(r => setTimeout(r, 100));
+      if (!sb || myEpoch !== channelEpoch) return;
+    }
+    // ระหว่างเน็ตหลุด ไลบรารีเก็บคำขอเข้าช่องของทุกรอบที่ลองใหม่ไว้ แล้วส่งพร้อมกันหมดตอนเน็ตกลับมา
+    // จนเซิร์ฟเวอร์ปิดกั้น ("Too many joins on this socket"): ช่องเก่าถอดไปหมดแล้ว ทิ้งของที่ค้างได้
+    try { if (!sb.realtime.isConnected()) sb.realtime.sendBuffer.length = 0; } catch (e) {}
 
     const presenceKey = `${currentUser?.id || 'guest'}_${myEpoch}`;
 
@@ -3921,7 +4019,7 @@
           renderGlassyStats();
           renderCategoryCards();
           scheduleRenderJobs(true);
-          if (incoming.createdBy !== currentUser?.name && !markEventProcessed('new_' + incoming.id)) {
+          if (isFromOthers(incoming.createdBy) && !markEventProcessed('new_' + incoming.id)) {
             const schedInfo = incoming.category === 'งานนัดหมาย' ? ` (${formatThaiSchedule(incoming.scheduledDate, incoming.scheduledTime)})` : '';
             showToast(`ใบงานใหม่: ${incoming.jobLabel} (${incoming.category})`, `${incoming.details}${schedInfo}`);
             triggerSoundAndVoice(`มีใบงานใหม่ ${incoming.jobLabel} บูธ ${incoming.booth || 'ไม่ระบุ'} ${incoming.details}`);
@@ -3971,7 +4069,7 @@
         const actor = payload?.actor || '';
         const actionType = payload?.actionType || '';
         const evtId = payload?.evtId || '';
-        if (actor && actor !== currentUser?.name && !markEventProcessed(evtId)) {
+        if (actor && isFromOthers(actor) && !markEventProcessed(evtId)) {
           if (actionType === 'accept') {
             showToast(`รับใบงานแล้ว: ${updated.jobLabel}`, `ผู้รับงาน: ${updated.acceptedBy}`);
             playConfiguredSound();
@@ -4037,9 +4135,9 @@
             if (!isChatExpanded) {
               unreadChatCount++;
               updateChatBadge();
-              if (!sameBurst) showToast(`${m.sender} (${m.role})`, m.text || 'ส่งรูปภาพ');
+              if (!sameBurst && currentUser) showToast(`${m.sender} (${m.role})`, m.text || 'ส่งรูปภาพ');
             }
-            if (!sameBurst) playConfiguredSound();
+            if (!sameBurst && currentUser) playConfiguredSound();
           }
         }
         if (hasHeavy) {
@@ -4068,7 +4166,7 @@
           openPersistentAlert(`ลูกค้าตามงานด่วน! (${a.jobLabel})`, `ผู้แจ้ง: ${a.sender}\nบูธ: ${a.booth || '-'}\nรายละเอียด: ${a.message}`);
         }
       })
-      .subscribe((status) => {
+      .subscribe((status, err) => {
         if (myEpoch !== channelEpoch) return;
         isSettingUpChannels = false;
         if (status === 'SUBSCRIBED') {
@@ -4087,7 +4185,7 @@
           if (readsToAnnounce.size) scheduleReadsFlush();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           isBusSubscribed = false;
-          const delay = reconnectBackoffMs;
+          const delay = noteRealtimeRefusal(busCh, err) ? Math.max(3000, reconnectBackoffMs) : reconnectBackoffMs;
           reconnectBackoffMs = Math.min(reconnectBackoffMs * 1.5, 8000);
           setTimeout(() => {
             if (sb && navigator.onLine && myEpoch === channelEpoch) setupRealtimeChannels(true);
@@ -4109,6 +4207,9 @@
             return;
           }
         }
+
+        // เสียงสะท้อนของคำสั่งก่อนหน้า ขณะที่คำสั่งถัดไปของใบเดียวกันยังรอบันทึก: ไม่เอามาทับสิ่งที่กดล่าสุดบนการ์ด
+        if (payload.eventType === 'UPDATE' && jobWriteQueues.has(recordId) && ownJobRevs.get(recordId) === payload.new?.data?.updatedAt) return;
 
         if (payload.eventType === 'INSERT' && payload.new?.data) {
           const incoming = { id: payload.new.id, ...payload.new.data };
@@ -4135,7 +4236,7 @@
             renderGlassyStats();
             renderCategoryCards();
             scheduleRenderJobs(true);
-            if (incoming.createdBy !== currentUser?.name && !markEventProcessed('new_' + incoming.id)) {
+            if (isFromOthers(incoming.createdBy) && !markEventProcessed('new_' + incoming.id)) {
               showToast(`ใบงานใหม่: ${incoming.jobLabel} (${incoming.category})`, incoming.details);
               triggerSoundAndVoice(`มีใบงานใหม่ ${incoming.jobLabel} บูธ ${incoming.booth || 'ไม่ระบุ'} ${incoming.details}`);
             }
@@ -4191,9 +4292,9 @@
               if (!isChatExpanded) {
                 unreadChatCount++;
                 updateChatBadge();
-                showToast(`${incomingMsg.sender} (${incomingMsg.role})`, incomingMsg.text || 'ส่งรูปภาพ');
+                if (currentUser) showToast(`${incomingMsg.sender} (${incomingMsg.role})`, incomingMsg.text || 'ส่งรูปภาพ');
               }
-              playConfiguredSound();
+              if (currentUser) playConfiguredSound();
             }
           } else if (incomingMsg.image && !chatMessages[existingIdx].image) {
             chatMessages[existingIdx] = incomingMsg;
@@ -4223,13 +4324,14 @@
           }
         }
       })
-      .subscribe((status) => {
+      .subscribe((status, err) => {
         if (myEpoch !== channelEpoch) return;
         if (status === 'SUBSCRIBED') {
           isDbSyncSubscribed = true;
           markRealtimeAlive();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           isDbSyncSubscribed = false;
+          noteRealtimeRefusal(dbCh, err); // รอบตรวจสุขภาพ (ทุก 8 วินาที) สร้างช่องใหม่ให้
         }
       });
 
@@ -4601,7 +4703,7 @@
           unreadChatCount += foreignNew.length;
           updateChatBadge();
         }
-        playConfiguredSound();
+        if (currentUser) playConfiguredSound();
       }
     }
     renderChatMessages();
@@ -6853,7 +6955,8 @@
 
     const fullJob = { id: jobId, ...jobData };
 
-    pendingWriteOps.set(jobId, Date.now());
+    const savingSince = Date.now();
+    pendingWriteOps.set(jobId, savingSince);
     jobs.unshift(fullJob);
     lastJobsFingerprint = computeJobsFingerprint(jobs);
     saveJobsBackupToLocal();
@@ -6877,16 +6980,19 @@
     showToast('ส่งใบงานถึงทุกเครื่องทันที', `${jobLabel} ถูกส่งเข้าสู่ระบบแล้ว`);
 
     // ใบงานขึ้นทุกเครื่องทันทีแล้ว (ส่งตรง) ระหว่างนี้อัปโหลดรูปเป็นไฟล์ แล้วบันทึกลงฐานข้อมูลเป็นลิงก์
-    const mediaUpload = uploadMediaMap(collectJobLocalMedia(jobData));
-    withDbRetry(async () => {
-      const urlMap = await mediaUpload;
-      if (urlMap.size) replaceJobMediaRefs(jobData, urlMap);
-      const res = await sb.from('jobs').insert({ id: jobId, data: jobData }).select('data').single();
+    const sent = newSent();
+    saveWithPatience(fullJob, async () => {
+      const left = collectJobLocalMedia(jobData);
+      if (left.size) replaceJobMediaRefs(jobData, (await sendMedia(left, sent)).links);
+    }, async () => {
+      const data = sent.inline.size ? replaceJobMediaRefs(deepClone(jobData), sent.inline) : jobData;
+      const res = await sb.from('jobs').insert({ id: jobId, data }).select('data').single();
       // ส่งซ้ำหลังเน็ตสะดุดแต่รอบแรกบันทึกสำเร็จไปแล้ว: ถือว่าสำเร็จ
       if (res.error && res.error.code === '23505') return sb.from('jobs').select('data').eq('id', jobId).single();
       return res;
-    }).then(({ data: saved, error }) => {
-      setTimeout(() => pendingWriteOps.delete(jobId), 1500);
+    }, () => showToast('สัญญาณไม่ดี กำลังลองส่งใบงานให้ใหม่', `${jobLabel} ยังไม่ถึงระบบ อย่าเพิ่งปิดหน้านี้`)).then(({ data: saved, error, dropped }) => {
+      releasePendingWrite(jobId, savingSince, 1500);
+      if (dropped) return;
       if (!error) adoptServerJobNumber(jobId, saved?.data);
       if (error) {
         jobs = jobs.filter(j => j.id !== jobId);
@@ -6927,16 +7033,28 @@
 
   // ==================== SEQUENTIAL QUEUED OPTIMISTIC UPDATE ====================
   let conditionalWriteDisabled = false;
+  let JOB_ROW_WAIT_MS = LIVE_ARRIVAL_GRACE_MS; // รอใบงานที่ผู้ส่งยังอัปโหลดรูปไม่เสร็จได้นานเท่านี้
   let jobsDeleteRefetchTimer = null;
+
+  // คำสั่งที่คำตอบหายกลางทางถึงฐานข้อมูลแล้วหรือยัง: เวลาแก้ไขตรงกัน หรือข้อความที่เราเพิ่มอยู่ในใบงานแล้ว (มีคนแก้ต่อหลังจากนั้น)
+  function wasSaved(row, sent) {
+    if (row.updatedAt === sent.data.updatedAt) return true;
+    const ours = sent.data.notes || [], there = row.notes || [];
+    return ours.length > sent.notesBefore && there.length >= ours.length &&
+      ours.every((n, i) => ['sender', 'text', 'time', 'image'].every(k => (n[k] || '') === (there[i][k] || '')));
+  }
 
   function optimisticUpdateJob(jobId, mutatorFn, actionType = '') {
     if (isResettingInProgress) return null;
     const idx = jobs.findIndex(j => j.id === jobId);
     if (idx === -1) return null;
 
-    pendingWriteOps.set(jobId, Date.now());
+    const actor = currentUser; // บันทึกจริงอาจทำหลังอัปโหลดรูปเสร็จ: ต้องเป็นชื่อคนที่กด แม้ออกจากระบบหรือสลับคนไปแล้ว
     const stampedMutator = (d) => {
-      const r = mutatorFn(d);
+      const now = currentUser;
+      currentUser = actor;
+      let r;
+      try { r = mutatorFn(d); } finally { currentUser = now; }
       if (!r) return null; // ตัวแก้ไขบอกว่าไม่ต้องเปลี่ยนอะไร (เช่น มีคนรับงานไปแล้ว)
       r.updatedAt = Date.now();
       return r;
@@ -6944,13 +7062,11 @@
     const mediaBefore = collectJobLocalMedia(jobs[idx]);
     const localClone = deepClone(jobs[idx]);
     const updatedLocal = stampedMutator(localClone);
-    if (!updatedLocal) {
-      pendingWriteOps.delete(jobId);
-      return null;
-    }
+    if (!updatedLocal) return null;
+    if (sb) pendingWriteOps.set(jobId, Date.now());
     // รูปที่เพิ่งแนบในการแก้ไขครั้งนี้: เริ่มอัปโหลดทันที (ระหว่างนั้นหน้าจอใช้รูปในเครื่องไปก่อน)
     const newMedia = new Map([...collectJobLocalMedia(updatedLocal)].filter(([v]) => !mediaBefore.has(v)));
-    const mediaUpload = newMedia.size ? uploadMediaMap(newMedia) : null;
+    const mediaUpload = newMedia.size ? sendMedia(newMedia, newSent()) : null;
     const hasHeavyMedia = makeLightweightJobForBroadcast(updatedLocal) !== updatedLocal;
 
     jobs[idx] = updatedLocal;
@@ -6970,9 +7086,12 @@
 
     if (sb) {
       const prevTask = jobWriteQueues.get(jobId) || Promise.resolve();
+      const waitUntil = Date.now() + JOB_ROW_WAIT_MS; // นับจากตอนกด: หลายคำสั่งต่อคิวกันไม่รอซ้ำทีละรอบ
+      const pause = (ms) => new Promise(r => setTimeout(r, ms));
       const nextTask = prevTask.then(async () => {
-        if (Date.now() < resetLockUntil || isResettingInProgress) return;
-        pendingWriteOps.set(jobId, Date.now());
+        let savingSince = 0;
+        const hold = () => { savingSince = Date.now(); pendingWriteOps.set(jobId, savingSince); };
+        hold();
         try {
           // อ่านข้อมูลล่าสุดบนเซิร์ฟเวอร์ ใส่การเปลี่ยนแปลงของเรา แล้วบันทึกแบบมีเงื่อนไข:
           // ถ้าระหว่างนั้นมีเครื่องอื่นแก้ใบงานนี้ไปก่อน จะอ่านใหม่แล้วลองอีกครั้ง (ข้อความ/การรับงานจะไม่ทับกันหาย)
@@ -6980,53 +7099,102 @@
           let readOk = false;
           let skipped = false;
           let writeErr = null;
-          const urlMap = mediaUpload ? await mediaUpload : null;
-          const writeMutator = (urlMap && urlMap.size)
-            ? (d) => { const r = stampedMutator(d); return r ? replaceJobMediaRefs(r, urlMap) : r; }
-            : stampedMutator;
-          for (let attempt = 0; attempt < 4; attempt++) {
-            const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).single();
-            if (Date.now() < resetLockUntil || isResettingInProgress) return;
-            if (readErr || !row?.data) {
-              merged = replaceJobMediaRefs(deepClone(updatedLocal), urlMap);
-              const payload = deepClone(merged);
-              delete payload.id;
-              ({ error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId)));
+          const unanswered = []; // ส่งบันทึกแล้วแต่คำตอบหายกลางทาง: อาจถึงฐานข้อมูลแล้ว
+          let drops = 0, refusals = 0, clashes = 0, missing = 0;
+          const sent = mediaUpload ? await mediaUpload : newSent();
+          let sentAtDrop = 0;
+          // บันทึกไม่ผ่านครั้งนี้ คืนค่า true = เลิกลอง
+          const giveUp = async (err) => {
+            writeErr = err;
+            hold();
+            if (!isPassingError(err)) {
+              if (++refusals >= 4) return true;
+              await pause(400 * refusals);
+              return false;
+            }
+            // สัญญาณหลุด: ลองต่อไปเองจนครบเวลา เหมือนใบงานใหม่ (ไม่งั้นใบงานที่ยกเลิกไปแล้วจะกลับมาเป็นงานจริงตอนสัญญาณกลับ)
+            // ครบเวลาแล้วก็ต้องลองอย่างน้อย 3 ครั้ง: กดแล้วล็อกมือถือทันที เวลาหมดระหว่างที่จอดับ ทั้งที่สัญญาณดี
+            if (++drops >= 3 && Date.now() > waitUntil) return true;
+            if (drops === 2) showToast('สัญญาณไม่ดี กำลังลองบันทึกให้ใหม่', `${updatedLocal.jobLabel || 'ใบงานนี้'} ยังไม่ถึงระบบ อย่าเพิ่งปิดหน้านี้`);
+            await pause(Math.min(2000, 500 * drops));
+            return false;
+          };
+          for (;;) {
+            if (Date.now() < resetLockUntil || isResettingInProgress) {
+              // กำลังรีเซ็ต: รอให้จบ แล้วบันทึกเฉพาะใบงานที่ยังอยู่ (ใบงานใหม่หลังรีเซ็ต)
+              while (Date.now() < resetLockUntil || isResettingInProgress) { hold(); await pause(250); }
+              if (!jobs.some(j => j.id === jobId) || isRecordBeforeReset(updatedLocal)) return;
+            }
+            const { data: row, error: readErr } = await sb.from('jobs').select('data').eq('id', jobId).maybeSingle();
+            if (Date.now() < resetLockUntil || isResettingInProgress) continue;
+            if (readErr) { // ไม่เขียนทับด้วยสำเนาในเครื่อง เพราะอาจลบของที่คนอื่นเพิ่งบันทึก
+              if (await giveUp(readErr)) break;
+              continue;
+            }
+            if (!row?.data) {
+              // ใบงานขึ้นจอทุกเครื่องแล้ว แต่ผู้ส่งยังอัปโหลดรูปอยู่ จึงยังไม่มีในฐานข้อมูล: รอให้ถึงก่อนค่อยบันทึก
+              // (เดิมสั่งบันทึกทันที ฐานข้อมูลตอบว่าสำเร็จทั้งที่ไม่มีใบงานให้แก้ การรับงาน/ข้อความจึงหายไปเงียบ ๆ)
+              if (!jobs.some(j => j.id === jobId)) return;
+              const onItsWay = isRecentLiveArrival(recentJobArrivals, jobId) || Date.now() - Number(updatedLocal.createdAt || 0) < 600000;
+              if (!onItsWay || (++missing >= 3 && Date.now() > waitUntil)) { writeErr = new Error('ไม่พบใบงานนี้ในระบบ ผู้ส่งอาจยังส่งไม่เสร็จ'); break; }
+              hold();
+              await pause(1000);
+              continue;
+            }
+            if (unanswered.some(u => wasSaved(row.data, u))) {
+              merged = { id: jobId, ...row.data };
+              readOk = true;
+              writeErr = null;
               break;
             }
-            readOk = true;
-            const candidate = writeMutator(deepClone({ id: jobId, ...row.data }));
+            const candidate = stampedMutator(deepClone({ id: jobId, ...row.data }));
             if (!candidate) {
               merged = { id: jobId, ...row.data };
               skipped = true;
               break;
             }
+            // รูปที่ยังอยู่แค่ในเครื่องต้องบันทึกเป็นลิงก์ ไม่ใช่ตัวรูป: รูปของใบงานที่หน้าต่างแก้ไขถืออยู่ระหว่างอัปโหลด
+            // และรูปที่ส่งไม่ได้เพราะสัญญาณหลุด (สัญญาณหลุดหลังลองส่งครั้งก่อน = ตอนนี้กลับมาแล้ว ลองส่งใหม่)
+            replaceJobMediaRefs(candidate, sent.links);
+            const known = collectJobLocalMedia({ id: jobId, ...row.data });
+            const left = new Map([...collectJobLocalMedia(candidate)].filter(([v]) => !known.has(v) && !(sent.inline.has(v) && sentAtDrop === drops)));
+            if (left.size) {
+              hold();
+              sentAtDrop = drops;
+              await sendMedia(left, sent);
+              replaceJobMediaRefs(candidate, sent.links);
+            }
+            replaceJobMediaRefs(candidate, sent.inline);
             const payload = deepClone(candidate);
             delete payload.id;
             merged = candidate;
-            if (conditionalWriteDisabled) {
-              ({ error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId)));
-              break;
-            }
-            const prevRev = row.data.updatedAt;
-            let q = sb.from('jobs').update({ data: payload }).eq('id', jobId);
-            q = (prevRev === undefined || prevRev === null)
-              ? q.is('data->>updatedAt', null)
-              : q.eq('data->>updatedAt', String(prevRev));
-            const casRes = await q.select('id');
-            if (casRes.error) {
+            ownJobRevs.set(jobId, payload.updatedAt);
+            readOk = true;
+            writeErr = null;
+            if (!conditionalWriteDisabled) {
+              const prevRev = row.data.updatedAt;
+              let q = sb.from('jobs').update({ data: payload }).eq('id', jobId);
+              q = (prevRev === undefined || prevRev === null)
+                ? q.is('data->>updatedAt', null)
+                : q.eq('data->>updatedAt', String(prevRev));
+              const casRes = await q.select('id');
+              if (!casRes.error) {
+                if (casRes.data?.length > 0) break;
+                if (++clashes >= 4) { writeErr = new Error('มีการแก้ไขใบงานนี้พร้อมกันหลายเครื่อง'); break; }
+                await pause(60 + Math.random() * 120);
+                continue;
+              }
+              if (!/^PGRST1/.test(String(casRes.error.code || ''))) {
+                unanswered.push({ data: payload, notesBefore: (row.data.notes || []).length });
+                if (await giveUp(casRes.error)) break;
+                continue;
+              }
               // เซิร์ฟเวอร์ไม่รองรับการบันทึกแบบมีเงื่อนไข: กลับไปใช้วิธีบันทึกปกติ
               console.warn('Conditional update unavailable, falling back:', casRes.error.message);
               conditionalWriteDisabled = true;
-              ({ error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId)));
-              break;
             }
-            if (Array.isArray(casRes.data) && casRes.data.length > 0) {
-              writeErr = null;
-              break;
-            }
-            if (attempt === 3) writeErr = new Error('มีการแก้ไขใบงานนี้พร้อมกันหลายเครื่อง');
-            await new Promise(r => setTimeout(r, 60 + Math.random() * 120));
+            ({ error: writeErr } = await withDbRetry(() => sb.from('jobs').update({ data: payload }).eq('id', jobId)));
+            break;
           }
           if (Date.now() < resetLockUntil || isResettingInProgress) return;
           if (skipped) {
@@ -7040,8 +7208,8 @@
               saveJobsBackupToLocal();
             }
             // แจ้งเครื่องอื่นให้กลับไปใช้ข้อมูลจริง (แทนข้อมูลชั่วคราวที่ส่งไปก่อนหน้า)
-            broadcastEvent('job_updated', { job: makeLightweightJobForBroadcast(merged), actor: currentUser?.name || '', actionType: 'sync', evtId: `sync_${jobId}_${Date.now()}` });
-            if (actionType === 'accept' && merged.acceptedBy && merged.acceptedBy !== currentUser?.name) {
+            broadcastEvent('job_updated', { job: makeLightweightJobForBroadcast(merged), actor: actor?.name || '', actionType: 'sync', evtId: `sync_${jobId}_${Date.now()}` });
+            if (currentUser && actionType === 'accept' && merged.acceptedBy && merged.acceptedBy !== actor?.name) {
               showToast(`${merged.jobLabel || 'ใบงานนี้'} มีผู้รับงานแล้ว`, `รับงานไปก่อนโดย: ${merged.acceptedBy}`);
             }
             return;
@@ -7050,7 +7218,9 @@
             if (readOk) incompleteJobIds.delete(jobId);
             const curIdx = jobs.findIndex(j => j.id === jobId);
             // ถ้าในเครื่องได้รับเวอร์ชันที่ใหม่กว่าจากเครื่องอื่นมาแล้ว ไม่เอาเวอร์ชันของเราไปทับ
-            if (curIdx !== -1 && Number(jobs[curIdx].updatedAt || 0) <= Number(merged.updatedAt || 0)) {
+            // และถ้ากดอย่างอื่นกับใบนี้ต่อแล้วกำลังรอบันทึก การ์ดต้องแสดงสิ่งที่กดล่าสุด
+            const lastTask = jobWriteQueues.get(jobId);
+            if (curIdx !== -1 && (!lastTask || lastTask === nextTask) && Number(jobs[curIdx].updatedAt || 0) <= Number(merged.updatedAt || 0)) {
               jobs[curIdx] = merged;
               const nextFp = computeJobsFingerprint(jobs);
               if (nextFp !== lastJobsFingerprint) {
@@ -7061,7 +7231,7 @@
               }
               saveJobsBackupToLocal();
             }
-            if (actionType === 'accept' && merged.acceptedBy && merged.acceptedBy !== currentUser?.name) {
+            if (currentUser && actionType === 'accept' && merged.acceptedBy && merged.acceptedBy !== actor?.name) {
               showToast(`${merged.jobLabel || 'ใบงานนี้'} มีผู้รับงานแล้ว`, `รับงานไปก่อนโดย: ${merged.acceptedBy}`);
             }
             if (hasHeavyMedia) {
@@ -7087,12 +7257,15 @@
             setTimeout(() => undo(30), 1500);
           }
         } finally {
-          setTimeout(() => pendingWriteOps.delete(jobId), 1400);
+          releasePendingWrite(jobId, savingSince, 1400);
         }
-      }).catch(() => {});
+      }).catch((e) => {
+        console.error('Job update crashed:', e);
+        showToast('บันทึกการเปลี่ยนแปลงไม่สำเร็จ', 'กรุณาลองกดอีกครั้ง');
+      });
       jobWriteQueues.set(jobId, nextTask);
       // บันทึกเสร็จแล้วและไม่มีงานต่อคิว: ล้างคิวของใบงานนี้ (ไม่สะสมทั้งวัน)
-      nextTask.then(() => { if (jobWriteQueues.get(jobId) === nextTask) jobWriteQueues.delete(jobId); });
+      nextTask.then(() => { if (jobWriteQueues.get(jobId) === nextTask) { jobWriteQueues.delete(jobId); ownJobRevs.delete(jobId); } });
     }
     return updatedLocal;
   }
@@ -7363,8 +7536,8 @@
   // ==================== ของที่ใช้จริงตอนปิดงาน ====================
   // เก็บในใบงาน: usedItems [{ name, qty, unit, src: 'job' | 'tech' }] หรือ usedNone: true (ไม่ได้ใช้ของ)
   const USED_ITEM_CHIPS = [
-    { name: 'Ⓑ 15/s', unit: 'ชุด', tone: 'r' }, { name: 'Ⓑ 30/s', unit: 'ชุด', tone: 'r' },
-    { name: 'Ⓑ 15/T', unit: 'ชุด', tone: 'r' }, { name: 'Ⓑ 30/T', unit: 'ชุด', tone: 'r' },
+    // เบรกเกอร์ (ask): แตะแล้วต้องเลือกก่อนว่าเป็น Power หรือ Lighting ชนิดต่อท้ายชื่อ การ์ด ประวัติบูธ LINE และ CSV จึงแสดงให้เอง
+    ...['15/s', '30/s', '15/T', '30/T', '60/T', '100/T', '150/T', '200/T'].map(x => ({ name: 'Ⓑ ' + x, unit: 'ชุด', tone: 'r', ask: true })),
     { name: 'Socket 5A', unit: 'จุด', tone: 'b' }, { name: 'Socket 15A', unit: 'จุด', tone: 'b' },
     { name: 'Socket 24 ชม.', unit: 'จุด', tone: 'b' },
     { name: 'Spotlight', unit: 'ดวง', tone: 'g' }, { name: 'Floodlight', unit: 'ดวง', tone: 'g' },
@@ -7372,6 +7545,7 @@
   ];
   let closeUsedItems = [];
   let closeUsedNone = false;
+  let closeUsedAsk = -1; // ลำดับชิปเบรกเกอร์ที่รอเลือก Power / Lighting (-1 = ไม่มี)
 
   function usedKey(name) { return String(name || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
   function defaultUsedItems(job) {
@@ -7399,9 +7573,22 @@
       </div>`).join('');
     const chips = document.getElementById('closeUsedChips');
     if (!chips.firstElementChild) {
-      chips.innerHTML = USED_ITEM_CHIPS.map((c, i) => `<button type="button" data-used-chip class="${c.tone}" onclick="addUsedChip(${i})">${escapeHtml(c.name)}</button>`).join('')
+      const chip = (c, i) => `<button type="button" data-used-chip="${i}" class="${c.tone}" onclick="addUsedChip(${i})">${escapeHtml(c.name)}</button>`;
+      const asks = USED_ITEM_CHIPS.filter(c => c.ask).length; // เบรกเกอร์อยู่ชุดแรก กล่องเลือกชนิดอยู่ใต้ปุ่มเบรกเกอร์พอดี
+      chips.innerHTML = USED_ITEM_CHIPS.slice(0, asks).map(chip).join('')
+        + `<div id="closeUsedAsk" class="used-ask" role="group" aria-labelledby="closeUsedAskText" hidden><span id="closeUsedAskText"></span><button type="button" class="x" onclick="askUsedType(-1)" aria-label="ไม่เพิ่ม">✕</button>
+          <button type="button" class="pw" onclick="pickUsedType('Power')">Power</button><button type="button" class="lt" onclick="pickUsedType('Lighting')">Lighting</button></div>`
+        + USED_ITEM_CHIPS.slice(asks).map((c, i) => chip(c, i + asks)).join('')
         + '<button type="button" data-used-chip onclick="showCloseUsedOther()">อื่น ๆ พิมพ์เอง…</button>';
     }
+    const asking = closeUsedNone ? null : USED_ITEM_CHIPS[closeUsedAsk];
+    document.getElementById('closeUsedAsk').hidden = !asking;
+    if (asking) document.getElementById('closeUsedAskText').textContent = `เลือกชนิด ${asking.name}`;
+    chips.querySelectorAll('[data-used-chip]').forEach(b => {
+      const on = Boolean(asking) && b.dataset.usedChip === String(closeUsedAsk);
+      b.classList.toggle('is-on', on);
+      if (USED_ITEM_CHIPS[b.dataset.usedChip]?.ask) b.setAttribute('aria-expanded', String(on));
+    });
   }
   function addCloseUsed(name, unit) {
     const k = usedKey(name);
@@ -7413,7 +7600,25 @@
     if (hit) jtNudgeNum(row && row.querySelector('.used-qty'), true);
     else jtAnim(row, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
   }
-  function addUsedChip(i) { const c = USED_ITEM_CHIPS[i]; if (c) addCloseUsed(c.name, c.unit); }
+  function addUsedChip(i) {
+    const c = USED_ITEM_CHIPS[i];
+    if (!c) return;
+    if (c.ask) askUsedType(closeUsedAsk === i ? -1 : i);
+    else addCloseUsed(c.name, c.unit);
+  }
+  function askUsedType(i) {
+    closeUsedAsk = i;
+    renderCloseUsed();
+    if (i < 0) return;
+    const box = document.getElementById('closeUsedAsk');
+    jtAnim(box, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function pickUsedType(type) {
+    const c = USED_ITEM_CHIPS[closeUsedAsk];
+    closeUsedAsk = -1;
+    if (c) addCloseUsed(`${c.name} ${type}`, c.unit);
+  }
   function stepCloseUsed(i, d) {
     const it = closeUsedItems[i];
     if (!it) return;
@@ -7433,7 +7638,7 @@
     input.value = '';
     document.getElementById('closeUsedOtherRow').classList.add('hidden');
   }
-  function setCloseUsedNone(on) { closeUsedNone = Boolean(on); renderCloseUsed(); }
+  function setCloseUsedNone(on) { closeUsedNone = Boolean(on); closeUsedAsk = -1; renderCloseUsed(); }
 
   function openCloseJobModal(jobId) {
     const job = jobs.find(j => j.id === jobId);
@@ -7442,6 +7647,7 @@
     closeJobImages = [];
     closeUsedItems = defaultUsedItems(job);
     closeUsedNone = false;
+    closeUsedAsk = -1;
     document.getElementById('closeUsedOther').value = '';
     document.getElementById('closeUsedOtherRow').classList.add('hidden');
     renderCloseUsed();
@@ -7453,6 +7659,11 @@
 
   function confirmCloseJob() {
     if (activeCompressions > 0) return alert('กรุณารอสักครู่ ระบบกำลังเตรียมรูปภาพ...');
+    if (USED_ITEM_CHIPS[closeUsedAsk]) { // แตะเบรกเกอร์ไว้แต่ยังไม่ได้เลือกชนิด: ไม่ปล่อยให้หายไปเงียบ ๆ
+      document.getElementById('closeUsedAsk').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      showToast('ยังไม่ได้เลือกชนิดเบรกเกอร์', `${USED_ITEM_CHIPS[closeUsedAsk].name}: เลือก Power หรือ Lighting ก่อน หรือกด ✕ ถ้าไม่เพิ่ม`);
+      return;
+    }
     if (!acquireActionLock()) return;
     const job = jobs.find(j => j.id === closingJobId);
     if (!job) return;
@@ -8134,8 +8345,10 @@
     const activeSelStart = activeInputId ? activeEl.selectionStart : null;
     const activeSelEnd = activeInputId ? activeEl.selectionEnd : null;
 
-    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const searchInput = document.getElementById('searchInput');
+    const q = searchInput.value.trim().toLowerCase();
     const qBooth = boothKey(q);
+    const boothOnly = isBoothSearchExact(searchInput);
     const now = Date.now();
 
     let filtered = jobs.filter(j => {
@@ -8151,15 +8364,20 @@
     });
 
     if (q) {
-      filtered = filtered.filter(j =>
+      const pool = filtered;
+      filtered = boothOnly ? pool.filter(j => boothHit(j.booth, qBooth, true)) : pool.filter(j =>
         (j.jobLabel || '').toLowerCase().includes(q) ||
         (j.booth || '').toLowerCase().includes(q) ||
-        (qBooth && boothKey(j.booth).includes(qBooth)) ||
+        (qBooth && boothHit(j.booth, qBooth)) ||
         (j.details || '').toLowerCase().includes(q) ||
         (j.createdBy || '').toLowerCase().includes(q) ||
         (j.acceptedBy || '').toLowerCase().includes(q) ||
         (j.completedBy || '').toLowerCase().includes(q)
       );
+      if (!filtered.length && !boothOnly) {
+        const ids = boothLooseIds(q);
+        if (ids.size) filtered = pool.filter(j => j.booth && ids.has(boothGroupId(j.booth)));
+      }
     }
 
     filtered = orderJobsForList(filtered);
@@ -9228,7 +9446,7 @@
   // นาทีที่ผ่านไปของแถวในรายการซ้าย: เขียนเฉพาะตัวเลข ไม่สร้างแถวใหม่ทุกนาที
   function deskAgeFill(el, now) {
     const base = Number(el.getAttribute('data-age')) || 0;
-    const text = base && now >= base ? Math.floor((now - base) / 60000) + ' น.' : '';
+    const text = base && now >= base ? shortAge(Math.floor((now - base) / 60000)) : '';
     if (el.textContent !== text) el.textContent = text;
   }
   function deskTickAges(now) {
@@ -10715,17 +10933,23 @@
     broadcastEvent('chat_sent', { msg: broadcastMsg });
 
     // รูปแชท/รูปโปรไฟล์ที่ยังอยู่ในเครื่อง: อัปโหลดเป็นไฟล์ก่อนบันทึก (ข้อความขึ้นทุกเครื่องไปแล้วด้วยการส่งตรง)
-    const chatMedia = new Map();
-    if (isLocalImageData(msgData.image)) chatMedia.set(msgData.image, 'media');
-    if (isLocalImageData(msgData.avatar)) chatMedia.set(msgData.avatar, 'avatars');
-    const chatUpload = chatMedia.size ? uploadMediaMap(chatMedia, bytes) : Promise.resolve(new Map());
+    const sent = newSent();
     chatSendsInFlight++;
-    withDbRetry(async () => {
-      const urlMap = await chatUpload;
-      if (urlMap.has(msgData.image)) msgData.image = urlMap.get(msgData.image);
-      if (urlMap.has(msgData.avatar)) msgData.avatar = urlMap.get(msgData.avatar);
-      return sb.from('chat_messages').insert({ id: msgId, data: msgData });
-    }).then(({ error }) => {
+    saveWithPatience(fullMsg, async () => {
+      const left = new Map();
+      if (isLocalImageData(msgData.image)) left.set(msgData.image, 'media');
+      if (isLocalImageData(msgData.avatar)) left.set(msgData.avatar, 'avatars');
+      if (!left.size) return;
+      await sendMedia(left, sent, bytes);
+      msgData.image = sent.links.get(msgData.image) || msgData.image;
+      msgData.avatar = sent.links.get(msgData.avatar) || msgData.avatar;
+    }, async () => {
+      const data = { ...msgData, image: sent.inline.get(msgData.image) || msgData.image, avatar: sent.inline.get(msgData.avatar) || msgData.avatar };
+      const res = await sb.from('chat_messages').insert({ id: msgId, data });
+      pendingChatOps.set(msgId, Date.now()); // ยังพยายามส่งอยู่: รอบตรวจเบื้องหลังไม่เอาข้อความนี้ออกจากจอ
+      return res.error && res.error.code === '23505' ? { error: null } : res; // รอบก่อนถึงแล้ว แค่คำตอบหายกลางทาง
+    }, () => showToast('สัญญาณไม่ดี กำลังลองส่งแชทให้ใหม่', 'ข้อความยังไม่ถึงระบบ อย่าเพิ่งปิดหน้านี้')).then(({ error, dropped }) => {
+      if (dropped) return;
       if (error) {
         console.error('Chat insert error:', error);
         showToast('แชทไม่บันทึกลงฐานข้อมูล', `สาเหตุ: ${error.message}`);
@@ -11142,9 +11366,31 @@
   let boothHistoryTimer = null;
   const boothItemsCache = new Map(); // job id -> { details, items }
 
+  // ชื่อบูธที่แสดง (C08.1), รหัสไว้จัดกลุ่ม (C02.2 = C2.2) และการค้นหา อยู่ใน line-parse.js
+  // เครื่องที่ยังมีสำเนาเก่าของไฟล์นั้น (ยังไม่มี boothMatches): ใช้แบบย่อแทน ชื่อยังตรง มีจุดครบ
   function boothKey(s) {
-    // สำเนาเก่าของ line-parse.js (แคชในเครื่อง) อาจยังไม่มีฟังก์ชันนี้: ใช้วิธีเดียวกันแทน
-    return window.LineParse && LineParse.normalizeBooth ? LineParse.normalizeBooth(s) : String(s || '').toUpperCase().replace(/[\s\-_.]/g, '');
+    return window.LineParse && LineParse.boothMatches ? LineParse.normalizeBooth(s) : String(s || '').toUpperCase().replace(/\s+/g, '');
+  }
+  function boothGroupId(s) { return window.LineParse && LineParse.boothMatches ? LineParse.boothId(s) : boothKey(s); }
+  function boothHit(booth, q, exact) {
+    if (window.LineParse && LineParse.boothMatches) return LineParse.boothMatches(booth, q, exact);
+    return exact ? boothKey(booth) === boothKey(q) : boothKey(booth).includes(boothKey(q));
+  }
+  // เคยค้นว่า "C081" (ชื่อที่เว็บเคยแสดงผิด): ใช้เมื่อค้นแบบปกติไม่เจออะไรเลย
+  function boothLooseIds(q) {
+    const loose = (s) => boothKey(s).replace(/[\-_.]/g, '');
+    const want = loose(q);
+    return new Set(want ? jobs.filter(j => j.booth && loose(j.booth).includes(want)).map(j => boothGroupId(j.booth)) : []);
+  }
+  // ช่องค้นหาที่เติมให้ตอนกดมาจากบูธ = เอาบูธนั้นบูธเดียว (B2 ไม่พ่วง B21) พอพิมพ์แก้เองก็กลับเป็นค้นหาปกติ
+  function setBoothSearch(input, booth) {
+    input.value = booth;
+    input.dataset.exact = booth;
+  }
+  function isBoothSearchExact(input) {
+    if (input.dataset.exact && input.value.trim() === input.dataset.exact) return true;
+    delete input.dataset.exact;
+    return false;
   }
   function boothItemsOf(j) {
     const details = j.details || '';
@@ -11171,13 +11417,22 @@
   }
 
   // กลุ่มตามบูธ: [{ key, rows:[{ job, item|null, time }], totals:{ add:[[name,qty]], remove:[[name,qty]] }, jobCount, latest }]
-  function boothHistoryGroups(mode, query) {
-    const qKey = boothKey(query);
+  function boothHistoryGroups(mode) {
+    const input = document.getElementById('boothHistorySearch');
+    const q = boothKey(input.value), exact = isBoothSearchExact(input);
+    if (!q) return collectBoothGroups(mode, () => true);
+    const found = collectBoothGroups(mode, b => boothHit(b, q, exact));
+    if (found.length || exact) return found;
+    const ids = boothLooseIds(q);
+    return ids.size ? collectBoothGroups(mode, b => ids.has(boothGroupId(b))) : found;
+  }
+  function collectBoothGroups(mode, wanted) {
     const groups = new Map();
     jobs.forEach(j => {
       if (j.status === 'ยกเลิกใบงาน') return;
-      const key = boothKey(j.booth) || 'ไม่ระบุบูธ';
-      if (qKey && !key.includes(qKey)) return;
+      const name = boothKey(j.booth) || 'ไม่ระบุบูธ';
+      if (!wanted(name)) return;
+      const key = boothGroupId(name);
       const items = j.jobMode === 'photo' ? [] : boothItemsOf(j);
       const showPhoto = j.jobMode === 'photo' && j.category === 'งานเพิ่มเติม';
       // ของที่ช่างใช้จริง (เฉพาะงานที่ปิดแล้วและช่างบันทึกไว้)
@@ -11187,8 +11442,9 @@
       if (mode === 'items' && !items.length && !showPhoto && !usedList.length) return;
       const time = boothRowTime(j);
       let g = groups.get(key);
-      if (!g) { g = { key, rows: [], jobIds: new Set(), latest: 0, usedMap: new Map(), diffMap: new Map(), jobUsed: new Map(), extra: [], hasUsed: false }; groups.set(key, g); }
+      if (!g) { g = { names: new Map(), rows: [], jobIds: new Set(), latest: 0, usedMap: new Map(), diffMap: new Map(), jobUsed: new Map(), extra: [], hasUsed: false }; groups.set(key, g); }
       g.jobIds.add(j.id);
+      g.names.set(name, (g.names.get(name) || 0) + 1);
       g.latest = Math.max(g.latest, time);
       if (hasUsed) {
         g.hasUsed = true;
@@ -11226,7 +11482,9 @@
         sumMap.set(sk, cur);
       });
       const sums = [...sumMap.values()];
-      return { key: g.key, rows: g.rows, jobCount: g.jobIds.size, latest: g.latest,
+      // พิมพ์มาหลายแบบ (C2.2 / C02.2): ใช้แบบที่พิมพ์บ่อยสุด เท่ากันเอาแบบที่มีเลขศูนย์ครบ
+      const key = [...g.names].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length || a[0].localeCompare(b[0]))[0][0];
+      return { key, rows: g.rows, jobCount: g.jobIds.size, latest: g.latest,
         totals: { add: sums.filter(x => x.kind === 'add'), remove: sums.filter(x => x.kind === 'remove') },
         hasUsed: g.hasUsed, used: [...g.usedMap.entries()].map(([k, v]) => ({ k, ...v })),
         diffs: [...g.diffMap.entries()].map(([k, v]) => ({ k, ...v })).filter(x => x.diff !== 0),
@@ -11244,7 +11502,7 @@
   }
   function openBoothHistory(booth) {
     closeModal('summaryModal');
-    document.getElementById('boothHistorySearch').value = booth ? boothKey(booth) : '';
+    setBoothSearch(document.getElementById('boothHistorySearch'), booth ? boothKey(booth) : '');
     renderBoothHistory();
     document.getElementById('boothHistoryModal').classList.remove('hidden');
   }
@@ -11261,7 +11519,7 @@
     clearTimeout(boothHistoryTimer);
     const list = document.getElementById('boothHistoryList');
     if (!list) return;
-    const groups = boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value);
+    const groups = boothHistoryGroups(boothHistoryMode);
     const rowCount = groups.reduce((n, g) => n + g.rows.length, 0);
     document.getElementById('boothHistoryTimestamp').textContent = `กรอกอัตโนมัติจากใบงาน · อัปเดต ${new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })} ${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`;
     document.getElementById('boothHistoryCount').textContent = groups.length
@@ -11326,14 +11584,14 @@
 
   function showBoothJobs(key) {
     closeModal('boothHistoryModal');
-    document.getElementById('searchInput').value = key === 'ไม่ระบุบูธ' ? '' : key;
+    setBoothSearch(document.getElementById('searchInput'), key === 'ไม่ระบุบูธ' ? '' : key);
     if (selectedFilter !== 'งานทั้งหมด') selectCategory('งานทั้งหมด');
     else scheduleRenderJobs(true);
     document.getElementById('jobsList')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function copyBoothHistoryForLine() {
-    const groups = boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value);
+    const groups = boothHistoryGroups(boothHistoryMode);
     const lines = [`📋 ประวัติบูธ (${new Date().toLocaleDateString('th-TH')})`];
     groups.forEach(g => {
       lines.push('', `▪ ${g.key}`);
@@ -11357,7 +11615,7 @@
   function exportBoothHistoryCSV() {
     const header = ['บูธ', 'เพิ่ม/เก็บ', 'รายการ', 'จำนวน', 'หน่วย', 'สถานะ', 'เวลา', 'ใบงาน', 'ช่าง', 'ข้อความในใบงาน', 'ใช้จริง', 'ต่างจากที่สั่ง'];
     const rows = [];
-    boothHistoryGroups(boothHistoryMode, document.getElementById('boothHistorySearch').value).forEach(g => {
+    boothHistoryGroups(boothHistoryMode).forEach(g => {
       const usedWritten = new Set(); // ของชื่อเดียวกันหลายบรรทัดในใบงานเดียว: ใส่ยอดใช้จริงแค่แถวแรก ไม่ให้รวมใน Excel ซ้ำ
       g.rows.forEach(r => {
         const j = r.job, it = r.item;

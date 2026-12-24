@@ -144,7 +144,7 @@ const until = (page, fn, arg = null, timeout = 15000) => page.waitForFunction(fn
   await A.evaluate(() => { setJobMode('text'); newJobImages = []; document.getElementById('jobBooth').value = 'F1'; document.getElementById('jobDetails').value = 'ไฟดับ'; isSubmittingJob = false; submitNewJob(); });
   await until(B, () => jobs.some(j => j.booth === 'F1')); await B.waitForTimeout(1500);
   let broken = true;
-  await B.context().route(/\/rest\/v1\/jobs/, (route) => broken && route.request().method() === 'PATCH' ? route.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"message":"test"}' }) : route.fallback());
+  await B.context().route(/\/rest\/v1\/jobs/, (route) => broken && route.request().method() === 'PATCH' ? route.fulfill({ status: 403, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"code":"42501","message":"test"}' }) : route.fallback());
   await B.evaluate(() => acceptJob(jobs.find(j => j.booth === 'F1').id));
   const tried = await B.evaluate(() => jobs.find(j => j.booth === 'F1').status);
   const undone = await until(B, () => jobs.find(j => j.booth === 'F1').status === 'รอรับใบงาน' && /รอรับใบงาน/.test(document.querySelector(`#jobsList > [data-job-card="${jobs.find(j => j.booth === 'F1').id}"]`)?.textContent || ''), null, 12000);
@@ -157,7 +157,7 @@ const until = (page, fn, arg = null, timeout = 15000) => page.waitForFunction(fn
   await until(B, () => jobs.some(j => j.booth === 'F2')); await B.waitForTimeout(1500);
   let gone = true;
   await B.context().route(/\/rest\/v1\/jobs/, (route) => gone ? route.abort('internetdisconnected') : route.fallback());
-  await B.evaluate(() => { document.getElementById('toastContainer').innerHTML = ''; acceptJob(jobs.find(j => j.booth === 'F2').id); });
+  await B.evaluate(() => { document.getElementById('toastContainer').innerHTML = ''; JOB_ROW_WAIT_MS = 3000; /* 90 s in the page */ acceptJob(jobs.find(j => j.booth === 'F2').id); });
   const said = await until(B, () => /ไม่สำเร็จ/.test(toasts()), null, 40000); await B.waitForTimeout(12000); // longer than the database library keeps trying by itself
   const still = await B.evaluate(() => jobs.find(j => j.booth === 'F2').status);
   gone = false; const waiting = () => jobs.find(j => j.booth === 'F2').status === 'รอรับใบงาน';

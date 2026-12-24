@@ -169,19 +169,37 @@
     return '';
   }
 
-  // เลขบูธ: ตัวอักษร 1-3 ตัว + ตัวเลข เช่น HA 11, HA5, JK45, hc-10 (ไม่นับ 5A, 15A/S, VCT 2x2.5)
-  function findBooths(s) {
-    const re = /(?<![A-Za-z0-9\/])([A-Za-z]{1,3})[ \-]?(\d{1,4})(?![A-Za-z0-9\/])(?![.x×*]\d)/g;
+  // เลขบูธ: ตัวอักษร 1-3 ตัว + ตัวเลข เช่น HA 11, HA5, JK45, hc-10 บูธย่อย C08.1 และบูธคู่ TV05-06
+  // (ไม่นับ 5A, 15A/S, VCT 2x2.5, x2, เวลา 10.30, ความยาว 1.50 เมตร)
+  const AFTER_SIZE = /^[ \t]*(?:มม|ซม|เมตร|นิ้ว|ม\.|น\.(?!ส)|ตร\.?[ \t]*ม|ตารางเมตร|ตัน(?![ก-ฮ])|แอมป์|โวลต์|วัตต์|(?:mm|cm|sq|kw)(?![a-z])|[AV](?!\s*[A-Za-z]))/i;
+  const AFTER_COUNT = /^[ \t]*(?:จุด|ตัว(?!แทน)|ชุด(?!ไฟ)|อัน|ดวง|เส้น|หัว|ลูก|แผง|ม้วน|เครื่อง)/; // "HA11-12 จุด" = 12 จุด ไม่ใช่บูธ 11 ถึง 12
+  // ตัวอักษรที่มักเป็นขนาดหรือรุ่นเมื่อตามด้วยเลขตัวเดียวกับจุด: P3.9, W1.2, H2.5, T5.8, V1.2, USB3.0 (H02.5 ที่มีศูนย์นำยังเป็นบูธ)
+  const SIZE_PREFIXES = new Set(['P', 'W', 'H', 'L', 'D', 'T', 'V', 'M', 'R', 'IP', 'BT', 'DP', 'CAT', 'USB', 'VER', 'REV']);
+  function scanBooths(s) {
+    const re = /(?<![A-Za-z0-9\/])([A-Za-z]{1,3})([ \-]?)(\d{1,4})(?:\.(\d{1,2})|-(\d{2,4}))?(?![A-Za-z0-9\/])(?![.x×*]\d)/g;
     const found = [];
     let m;
     while ((m = re.exec(s))) {
       const prefix = m[1].toUpperCase();
-      if (NOT_BOOTH_PREFIXES.has(prefix)) continue;
-      const before = s.slice(Math.max(0, m.index - 16), m.index);
-      const preferred = /(บูธ|booth|คูหา)\s*(?:no\.?|เลขที่|ที่|:)?\s*$/i.test(before);
-      found.push({ code: prefix + m[2], preferred, index: m.index });
+      const num = m[3], sub = m[4], to = m[5];
+      const spaced = m[2] === ' ', zero = num.length > 1 && num[0] === '0';
+      const after = s.slice(re.lastIndex);
+      const preferred = /(บูธ|booth|คูหา)\s*(?:no\.?|เลขที่|ที่|:)?\s*$/i.test(s.slice(Math.max(0, m.index - 16), m.index));
+      if (prefix === 'X' && !preferred && !zero) continue; // "ปลั๊ก x2" คือจำนวน
+      // TV05 เป็นบูธ แต่ "TV 2 เครื่อง" และ "TV55 นิ้ว" ไม่ใช่
+      if (NOT_BOOTH_PREFIXES.has(prefix) && !(prefix === 'TV' && !spaced && (zero || (preferred && !AFTER_SIZE.test(after))))) continue;
+      if (sub && !preferred) {
+        if (sub.length > 1 || (spaced && !zero)) continue; // "B 10.30" อาจเป็นเวลา
+        if (num.length === 1 && SIZE_PREFIXES.has(prefix)) continue;
+        if (!zero && AFTER_SIZE.test(after)) continue;
+      }
+      const range = to && to.length === num.length && Number(to) > Number(num) && (to[0] === '0' || !(AFTER_SIZE.test(after) || AFTER_COUNT.test(after)));
+      found.push({ code: prefix + num + (sub ? '.' + sub : range ? '-' + to : ''), preferred, index: m.index, end: re.lastIndex - (to && !range ? to.length + 1 : 0) });
     }
-    found.sort((a, b) => (b.preferred - a.preferred) || (a.index - b.index));
+    return found;
+  }
+  function findBooths(s) {
+    const found = scanBooths(s).sort((a, b) => (b.preferred - a.preferred) || (a.index - b.index));
     return [...new Set(found.map((f) => f.code))];
   }
 
@@ -254,16 +272,35 @@
   const ITEM_STOPS = ['ลงให้', 'ให้', 'ลง', 'ค่ะ', 'คะ', 'ครับ', 'นะ', 'ลูกค้า', 'รบกวน', 'ตรง', 'หน้า', 'จุดที่', 'ด้วย', 'ก่อน',
     'หน่อย', 'เพราะ', 'เนื่องจาก', 'ที่', 'ไว้', 'เพื่อ', 'สำหรับ', 'ใน', 'ไป', 'จ้า', 'จ้ะ', 'ค่า', 'ขอบคุณ'];
 
+  // ชื่อบูธสำหรับแสดงและค้นหา: "c 08.1" -> C08.1, "HA-11" -> HA11, "Tv05-06" -> TV05-06 (จุดและขีดระหว่างตัวเลขต้องอยู่ครบ: C2.2 ไม่ใช่ C22)
   function normalizeBooth(s) {
-    return String(s || '').toUpperCase().replace(/[\s\-_.]/g, '');
+    return normalizeDigits(String(s || '')).toUpperCase()
+      .replace(/^\s*(?:บูธ|BOOTH|คูหา)\s*(?:NO\.?|เลขที่|ที่)?[\s:.\-_]*(?=[A-Z]{1,3}[\s\-_.]*\d)/, '')
+      .replace(/\s+/g, '')
+      .replace(/(^|[^A-Z])([A-Z]{1,3})[\-_.]+(?=\d)/g, '$1$2')
+      .replace(/^[\-_.,;:]+|[\-_.,;:]+$/g, '');
+  }
+  // บูธเดียวกันที่พิมพ์ต่างกัน ได้รหัสเดียวกัน: B2 = B02, C2.2 = C02.2 = C02-2 (ผังฮอลล์ 3 มิติก็นับแบบนี้), เวที-1 = เวที 1
+  function boothId(s) {
+    return normalizeBooth(s)
+      .replace(/^([A-Z]+\d{2,})[\-\/](\d)$/, '$1.$2')
+      .replace(/(\d?)[\-_.]+(?=(\d?))/g, (m, a, b) => (a && b ? m : a))
+      .replace(/([A-Z\-.])0+(?=\d)/g, '$1');
+  }
+  // บูธนี้ตรงกับคำค้นไหม / exact = กดมาจากบูธ: เอาบูธนั้นบูธเดียว (รวมใบที่เขียนหลายบูธ เช่น "H25,H26")
+  function boothMatches(booth, query, exact) {
+    const q = normalizeBooth(query), name = normalizeBooth(booth);
+    if (!q || !name) return false;
+    const qid = boothId(q);
+    const ids = [boothId(name), ...name.split(/[,+&\/(]|และ|กับ|-(?=[A-Z])/).filter(Boolean).map(boothId)];
+    if (exact) return ids.includes(qid);
+    return name.includes(q) || ids.some((id) => id === qid || id.startsWith(qid + '.') || id.startsWith(qid + '-'));
   }
 
   function stripBoothCodes(s) {
-    s = s.replace(/(?<![A-Za-z0-9\/])([A-Za-z]{1,3})[ \-]?(\d{1,4})(?![A-Za-z0-9\/])(?![.x×*]\d)/g, (m, p) => {
-      const P = p.toUpperCase();
-      return (P === 'X' || NOT_BOOTH_PREFIXES.has(P)) ? m : ' ';
-    });
-    return s.replace(/(บูธ|booth|คูหา)\s*(no\.?|เลขที่|:)?/gi, ' ');
+    let out = '', at = 0;
+    for (const f of scanBooths(s)) { out += s.slice(at, f.index) + ' '; at = f.end; }
+    return (out + s.slice(at)).replace(/(บูธ|booth|คูหา)\s*(no\.?|เลขที่|:)?/gi, ' ');
   }
 
   function readItem(kind, rest) {
@@ -319,7 +356,7 @@
     return out;
   }
 
-  const api = { parseLineJob, findBooths, findTimes, findDate, cleanText, parseBoothItems, normalizeBooth };
+  const api = { parseLineJob, findBooths, findTimes, findDate, cleanText, parseBoothItems, normalizeBooth, boothId, boothMatches };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.LineParse = api;
 })(typeof window !== 'undefined' ? window : this);

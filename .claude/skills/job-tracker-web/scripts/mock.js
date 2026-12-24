@@ -166,8 +166,11 @@ function createMock({ indexPath, keepLine = false }) {
     return { joinRef, ref, topic, event, payload };
   }
 
+  const rt = { down: false, onJoin: null, joins: [] };
   function handleWs(ws, label) {
     const sock = { ws, channels: new Map(), label };
+    // a test can make the live server unreachable (rt.down) and answer joins its own way (rt.onJoin: 'ok' | 'silent' | an error text)
+    if (rt.down) { ws.close({ code: 1011, reason: 'test: down' }).catch(() => {}); return; }
     sockets.add(sock);
     ws.onMessage((msg) => {
       if (typeof msg !== 'string') {
@@ -185,6 +188,10 @@ function createMock({ indexPath, keepLine = false }) {
         return;
       }
       if (event === 'phx_join') {
+        rt.joins.push({ at: Date.now(), sock, topic });
+        const verdict = rt.onJoin ? rt.onJoin(sock, topic) : 'ok';
+        if (verdict === 'silent') return;
+        if (verdict !== 'ok') { send(sock, [joinRef, ref, topic, 'phx_reply', { status: 'error', response: { reason: verdict } }]); return; }
         const cfg = payload.config || {};
         const pgBindings = (cfg.postgres_changes || []).map(f => ({ id: phxRef++, event: f.event, schema: f.schema, table: f.table, filter: f.filter }));
         let key = cfg.presence?.key || ('anon_' + Math.random().toString(36).slice(2, 8));
@@ -593,7 +600,7 @@ function createMock({ indexPath, keepLine = false }) {
     });
   }
 
-  return { db, stats, attach, sockets, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setReadsAvailable: (v) => { readsAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setPinLocked: (v) => { pinLocked = v; }, setPlansAvailable: (v) => { plansAvailable = v; }, planDrafts, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
+  return { db, stats, attach, sockets, rt, storage, counters, pushSubs, lineHandoffs, pageHtml, setRpcAvailable: (v) => { rpcAvailable = v; }, setReadsAvailable: (v) => { readsAvailable = v; }, setResetPin: (v) => { resetPin = v; }, setPinLocked: (v) => { pinLocked = v; }, setPlansAvailable: (v) => { plansAvailable = v; }, planDrafts, setStorageAvailable: (v) => { storageAvailable = v; }, storageFail, APP_ORIGIN, nextCreatedAt };
 }
 
 module.exports = { createMock };

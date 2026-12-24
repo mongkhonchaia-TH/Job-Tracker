@@ -156,7 +156,7 @@ function seed(mock) {
       label: getComputedStyle(document.querySelector('#deskIndexList > .di-label') || document.body).display };
   });
   const ageN = parseInt(rows.age, 10);
-  record('late row is marked and shows its minutes (41 น.)', rows.late && /^\d+ น\.$/.test(rows.age || '') && ageN >= 40 && ageN <= 43 && rows.st === 'ล่าช้า', JSON.stringify(rows));
+  record('late row is marked and shows its minutes (41 นาที)', rows.late && /^\d+ นาที$/.test(rows.age || '') && ageN >= 40 && ageN <= 43 && rows.st === 'ล่าช้า', JSON.stringify(rows));
   record('closed row has no minutes and says ปิดแล้ว', rows.doneAge === false && rows.doneSt === 'ปิดแล้ว', JSON.stringify(rows));
   record('the repeated list label is hidden on the computer', rows.label === 'none', rows.label);
   // late chips, late counts and zero counts must be readable (WCAG AA 4.5:1)
@@ -254,7 +254,7 @@ function seed(mock) {
     if (el) { el.setAttribute('data-t', 'age'); el.dataset.age = String(Date.now() - 3 * 60000); }
     return r;
   });
-  const ticked = await until(A, () => document.querySelector('[data-t="age"]')?.textContent === '3 น.', null, 6500);
+  const ticked = await until(A, () => document.querySelector('[data-t="age"]')?.textContent === '3 นาที', null, 6500);
   await A.evaluate(() => { const j = jobs.find(x => x.id === 'j7'); [j.scheduledDate, j.scheduledTime] = window.__keepJ7; scheduleRenderJobs(true); });
   record('a booked job shows no minutes before its time; the 5-second tick fills them in once it passes', booked.before === '' && booked.base && ticked, JSON.stringify({ booked, ticked }));
   await A.waitForTimeout(300);

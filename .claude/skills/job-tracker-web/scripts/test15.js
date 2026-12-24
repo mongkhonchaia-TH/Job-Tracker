@@ -27,7 +27,8 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
     { id: 'u7', booth: 'HD1', details: 'HD1 เพิ่ม ปลั๊ก 5A 1 จุด' },
     // the same item on two lines of one job: the close popup saves two rows with the same name
     { id: 'u8', booth: 'HE5', details: 'HE5 เพิ่ม Spotlight 2 ดวง\nเพิ่ม Spotlight 1 ดวง', closed: true,
-      used: [{ name: 'Spotlight', qty: 2, unit: 'ดวง', src: 'job' }, { name: 'Spotlight', qty: 1, unit: 'ดวง', src: 'job' }] }
+      used: [{ name: 'Spotlight', qty: 2, unit: 'ดวง', src: 'job' }, { name: 'Spotlight', qty: 1, unit: 'ดวง', src: 'job' }] },
+    { id: 'u9', booth: 'HK1', details: 'HK1 ไฟดับ' }, { id: 'u10', booth: 'HK2', details: 'HK2 ไฟดับ' }
   ];
   seed.forEach((s, i) => {
     const createdAt = now - (60 - i) * min;
@@ -53,7 +54,7 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
     await page.selectOption('#loginRole', role);
     await page.locator('button.jt-go').first().evaluate(el => el.click());
     await page.waitForSelector('#appScreen:not(.hidden)');
-    await until(page, () => document.querySelectorAll('#jobsList [data-job-card]').length === 8);
+    await until(page, () => document.querySelectorAll('#jobsList [data-job-card]').length === 10);
     return page;
   }
   const A = await open('A', 'กลุ่ม Counter');
@@ -72,7 +73,7 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   let r = await rows();
   record('prefill from job text: Ⓑ 15A/s (L) 1 ชุด, marked จากใบงาน', r.length === 1 && r[0].text.includes('Ⓑ 15A/s (L)') && r[0].qty === '1' && r[0].text.includes('ชุด') && r[0].text.includes('จากใบงาน'), JSON.stringify(r));
   const chipNames = await B.evaluate(() => [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].map(b => b.textContent.trim()));
-  record('chips follow the CAD legend, in order', chipNames.join('|') === 'Ⓑ 15/s|Ⓑ 30/s|Ⓑ 15/T|Ⓑ 30/T|Socket 5A|Socket 15A|Socket 24 ชม.|Spotlight|Floodlight|Fluorescent|CE|อื่น ๆ พิมพ์เอง…', chipNames.join('|'));
+  record('chips follow the CAD legend, in order', chipNames.join('|') === 'Ⓑ 15/s|Ⓑ 30/s|Ⓑ 15/T|Ⓑ 30/T|Ⓑ 60/T|Ⓑ 100/T|Ⓑ 150/T|Ⓑ 200/T|Socket 5A|Socket 15A|Socket 24 ชม.|Spotlight|Floodlight|Fluorescent|CE|อื่น ๆ พิมพ์เอง…', chipNames.join('|'));
   record('no cable chip (owner: ตัดสายไฟออก)', !chipNames.some(n => n.includes('สาย')), chipNames.join('|'));
 
   // 2) plus / minus
@@ -87,6 +88,25 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   await tapChip('Socket 15A'); await tapChip('Socket 15A');
   r = await rows();
   record('chip adds a row, same chip again adds 1', r.length === 1 && r[0].qty === '2' && r[0].text.includes('จุด') && r[0].text.includes('ช่างเพิ่มเอง'), JSON.stringify(r));
+
+  // 3b) breakers: Power or Lighting has to be chosen before the breaker goes in the list
+  const ask = () => B.evaluate(() => { const a = document.getElementById('closeUsedAsk'); return a && a.offsetParent !== null ? { text: a.innerText.replace(/\s+/g, ' ').trim(), on: [...document.querySelectorAll('#closeUsedChips [data-used-chip].is-on')].map(b => b.textContent.trim()).join('|') } : null; });
+  const pick = (t) => B.evaluate(t => [...document.querySelectorAll('#closeUsedAsk button')].find(b => b.textContent.trim() === t)?.click(), t);
+  const nRows = (await rows()).length;
+  record('no choice is shown before a breaker is tapped', await ask() === null);
+  await tapChip('Ⓑ 60/T');
+  let q = await ask();
+  record('breaker chip asks Power or Lighting and adds nothing yet', q && q.text.includes('Ⓑ 60/T') && q.text.includes('Power') && q.text.includes('Lighting') && q.on === 'Ⓑ 60/T' && (await rows()).length === nRows, JSON.stringify(q));
+  await tapChip('Ⓑ 100/T'); q = await ask();
+  record('another breaker chip: the choice is for that one', q && q.text.includes('Ⓑ 100/T') && !q.text.includes('60/T') && q.on === 'Ⓑ 100/T', JSON.stringify(q));
+  await tapChip('Ⓑ 100/T');
+  record('the same chip again closes the choice', await ask() === null && (await rows()).length === nRows);
+  await tapChip('Ⓑ 60/T'); await pick('Power');
+  await tapChip('Ⓑ 60/T'); await pick('Lighting');
+  await tapChip('Ⓑ 60/T'); await pick('Power');
+  r = (await rows()).slice(nRows);
+  record('Power and Lighting are two rows, the same one again adds 1', await ask() === null && r.length === 2 && r[0].text.includes('Ⓑ 60/T Power') && r[0].qty === '2' && r[0].text.includes('ชุด') && r[1].text.includes('Ⓑ 60/T Lighting') && r[1].qty === '1', JSON.stringify(r));
+  await tapRow(nRows, '.used-minus'); await tapRow(nRows, '.used-minus'); await tapRow(nRows, '.used-minus');
 
   // 4) typed "other"
   await tapChip('อื่น ๆ พิมพ์เอง…');
@@ -140,7 +160,29 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   await B.press('#closeUsedOther', 'Enter');
   await closeJob('u7');
   const escOk = await until(A, () => (document.querySelector('[data-job-card="u7"] .job-used')?.textContent || '').includes('<b>X</b>'));
-  record('typed name shown as text on the other card (no HTML)', escOk && await A.evaluate(() => !document.querySelector('[data-job-card="u7"] .job-used b:not(.used-k)')));
+  record('typed name shown as text on the other card (no HTML)', escOk && await A.evaluate(() => !document.querySelector('[data-job-card="u7"] .job-used b:not(.used-k)')),
+    escOk ? '' : JSON.stringify({ db: mock.db.jobs.get('u7')?.data?.usedItems, sender: await jobOn(B, 'u7'), other: await jobOn(A, 'u7'), modal: await B.evaluate(() => !document.getElementById('closeJobModal').classList.contains('hidden')) }));
+
+  // 7b) breakers saved with their type; closing waits for the choice
+  await openClose('u9');
+  record('a new close popup starts without an open choice', await ask() === null);
+  await tapChip('Ⓑ 200/T');
+  await closeJob('u9');
+  await B.waitForTimeout(300);
+  const held = await B.evaluate(() => ({ open: !document.getElementById('closeJobModal').classList.contains('hidden'), status: jobs.find(j => j.id === 'u9').status, toast: document.getElementById('toastContainer').innerText.replace(/\s+/g, ' ') }));
+  record('closing with the choice still open: popup stays and says what to do', held.open && held.status !== 'งานเสร็จแล้ว' && /Power หรือ Lighting/.test(held.toast) && held.toast.includes('Ⓑ 200/T'), JSON.stringify(held));
+  await pick('Lighting');
+  await tapChip('Ⓑ 15/s'); await pick('Power');
+  await closeJob('u9');
+  await until(B, () => jobs.find(j => j.id === 'u9')?.status === 'งานเสร็จแล้ว');
+  got = await jobOn(B, 'u9');
+  record('saved with the type in the name', JSON.stringify(got.usedItems) === JSON.stringify([{ name: 'Ⓑ 200/T Lighting', qty: 1, unit: 'ชุด', src: 'tech' }, { name: 'Ⓑ 15/s Power', qty: 1, unit: 'ชุด', src: 'tech' }]), JSON.stringify(got));
+  record('card on the other device shows Power / Lighting', await until(A, () => { const x = document.querySelector('[data-job-card="u9"] .job-used')?.textContent || ''; return x.includes('Ⓑ 200/T Lighting × 1 ชุด') && x.includes('Ⓑ 15/s Power × 1 ชุด'); }));
+  await openClose('u10');
+  await tapChip('Ⓑ 150/T');
+  await B.evaluate(() => { const c = document.getElementById('closeUsedNone'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await closeJob('u10');
+  record('"ไม่ได้ใช้ของ" drops an open choice, the job closes', await until(B, () => { const j = jobs.find(x => x.id === 'u10'); return j?.status === 'งานเสร็จแล้ว' && j.usedNone === true; }));
 
   // 8) booth history: ordered vs used
   await A.evaluate(() => openBoothHistory(''));
@@ -184,9 +226,33 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   // 9) narrow phone
   const P = await open('P', 'Electrical', { width: 320, height: 640 });
   await P.evaluate(() => openCloseJobModal('u2'));
-  await P.evaluate(() => { for (const n of ['Ⓑ 30/T', 'Socket 24 ชม.', 'Fluorescent']) [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n).click(); });
+  await P.evaluate(() => { for (const n of ['Ⓑ 30/T', 'Socket 24 ชม.', 'Fluorescent']) [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n).click(); [...document.querySelectorAll('#closeUsedAsk button')].find(b => b.textContent.trim() === 'Lighting').click(); [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === 'Ⓑ 200/T').click(); });
   const fit = await P.evaluate(() => { const b = document.getElementById('closeUsedBox'); return [b.scrollWidth, b.clientWidth, b.getBoundingClientRect().right, innerWidth]; });
   record('fits a 320 px phone', fit[0] <= fit[1] && fit[2] <= fit[3], JSON.stringify(fit));
+  const ax = await P.evaluate(() => { const chip = n => [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n).getBoundingClientRect(); const a = document.getElementById('closeUsedAsk').getBoundingClientRect();
+    return { top: Math.round(a.top - chip('Ⓑ 200/T').bottom), next: Math.round(chip('Socket 5A').top - a.bottom), btn: [...document.querySelectorAll('#closeUsedAsk button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.left >= a.left && r.right <= a.right + .5]; }) }; });
+  record('320 px phone: the choice sits right under the breaker chips, buttons big enough for a thumb', ax.top >= 0 && ax.top < 16 && ax.next >= 0 && ax.btn.every(b => b[0] >= 44 && b[1] >= 44 && b[2]), JSON.stringify(ax));
+
+  // 10) the choice is never left behind the confirm button; on a tablet the popup ends inside the screen, nothing shows under the buttons
+  const seen = () => { const hit = (x, y, sel) => Boolean(document.elementFromPoint(x, y)?.closest(sel)); const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+    return [...document.querySelectorAll('#closeUsedAsk button')].every((b) => hit(...mid(b.getBoundingClientRect()), '#closeUsedAsk')); };
+  await P.evaluate(() => { closeModal('closeJobModal'); openCloseJobModal('u7'); });
+  await P.waitForTimeout(500);
+  await P.evaluate(() => { for (const n of ['Socket 5A', 'Socket 15A', 'Spotlight', 'CE', 'Ⓑ 150/T']) [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n).click(); });
+  record('phone, long list: the choice scrolls into view above the confirm button', await until(P, seen, null, 3000));
+  const T = await open('T', 'Electrical', { width: 1000, height: 616 });
+  for (const at of ['top', 'end']) {
+    await T.evaluate((at) => { if (at === 'top') openCloseJobModal('u2'); else { const m = document.getElementById('closeJobModal'); m.scrollTop = 1e5; m.firstElementChild.scrollTop = 1e5; } }, at);
+    // the parts of the popup slide in for a moment: measure until they rest
+    const edge = () => { const p = document.querySelector('#closeJobModal > .glass-panel'), r = p.getBoundingClientRect(), f = p.lastElementChild.getBoundingClientRect();
+      return { bottom: Math.round(innerHeight - r.bottom), under: Math.round(r.bottom - f.bottom), corner: !document.elementFromPoint(r.left + 2, r.bottom - 2)?.closest('.glass-panel') }; };
+    // WebKit names the button row even in the part of the corner that is cut away (a picture shows it round), so there the style is checked
+    const round = () => { const cs = getComputedStyle(document.querySelector('#closeJobModal > .glass-panel')); return parseFloat(cs.borderBottomLeftRadius) >= 16 && cs.overflowY !== 'visible'; };
+    let g = null;
+    for (let i = 0; i < 15 && !(g && Math.abs(g.under) <= 2); i++) { await T.waitForTimeout(200); g = await T.evaluate(edge); }
+    if (process.env.JT_ENGINE === 'webkit') g.corner = await T.evaluate(round);
+    record(`tablet (${at}): popup ends inside the screen, buttons on its bottom edge, round corners`, g.bottom >= 8 && Math.abs(g.under) <= 2 && g.corner, JSON.stringify(g));
+  }
 
   record('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();

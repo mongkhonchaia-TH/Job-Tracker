@@ -54,6 +54,21 @@ check('ambiguous hour leaves time empty', 'นัดตอนสามโมง'
 check('นัด with no time', 'HA5 นัดลูกค้าหน้างาน', { isAppointment: true, scheduledTime: '', timeUnclear: true });
 check('ตอน + time without นัด', 'HB2 เข้าไปเดินสายตอน 14:00', { isAppointment: true, scheduledTime: '14:00', category: 'งานนัดหมาย' });
 
+// ---- booths with a point ----
+check('sub-booth at the start', 'C08.1 ย้ายปลั๊ก 5A ไปหลังบูธ', { booth: 'C08.1', category: 'งานแก้ไข', ...noAppt });
+check('sub-booth after บูธ', 'รบกวนบูธ C08.1 เพิ่มสปอตไลท์ 2 ดวง', { booth: 'C08.1', category: 'งานเพิ่มเติม' });
+check('บูธ + space inside the name', 'บูธ C 08.1 ไฟดับ', { booth: 'C08.1' });
+check('two-figure sub-booth after บูธ', 'บูธ C08.10 ไฟดับ', { booth: 'C08.10' });
+check('sub-booth and appointment time', 'C08.1 นัด 15.50', { booth: 'C08.1', scheduledTime: '15:50' });
+check('two sub-booths', 'C08.1 และ C08.2 ไฟดับ', { booth: 'C08.1', booths: ['C08.1', 'C08.2'] });
+check('sub-booth at the end of a sentence', 'ไฟดับที่ C08.2.', { booth: 'C08.2' });
+check('double booth', 'TV05-06 ไฟดับ', { booth: 'TV05-06' });
+check('TV booth after บูธ', 'บูธ TV05 ไฟดับ', { booth: 'TV05' });
+check('televisions are not a booth', 'HA5 เพิ่มปลั๊ก TV 2 เครื่อง', { booth: 'HA5', booths: ['HA5'] });
+for (const [t, why] of [['สาย VCT 2x2.5 หมด', 'cable'], ['สาย VCT 2.5 หมด', 'cable without x'], ['ใช้ AC 2.5 ตัน', 'air con'], ['ขอสาย A 1.50 เมตร', 'length'], ['ช่างกลุ่ม B 10.30 น. เข้า', 'time'],
+  ['ช่างกลุ่ม B 10.30 เข้า', 'time without น.'], ['เพิ่มปลั๊ก x2', 'quantity'], ['เพิ่มเบรกเกอร์ B15/S', 'breaker'], ['เพิ่ม 60/T 2 ตัว', 'breaker 60/T'], ['หลุม 13D2 ไม่มีฝา', 'pit']])
+  check(`not a booth: ${why}`, t, { booth: '' });
+
 // ---- not appointments ----
 check('time without นัด/ตอน/เวลา', 'HA5 ไฟดับตั้งแต่ 10:00', { ...noAppt, category: 'งานเร่งด่วน', booth: 'HA5' });
 check('date only', 'HC10 เพิ่ม B15/S = 1 จุด ใช้วันที่ 9/12/69', { ...noAppt, category: 'งานเพิ่มเติม', booth: 'HC10' });
@@ -82,6 +97,20 @@ check('appointment beats add', 'JK1 นัดเพิ่มปลั๊ก 16:0
 check('mentions removed, spaces tidied', '  @Somchai   HA5   เพิ่มไฟ  @Nid  ', { text: 'HA5 เพิ่มไฟ' });
 check('keeps line breaks', 'HA5\nเพิ่มปลั๊ก 2 ตัว', { text: 'HA5\nเพิ่มปลั๊ก 2 ตัว' });
 check('empty input', '   ', { text: '', booth: '', category: 'งานทั่วไป', isAppointment: false });
+
+// ---- what may follow or stand before a booth (review of 24 Dec 2026) ----
+for (const t of ['C08.1 ตรวจไฟ', 'บูธ C08.1 ตรวจไฟ', 'C08.1\nตรวจไฟหน่อยค่ะ', 'C08.1\nตรงหลังบูธไฟดับ', 'บูธ C08.1 ตันบูธ', 'C08.1\nA socket 2 จุด', 'C08.1 A ช็อต', 'C08.1 น.ส.แอน แจ้งไฟดับ', 'C08.1 AC ดับ', 'C 08.1 ไฟดับ'])
+  check(`C08.1 is read: ${JSON.stringify(t)}`, t, { booth: 'C08.1' });
+for (const t of ['จอ LED P3.9 HA11 ไฟดับ', 'ตู้ W1.2 H2.5 D0.6 ลง HA11', 'สูง H2.5 m HA11', 'USB3.0 HA11 ไม่มีไฟ', 'แบบ V1.2 HA11 แก้ไข', 'เพิ่มไฟ T5.8 2 ชุด HA11'])
+  check(`a size or model is not the booth: ${t}`, t, { booth: 'HA11', booths: ['HA11'] });
+check('short spelling of a sub-booth', 'C2.2 ไฟดับ', { booth: 'C2.2' });
+check('...the first booth mentioned wins', 'C2.2 ไฟดับ อยู่ข้าง HA11', { booth: 'C2.2' });
+check('...unless บูธ is written before another', 'C2.2 ฝากบอกบูธ HA11 ไฟดับ', { booth: 'HA11' });
+for (const t of ['HA11-20 แอมป์ 1 จุด', 'HA11-32 A', 'HA11-12 น. เข้าไป', 'เพิ่มปลั๊ก HA11-12 จุด'])
+  check(`a number with a unit is not a double booth: ${t}`, t, { booth: 'HA11', booths: ['HA11'] });
+check('double booth, then a quantity', 'TV05-06 เพิ่มปลั๊ก 2 จุด', { booth: 'TV05-06' });
+check('booth zone X with its zero', 'X05 ไฟดับ', { booth: 'X05' });
+check('a 55 inch television', 'บูธ TV55 นิ้ว', { booth: '' });
 
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

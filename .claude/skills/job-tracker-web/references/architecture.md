@@ -70,7 +70,32 @@
   queue reads the latest row, re-applies the mutator and writes with compare-and-swap on `data->>updatedAt`
   (retries on conflict, falls back to a plain update if the server rejects the filter). Mutators must be pure and may
   return `null` to mean "nothing to do" (e.g. someone else already accepted).
-- `pendingWriteOps` / `pendingChatOps` suppress echoes of our own writes for ~1.5 s.
+- **Rebuilding the channels after a lost signal** (`buildRealtimeChannels`): each retry leaves its join in the library's
+  `sendBuffer`, and all of them used to go out together when the signal came back (18 joins in one second), so the
+  server refused the connection for good ("Too many joins on this socket"). The buffer is emptied while the socket is
+  down, and a refusal like that (`noteRealtimeRefusal`) stops the library's own retry and opens a new connection
+  (after `disconnect()` has really finished: its late clean-up would stop the new connection's heartbeat).
+  `test27.js` plays both cases with `mock.rt` (`down`, `onJoin`, `joins`).
+- `pendingWriteOps` / `pendingChatOps` suppress echoes of our own writes for ~1.5 s. Take a mark away only with
+  `releasePendingWrite(jobId, stamp)`: a newer save of the same job may still be uploading its photo.
+- **A job can be on every screen before it is in the database** (its sender is still uploading the photo). An update of
+  a row that isn't there answers "success" with 0 rows, so an accept or a note made in that time used to vanish.
+  `optimisticUpdateJob` now waits for the row (`JOB_ROW_WAIT_MS`, 90 s) and tells the person if it never comes.
+- With no signal, everything keeps trying for 90 s: new jobs and chat messages through `saveWithPatience`
+  (`SAVE_WAIT_MS`), changes to a job inside `optimisticUpdateJob` (`JOB_ROW_WAIT_MS`, counted from the press, so a queue of
+  changes gives up together). Both must be patient: when only the new job was, a job cancelled before it could be sent
+  came back as a live job. A real refusal from the database (`isPassingError` false) stops at once.
+- An error without a code means "no answer", not "not saved": read again before writing again. "Already there" (23505)
+  and `wasSaved` (our stamp or our note is in the row) count as saved. Only a PGRST1xx error may switch the conditional
+  update off (`conditionalWriteDisabled`); a blind update overwrites what someone else wrote meanwhile.
+- During a reset, saves wait until it is over and then save only what was made after it. Local photos in a change are
+  swapped for links just before the write (the edit window holds the photo of a job that is still uploading).
+- A photo upload cut by a lost signal is tried again until its time limit, and once more when the database answers again
+  (`sendMedia`: `links` replace the photo for good, `inline` smaller copies are used only in the row being written). A
+  photo ends up inside a row only when files can't be sent while the database works.
+- When a job has several changes waiting, neither the first one's result nor its echo (`ownJobRevs`) replaces the card.
+- A mutator runs again when the upload is done, so it runs as the person who pressed (`actor`), even after a logout.
+- Live events alert only when someone is logged in (`isFromOthers`): the channels are open on the login page too.
 - Quota-aware background work (free plan: 2 M realtime messages, 5 GB egress a month, shared by all devices):
   the 12 s background check asks only for count + latest (`pollJobsIfChanged` / `pollChatIfChanged`, with
   `Prefer: count=exact`) and fetches heads only when that differs from local state, plus every 3 min. Online status:
@@ -87,6 +112,14 @@
 - Device backup: IndexedDB per item via `createLocalBackup` (`jobsBackup`, `chatBackup`), debounced; restored on start
   so the app opens with data even offline.
 - Always escape user text with `escapeHtml`, and pass values into inline handlers with `jsArg`.
+
+## Booth names and used items
+- Booth names live in `line-parse.js`: `normalizeBooth` gives the name people see (`c 08.1` → `C08.1`; the dot and the
+  dash between digits must stay, C2.2 is not C22), `boothId` groups spellings (C2.2 = C02.2, B2 = B02), `boothMatches`
+  searches. A tap on a booth sets the search box with `setBoothSearch`, which means "this booth only" until someone
+  types in it. A phone may still have the old cached `line-parse.js`, so `index.html` has a short fallback.
+- Used items (`USED_ITEM_CHIPS`): breakers have `ask: true`, so a tap opens `#closeUsedAsk` and the type becomes part of
+  the name (`Ⓑ 60/T Power`). Cards, booth history, LINE and CSV show it without extra code. Older jobs have no type.
 
 ## 3D hall ("ฮอลล์ 3D", folder `hall/`)
 

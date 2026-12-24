@@ -236,6 +236,7 @@ const isUrl = (v) => typeof v === 'string' && v.startsWith('https://cptxntlllvex
 
   // 8) upload drops mid-way -> falls back, job saved
   mock.storageFail.add('media/');
+  await A.page.evaluate(() => { window.mediaUploadLimitMs = () => 800; }); // a cut upload is tried again for 20-60 s in the page
   const img6 = await makeJpeg(A.page);
   const id6 = await A.page.evaluate((img) => { setJobMode('photo'); newJobImages = [img]; document.getElementById('jobDetails').value = 'เน็ตหลุดตอนอัปโหลด'; isSubmittingJob = false; submitNewJob(); return jobs[0].id; }, img6);
   await A.page.waitForTimeout(2000);

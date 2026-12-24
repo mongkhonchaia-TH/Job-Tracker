@@ -82,7 +82,8 @@ const clearForm = (page) => page.evaluate(() => {
   await ctx.route(/^https:\/\/img\.closed\.test\//, route => route.abort('accessdenied'));
   const page = await ctx.newPage();
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  // WebKit also reports a picture address that refuses to be read (tested below on purpose) as a page error
+  page.on('pageerror', e => { if (!/closed\.test.*access control checks/.test(e.message)) errors.push(e.message); });
   await page.goto(mock.APP_ORIGIN + '/');
 
   // 0) before login: a dropped picture must not replace the app
