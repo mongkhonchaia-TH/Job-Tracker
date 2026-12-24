@@ -89,24 +89,25 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   r = await rows();
   record('chip adds a row, same chip again adds 1', r.length === 1 && r[0].qty === '2' && r[0].text.includes('จุด') && r[0].text.includes('ช่างเพิ่มเอง'), JSON.stringify(r));
 
-  // 3b) breakers: Power or Lighting has to be chosen before the breaker goes in the list
+  // 3b) breakers: Power, Lighting or NCC (our own main) has to be chosen before the breaker goes in the list
   const ask = () => B.evaluate(() => { const a = document.getElementById('closeUsedAsk'); return a && a.offsetParent !== null ? { text: a.innerText.replace(/\s+/g, ' ').trim(), on: [...document.querySelectorAll('#closeUsedChips [data-used-chip].is-on')].map(b => b.textContent.trim()).join('|') } : null; });
   const pick = (t) => B.evaluate(t => [...document.querySelectorAll('#closeUsedAsk button')].find(b => b.textContent.trim() === t)?.click(), t);
   const nRows = (await rows()).length;
   record('no choice is shown before a breaker is tapped', await ask() === null);
   await tapChip('Ⓑ 60/T');
   let q = await ask();
-  record('breaker chip asks Power or Lighting and adds nothing yet', q && q.text.includes('Ⓑ 60/T') && q.text.includes('Power') && q.text.includes('Lighting') && q.on === 'Ⓑ 60/T' && (await rows()).length === nRows, JSON.stringify(q));
+  record('breaker chip asks Power, Lighting or NCC and adds nothing yet', q && q.text.includes('Ⓑ 60/T') && /Power Lighting NCC$/.test(q.text) && q.on === 'Ⓑ 60/T' && (await rows()).length === nRows, JSON.stringify(q));
   await tapChip('Ⓑ 100/T'); q = await ask();
   record('another breaker chip: the choice is for that one', q && q.text.includes('Ⓑ 100/T') && !q.text.includes('60/T') && q.on === 'Ⓑ 100/T', JSON.stringify(q));
   await tapChip('Ⓑ 100/T');
   record('the same chip again closes the choice', await ask() === null && (await rows()).length === nRows);
   await tapChip('Ⓑ 60/T'); await pick('Power');
   await tapChip('Ⓑ 60/T'); await pick('Lighting');
+  await tapChip('Ⓑ 60/T'); await pick('NCC');
   await tapChip('Ⓑ 60/T'); await pick('Power');
   r = (await rows()).slice(nRows);
-  record('Power and Lighting are two rows, the same one again adds 1', await ask() === null && r.length === 2 && r[0].text.includes('Ⓑ 60/T Power') && r[0].qty === '2' && r[0].text.includes('ชุด') && r[1].text.includes('Ⓑ 60/T Lighting') && r[1].qty === '1', JSON.stringify(r));
-  await tapRow(nRows, '.used-minus'); await tapRow(nRows, '.used-minus'); await tapRow(nRows, '.used-minus');
+  record('Power, Lighting and NCC are three rows, the same one again adds 1', await ask() === null && r.length === 3 && r[2].text.includes('Ⓑ 60/T NCC') && r[2].qty === '1' && r[2].text.includes('ชุด') && r[0].text.includes('Ⓑ 60/T Power') && r[0].qty === '2' && r[0].text.includes('ชุด') && r[1].text.includes('Ⓑ 60/T Lighting') && r[1].qty === '1', JSON.stringify(r));
+  for (let i = 0; i < 4; i++) await tapRow(nRows, '.used-minus');
 
   // 4) typed "other"
   await tapChip('อื่น ๆ พิมพ์เอง…');
@@ -170,19 +171,49 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   await closeJob('u9');
   await B.waitForTimeout(300);
   const held = await B.evaluate(() => ({ open: !document.getElementById('closeJobModal').classList.contains('hidden'), status: jobs.find(j => j.id === 'u9').status, toast: document.getElementById('toastContainer').innerText.replace(/\s+/g, ' ') }));
-  record('closing with the choice still open: popup stays and says what to do', held.open && held.status !== 'งานเสร็จแล้ว' && /Power หรือ Lighting/.test(held.toast) && held.toast.includes('Ⓑ 200/T'), JSON.stringify(held));
+  record('closing with the choice still open: popup stays and says what to do', held.open && held.status !== 'งานเสร็จแล้ว' && /Power, Lighting หรือ NCC/.test(held.toast) && held.toast.includes('Ⓑ 200/T'), JSON.stringify(held));
   await pick('Lighting');
   await tapChip('Ⓑ 15/s'); await pick('Power');
+  await tapChip('Ⓑ 30/T'); await pick('NCC');
   await closeJob('u9');
   await until(B, () => jobs.find(j => j.id === 'u9')?.status === 'งานเสร็จแล้ว');
   got = await jobOn(B, 'u9');
-  record('saved with the type in the name', JSON.stringify(got.usedItems) === JSON.stringify([{ name: 'Ⓑ 200/T Lighting', qty: 1, unit: 'ชุด', src: 'tech' }, { name: 'Ⓑ 15/s Power', qty: 1, unit: 'ชุด', src: 'tech' }]), JSON.stringify(got));
-  record('card on the other device shows Power / Lighting', await until(A, () => { const x = document.querySelector('[data-job-card="u9"] .job-used')?.textContent || ''; return x.includes('Ⓑ 200/T Lighting × 1 ชุด') && x.includes('Ⓑ 15/s Power × 1 ชุด'); }));
+  record('saved with the type in the name', JSON.stringify(got.usedItems) === JSON.stringify([{ name: 'Ⓑ 200/T Lighting', qty: 1, unit: 'ชุด', src: 'tech' }, { name: 'Ⓑ 15/s Power', qty: 1, unit: 'ชุด', src: 'tech' }, { name: 'Ⓑ 30/T NCC', qty: 1, unit: 'ชุด', src: 'tech' }]), JSON.stringify(got));
+  record('card on the other device shows Power / Lighting / NCC', await until(A, () => { const x = document.querySelector('[data-job-card="u9"] .job-used')?.textContent || ''; return x.includes('Ⓑ 200/T Lighting × 1 ชุด') && x.includes('Ⓑ 15/s Power × 1 ชุด') && x.includes('Ⓑ 30/T NCC × 1 ชุด'); }));
   await openClose('u10');
   await tapChip('Ⓑ 150/T');
   await B.evaluate(() => { const c = document.getElementById('closeUsedNone'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await closeJob('u10');
   record('"ไม่ได้ใช้ของ" drops an open choice, the job closes', await until(B, () => { const j = jobs.find(x => x.id === 'u10'); return j?.status === 'งานเสร็จแล้ว' && j.usedNone === true; }));
+
+  // 7c) two quick taps on the choice (or on its ✕): the box closes and other buttons slide under the finger, they must not be pressed
+  const size = B.viewportSize();
+  for (let i = 0; i < 12 && await B.locator('#persistentAlertModal:not(.hidden)').count(); i++) { // new-job alerts would cover the popup
+    await B.locator('#persistentAlertModal button', { hasText: 'รับทราบ' }).evaluate(b => b.click()); await B.waitForTimeout(400);
+  }
+  for (const [w, h] of [[320, 640], [390, 844], [1000, 616], [1366, 768]]) {
+    await B.setViewportSize({ width: w, height: h });
+    const got2 = [];
+    for (const t of ['Power', 'Lighting', 'NCC', '✕']) {
+      await openClose('u10'); await B.waitForTimeout(450);
+      const before = (await rows()).length;
+      if (t === 'NCC') { await tapChip('Ⓑ 60/T'); await pick('NCC'); } // the row is there already: the page moves up further
+      await tapChip('Ⓑ 60/T'); await B.waitForTimeout(500);
+      const c = await B.evaluate(t => { const b = [...document.querySelectorAll('#closeUsedAsk button')].find(x => x.textContent.trim() === t); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, t);
+      await B.mouse.click(c.x, c.y); await B.waitForTimeout(110); await B.mouse.click(c.x, c.y); await B.waitForTimeout(60);
+      const now = (await rows()).slice(before), want = t === '✕' ? '' : `Ⓑ 60/T ${t}×${t === 'NCC' ? 2 : 1}`;
+      const seen = now.map(x => x.text.replace(/ ช่างเพิ่มเอง.*/, '') + '×' + x.qty).join('|');
+      const state = await B.evaluate(() => [closeUsedAsk, document.getElementById('closeUsedNone').checked, document.getElementById('closeUsedOtherRow').classList.contains('hidden'), !document.getElementById('closeJobModal').classList.contains('hidden')].join());
+      if (seen !== want || state !== '-1,false,true,true') got2.push(`${t}: ${seen || 'nothing'} (${state})`);
+      await B.waitForTimeout(500);
+      const chip = B.locator('#closeUsedChips [data-used-chip]', { hasText: 'Socket 5A' });
+      await chip.click();
+      if (!(await rows()).some(x => x.text.includes('Socket 5A'))) got2.push(`${t}: the next real tap did nothing`);
+      await B.evaluate(() => closeModal('closeJobModal')); await B.waitForTimeout(300);
+    }
+    record(`a double tap on the choice adds nothing else (${w} px)`, !got2.length, got2.join(' / '));
+  }
+  await B.setViewportSize(size);
 
   // 8) booth history: ordered vs used
   await A.evaluate(() => openBoothHistory(''));
@@ -230,8 +261,9 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   const fit = await P.evaluate(() => { const b = document.getElementById('closeUsedBox'); return [b.scrollWidth, b.clientWidth, b.getBoundingClientRect().right, innerWidth]; });
   record('fits a 320 px phone', fit[0] <= fit[1] && fit[2] <= fit[3], JSON.stringify(fit));
   const ax = await P.evaluate(() => { const chip = n => [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n).getBoundingClientRect(); const a = document.getElementById('closeUsedAsk').getBoundingClientRect();
-    return { top: Math.round(a.top - chip('Ⓑ 200/T').bottom), next: Math.round(chip('Socket 5A').top - a.bottom), btn: [...document.querySelectorAll('#closeUsedAsk button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.left >= a.left && r.right <= a.right + .5]; }) }; });
+    return { top: Math.round(a.top - chip('Ⓑ 200/T').bottom), next: Math.round(chip('Socket 5A').top - a.bottom), btn: [...document.querySelectorAll('#closeUsedAsk button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.left >= a.left && r.right <= a.right + .5 && b.scrollWidth <= b.clientWidth]; }), kinds: [...document.querySelectorAll('#closeUsedAsk button:not(.x)')].map(b => { const t = document.createRange(); t.selectNodeContents(b); const r = b.getBoundingClientRect(), x = t.getBoundingClientRect(); return [Math.round(r.top), Math.round(x.left - r.left), Math.round(r.right - x.right)]; }) }; });
   record('320 px phone: the choice sits right under the breaker chips, buttons big enough for a thumb', ax.top >= 0 && ax.top < 16 && ax.next >= 0 && ax.btn.every(b => b[0] >= 44 && b[1] >= 44 && b[2]), JSON.stringify(ax));
+  record('320 px phone: the three kinds stand side by side, no name touches its edge', ax.kinds.length === 3 && ax.kinds.every(k => k[0] === ax.kinds[0][0] && k[1] >= 5 && k[2] >= 5), JSON.stringify(ax.kinds));
 
   // 10) the choice is never left behind the confirm button; on a tablet the popup ends inside the screen, nothing shows under the buttons
   const seen = () => { const hit = (x, y, sel) => Boolean(document.elementFromPoint(x, y)?.closest(sel)); const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2];
@@ -239,7 +271,7 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   await P.evaluate(() => { closeModal('closeJobModal'); openCloseJobModal('u7'); });
   await P.waitForTimeout(500);
   await P.evaluate(() => { for (const n of ['Socket 5A', 'Socket 15A', 'Spotlight', 'CE', 'Ⓑ 150/T']) [...document.querySelectorAll('#closeUsedChips [data-used-chip]')].find(b => b.textContent.trim() === n).click(); });
-  record('phone, long list: the choice scrolls into view above the confirm button', await until(P, seen, null, 3000));
+  record('phone, long list: the choice scrolls into view above the confirm button', await until(P, seen, null, 3000), JSON.stringify(await P.evaluate(() => [...document.querySelectorAll('[id$="Modal"]:not(.hidden)')].map(m => m.id + ':' + m.innerText.slice(0, 80)))));
   const T = await open('T', 'Electrical', { width: 1000, height: 616 });
   for (const at of ['top', 'end']) {
     await T.evaluate((at) => { if (at === 'top') openCloseJobModal('u2'); else { const m = document.getElementById('closeJobModal'); m.scrollTop = 1e5; m.firstElementChild.scrollTop = 1e5; } }, at);

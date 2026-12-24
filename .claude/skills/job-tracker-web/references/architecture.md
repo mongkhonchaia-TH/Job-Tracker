@@ -118,8 +118,10 @@
   dash between digits must stay, C2.2 is not C22), `boothId` groups spellings (C2.2 = C02.2, B2 = B02), `boothMatches`
   searches. A tap on a booth sets the search box with `setBoothSearch`, which means "this booth only" until someone
   types in it. A phone may still have the old cached `line-parse.js`, so `index.html` has a short fallback.
-- Used items (`USED_ITEM_CHIPS`): breakers have `ask: true`, so a tap opens `#closeUsedAsk` and the type becomes part of
-  the name (`Ⓑ 60/T Power`). Cards, booth history, LINE and CSV show it without extra code. Older jobs have no type.
+- Used items (`USED_ITEM_CHIPS`): breakers have `ask: true`, so a tap opens `#closeUsedAsk` and the type (Power, Lighting
+  or NCC = our own main) becomes part of the name (`Ⓑ 60/T Power`). Cards, booth history, LINE and CSV show it without
+  extra code. Older jobs have no type. When the question closes, the chips slide up under the finger, so `holdUsedBox`
+  ignores taps in the box for 0.4 s; without it a double tap added the wrong item.
 
 ## 3D hall ("ฮอลล์ 3D", folder `hall/`)
 

@@ -13,7 +13,7 @@
   const ADD_WORDS = ['เพิ่ม'];
   // ตัวอักษรนำหน้าตัวเลขที่เป็นชนิดสาย/อุปกรณ์/หน่วย ไม่ใช่เลขบูธ
   const NOT_BOOTH_PREFIXES = new Set(['VCT', 'THW', 'NYY', 'VAF', 'IEC', 'MCB', 'MCCB', 'RCBO', 'RCD', 'ELCB', 'LED', 'NO', 'QTY',
-    'PCS', 'SQ', 'MM', 'CM', 'KW', 'KVA', 'HP', 'AC', 'DC', 'TV', 'PC']);
+    'PCS', 'SQ', 'MM', 'CM', 'KW', 'KVA', 'HP', 'AC', 'DC', 'TV', 'PC', 'NCC']); // NCC = เมนของเราเอง (ชนิดเบรกเกอร์) ไม่ใช่บูธ
 
   const CATEGORY = { appt: 'งานนัดหมาย', urgent: 'งานเร่งด่วน', change: 'งานแก้ไข', add: 'งานเพิ่มเติม', general: 'งานทั่วไป' };
 

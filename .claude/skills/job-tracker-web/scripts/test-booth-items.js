@@ -65,6 +65,7 @@ check('a dash that is not between numbers does not split a group', [new Set(id([
 check('model numbers and quantities stay with the item', [items('เพิ่มไฟ LED P2.5 3 ชุด')[0].slice(1, 3), items('เพิ่มปลั๊ก HA11-12 จุด')[0].slice(1, 3), items('เพิ่มปลั๊ก C08.1 ตรงหน้าบูธ 2 จุด')[0].slice(1, 3)], [['ไฟ LED P2.5', 3], ['ปลั๊ก', 12], ['ปลั๊ก', 2]]);
 check('sub-booth code is not part of the item name', items('C08.1 เพิ่มปลั๊ก C08.1 2 ตัว'), [['add', 'ปลั๊ก', 2, 'ตัว', false]]);
 check('cable sizes stay in the item name', [items('เพิ่มสาย THW 1x2.5 5 เมตร')[0][1], items('เพิ่มสาย VCT 2.5 5 เมตร')[0][1]], ['สาย THW 1x2.5', 'สาย VCT 2.5']);
+check('the kind of breaker stays in the name, the number is the quantity', ['Power', 'Lighting', 'NCC'].map((k) => items(`HA11 เพิ่ม Ⓑ 60/T ${k} 2 ชุด`)[0].slice(1, 4)), ['Power', 'Lighting', 'NCC'].map((k) => [`Ⓑ 60/T ${k}`, 2, 'ชุด']));
 
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

@@ -2,7 +2,7 @@
 
 - `out/คู่มือ-01.png` … `out/คู่มือ-18.png`: รูปขนาดมือถือ 1080×1920 ส่งในกลุ่ม LINE ได้เลย
 - `out/คู่มือระบบรับ-ปิดใบงาน.pdf`: รวมทั้ง 18 หน้าเป็นไฟล์เดียว
-- วิดีโอสอน 4 ตอน มีเสียงพูดและคำบรรยาย: ไฟล์ใหญ่ (ประมาณ 33 MB) จึงไม่เก็บไว้ที่นี่ ส่งให้เจ้าของทางแชทแล้ว และสร้างใหม่ได้ด้วยคำสั่งด้านล่าง
+- วิดีโอสอน 4 ตอน มีเสียงพูดและคำบรรยาย: ไฟล์ใหญ่ (ประมาณ 35 MB) จึงไม่เก็บไว้ที่นี่ ส่งให้เจ้าของทางแชทแล้ว และสร้างใหม่ได้ด้วยคำสั่งด้านล่าง
 
 ภาพหน้าจอและวิดีโอใช้ข้อมูลตัวอย่าง (`world.js`) บนระบบจำลองของชุดทดสอบ ไม่ได้แตะฐานข้อมูลจริง
 
@@ -13,7 +13,7 @@ Run from this folder (needs the pre-installed Playwright, and ffmpeg for the vid
 Pictures:
 
 ```bash
-node shots.js          # screenshots of the real index.html -> shots/ (or one set: login, counter, elec, desk)
+node shots.js          # screenshots of the real index.html -> shots/ (or one set: login, counter, elec, close, desk)
 node build.js          # pages -> out/*.png and the PDF; `node build.js 7` builds page 7 only
 ```
 

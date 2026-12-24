@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="ce5621eb38d3" />
+  <meta name="jt-build" content="1264818fa16c" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -391,12 +391,14 @@
     .used-chips button.b { border-color: rgba(37,99,235,.35); color: #1D4ED8; }
     .used-chips button.g { border-color: rgba(5,150,105,.35); color: #047857; }
     .used-chips button.r.is-on { background: #B91C1C; border-color: #B91C1C; color: #fff; }
-    .used-ask { position: relative; flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin: 2px 0 4px; padding: 0 10px 10px; scroll-margin: 16px 0 112px; border-radius: 14px; background: #FEF2F2; border: 1px solid rgba(220,38,38,.35); }
+    .used-ask { position: relative; flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8px; margin: 2px 0 4px; padding: 0 10px 10px; scroll-margin: 16px 0 112px; border-radius: 14px; background: #FEF2F2; border: 1px solid rgba(220,38,38,.35); }
     .used-ask[hidden] { display: none; }
     .used-ask span { grid-column: 1 / -1; padding-right: 40px; font-size: 13.5px; font-weight: 700; line-height: 44px; color: #7F1D1D; }
-    .used-box .used-chips .used-ask button { min-height: 46px; font-size: 15px; font-weight: 700; border-radius: 12px; color: #fff; border: 0; }
+    .used-box .used-chips .used-ask button { min-height: 46px; padding: 6px 4px; font-size: 15px; font-weight: 700; border-radius: 12px; color: #fff; border: 0; }
     .used-box .used-chips .used-ask button.pw { background: #B91C1C; }
     .used-box .used-chips .used-ask button.lt { background: #92600A; }
+    .used-box .used-chips .used-ask button.nc { background: #15803D; }
+    .used-box.is-hold { pointer-events: none; }
     .used-box .used-chips .used-ask button.x { position: absolute; top: 0; right: 2px; width: 44px; min-height: 44px; padding: 0; background: none; color: #7F1D1D; font-size: 16px; }
     .used-other { display: flex; gap: 6px; margin-top: 8px; }
     .used-other input { flex: 1; min-width: 0; }
@@ -1804,7 +1806,7 @@
       [id$="Modal"] .used-chips button { min-height: 42px; }
       .used-ask { margin: 4px 0 6px; border-color: rgba(255, 138, 107, .5); border-radius: 18px; background: rgba(255, 91, 46, .12); }
       .used-ask span { font-size: 15px; font-weight: 600; color: var(--ph-text); }
-      .used-box .used-chips .used-ask button { min-height: 50px; font-size: 16.5px; border-radius: 14px; }
+      .used-box .used-chips .used-ask button { min-height: 50px; font-size: clamp(14.5px, 4.4vw, 16.5px); border-radius: 14px; }
       .used-box .used-chips .used-ask button.x { min-height: 44px; color: var(--ph-soft); }
       /* ปุ่มยืนยันติดขอบล่างเสมอ ไม่ต้องเลื่อนหา */
       :is(#closeJobModal, #editJobModal) > .glass-panel > .justify-end { position: sticky; bottom: 0; z-index: 2; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom, 0px)); padding: 22px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border: 0; background: linear-gradient(rgba(11, 16, 28, 0), #0B101C 20px); }
@@ -7536,7 +7538,7 @@
   // ==================== ของที่ใช้จริงตอนปิดงาน ====================
   // เก็บในใบงาน: usedItems [{ name, qty, unit, src: 'job' | 'tech' }] หรือ usedNone: true (ไม่ได้ใช้ของ)
   const USED_ITEM_CHIPS = [
-    // เบรกเกอร์ (ask): แตะแล้วต้องเลือกก่อนว่าเป็น Power หรือ Lighting ชนิดต่อท้ายชื่อ การ์ด ประวัติบูธ LINE และ CSV จึงแสดงให้เอง
+    // เบรกเกอร์ (ask): แตะแล้วต้องเลือกก่อนว่าเป็น Power, Lighting หรือ NCC (เมนของเราเอง สีเขียวตามแปลน) ชนิดต่อท้ายชื่อ การ์ด ประวัติบูธ LINE และ CSV จึงแสดงให้เอง
     ...['15/s', '30/s', '15/T', '30/T', '60/T', '100/T', '150/T', '200/T'].map(x => ({ name: 'Ⓑ ' + x, unit: 'ชุด', tone: 'r', ask: true })),
     { name: 'Socket 5A', unit: 'จุด', tone: 'b' }, { name: 'Socket 15A', unit: 'จุด', tone: 'b' },
     { name: 'Socket 24 ชม.', unit: 'จุด', tone: 'b' },
@@ -7545,7 +7547,7 @@
   ];
   let closeUsedItems = [];
   let closeUsedNone = false;
-  let closeUsedAsk = -1; // ลำดับชิปเบรกเกอร์ที่รอเลือก Power / Lighting (-1 = ไม่มี)
+  let closeUsedAsk = -1; // ลำดับชิปเบรกเกอร์ที่รอเลือก Power / Lighting / NCC (-1 = ไม่มี)
 
   function usedKey(name) { return String(name || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
   function defaultUsedItems(job) {
@@ -7577,7 +7579,7 @@
       const asks = USED_ITEM_CHIPS.filter(c => c.ask).length; // เบรกเกอร์อยู่ชุดแรก กล่องเลือกชนิดอยู่ใต้ปุ่มเบรกเกอร์พอดี
       chips.innerHTML = USED_ITEM_CHIPS.slice(0, asks).map(chip).join('')
         + `<div id="closeUsedAsk" class="used-ask" role="group" aria-labelledby="closeUsedAskText" hidden><span id="closeUsedAskText"></span><button type="button" class="x" onclick="askUsedType(-1)" aria-label="ไม่เพิ่ม">✕</button>
-          <button type="button" class="pw" onclick="pickUsedType('Power')">Power</button><button type="button" class="lt" onclick="pickUsedType('Lighting')">Lighting</button></div>`
+          <button type="button" class="pw" onclick="pickUsedType('Power')">Power</button><button type="button" class="lt" onclick="pickUsedType('Lighting')">Lighting</button><button type="button" class="nc" onclick="pickUsedType('NCC')">NCC</button></div>`
         + USED_ITEM_CHIPS.slice(asks).map((c, i) => chip(c, i + asks)).join('')
         + '<button type="button" data-used-chip onclick="showCloseUsedOther()">อื่น ๆ พิมพ์เอง…</button>';
     }
@@ -7606,10 +7608,18 @@
     if (c.ask) askUsedType(closeUsedAsk === i ? -1 : i);
     else addCloseUsed(c.name, c.unit);
   }
+  // กล่องเลือกชนิดปิดแล้วปุ่มข้างล่างเลื่อนขึ้นมาใต้นิ้ว: แตะซ้ำเร็ว ๆ จะไปโดนปุ่มอื่น จึงไม่รับการแตะครู่หนึ่ง
+  let usedHoldTimer = 0;
+  function holdUsedBox() {
+    const box = document.getElementById('closeUsedBox');
+    box.classList.add('is-hold');
+    clearTimeout(usedHoldTimer);
+    usedHoldTimer = setTimeout(() => box.classList.remove('is-hold'), 400);
+  }
   function askUsedType(i) {
     closeUsedAsk = i;
     renderCloseUsed();
-    if (i < 0) return;
+    if (i < 0) return holdUsedBox();
     const box = document.getElementById('closeUsedAsk');
     jtAnim(box, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -7618,6 +7628,7 @@
     const c = USED_ITEM_CHIPS[closeUsedAsk];
     closeUsedAsk = -1;
     if (c) addCloseUsed(`${c.name} ${type}`, c.unit);
+    holdUsedBox();
   }
   function stepCloseUsed(i, d) {
     const it = closeUsedItems[i];
@@ -7661,7 +7672,7 @@
     if (activeCompressions > 0) return alert('กรุณารอสักครู่ ระบบกำลังเตรียมรูปภาพ...');
     if (USED_ITEM_CHIPS[closeUsedAsk]) { // แตะเบรกเกอร์ไว้แต่ยังไม่ได้เลือกชนิด: ไม่ปล่อยให้หายไปเงียบ ๆ
       document.getElementById('closeUsedAsk').scrollIntoView({ block: 'center', behavior: 'smooth' });
-      showToast('ยังไม่ได้เลือกชนิดเบรกเกอร์', `${USED_ITEM_CHIPS[closeUsedAsk].name}: เลือก Power หรือ Lighting ก่อน หรือกด ✕ ถ้าไม่เพิ่ม`);
+      showToast('ยังไม่ได้เลือกชนิดเบรกเกอร์', `${USED_ITEM_CHIPS[closeUsedAsk].name}: เลือก Power, Lighting หรือ NCC ก่อน ถ้าไม่เพิ่มให้กด ✕`);
       return;
     }
     if (!acquireActionLock()) return;

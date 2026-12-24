@@ -111,6 +111,9 @@ for (const t of ['HA11-20 แอมป์ 1 จุด', 'HA11-32 A', 'HA11-12 �
 check('double booth, then a quantity', 'TV05-06 เพิ่มปลั๊ก 2 จุด', { booth: 'TV05-06' });
 check('booth zone X with its zero', 'X05 ไฟดับ', { booth: 'X05' });
 check('a 55 inch television', 'บูธ TV55 นิ้ว', { booth: '' });
+// NCC = our own main, one of the three kinds of breaker
+for (const t of ['HA11 เพิ่ม Ⓑ 60/T NCC 2 ชุด', 'เพิ่ม Ⓑ 60/T NCC 2 ชุด HA11', 'เมน NCC1 ดับ HA11', 'ncc 3 ชุด ลง HA11'])
+  check(`NCC is a main, not a booth: ${t}`, t, { booth: 'HA11', booths: ['HA11'] });
 
 console.log(`\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);
