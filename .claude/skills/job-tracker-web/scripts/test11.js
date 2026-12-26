@@ -432,13 +432,19 @@ async function addJob(page, mode, details, images) {
   await P.page.evaluate(() => selectCategory('รอรับใบงาน'));
   await P.page.waitForTimeout(600);
   const leaveId = await P.page.evaluate(() => document.querySelector('#jobsList > [data-job-card]').getAttribute('data-job-card'));
-  await P.page.evaluate((id) => acceptJob(id), leaveId);
-  const ghostInfo = await until(P.page, (id) => !document.querySelector(`#jobsList > [data-job-card="${id}"]`), leaveId)
-    ? await P.page.evaluate((id) => {
-      const g = document.querySelector('#jobsList > [data-leaving]');
-      const noteIds = document.querySelectorAll(`[id="noteInput_${id}"]`).length;
-      return { ghost: !!g, ghostIds: g ? g.querySelectorAll('[id]').length : -1, ghostCard: g ? g.hasAttribute('data-job-card') : null, noteIds, hidden: g ? g.getAttribute('aria-hidden') : null };
-    }, leaveId) : null;
+  // caught the moment the copy appears: on a slow machine it can be gone again before the next look
+  await P.page.evaluate((id) => {
+    window.__ghost = null;
+    const list = document.getElementById('jobsList'), seen = new MutationObserver(() => {
+      const g = list.querySelector(':scope > [data-leaving]');
+      if (!g || window.__ghost || list.querySelector(`:scope > [data-job-card="${id}"]`)) return;
+      window.__ghost = { ghost: true, ghostIds: g.querySelectorAll('[id]').length, ghostCard: g.hasAttribute('data-job-card'), noteIds: document.querySelectorAll(`[id="noteInput_${id}"]`).length, hidden: g.getAttribute('aria-hidden') };
+    });
+    seen.observe(list, { childList: true });
+    acceptJob(id);
+  }, leaveId);
+  await until(P.page, () => window.__ghost);
+  const ghostInfo = await P.page.evaluate(() => window.__ghost);
   record('leaving card: real card removed at once, a copy without ids shrinks away', !!ghostInfo && ghostInfo.ghost && ghostInfo.ghostIds === 0 && ghostInfo.ghostCard === false && ghostInfo.noteIds === 0 && ghostInfo.hidden === 'true', JSON.stringify(ghostInfo));
   record('the shrinking copy is removed afterwards', await until(P.page, () => !document.querySelector('#jobsList > [data-leaving]'), null, 3000));
   const filterOk = await P.page.evaluate(() => {
@@ -490,7 +496,7 @@ async function addJob(page, mode, details, images) {
   await addJob(M1.page, 'text', 'ใบงานใหม่ ป้ายลอย', []);
   const pillOk = await until(P.page, () => { const p = document.getElementById('newJobPill'); return p && !p.hidden && /ใบงานใหม่ 1 ใบ/.test(p.textContent); }, null, 6000);
   record('new job while scrolled away: "ใบงานใหม่" pill appears', pillOk);
-  await P.page.waitForTimeout(700); // let the pill finish sliding in
+  await until(P.page, () => document.getElementById('newJobPill').getAnimations().every(a => a.playState === 'finished'), null, 8000); // let the pill finish sliding in (slow machines need longer)
   const pillBox = await P.page.evaluate(() => {
     const p = document.getElementById('newJobPill').getBoundingClientRect();
     const tab = document.getElementById('mobileTabBar').getBoundingClientRect();

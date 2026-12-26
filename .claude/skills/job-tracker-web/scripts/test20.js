@@ -272,7 +272,7 @@ function seed(mock) {
   const press = await A.evaluate(() => getComputedStyle(document.querySelector('#deskInfo .dinf-tiles button')).translate);
   await A.mouse.move(5, 5); // let go somewhere else, so nothing is clicked
   await A.mouse.up();
-  record('hovered header button keeps its key shadow; a held tile presses down 1px', /0px 2px 0px/.test(hov.sh) && (hov.tr === 'none' || hov.tr === '0px') && press === '0px 1px', JSON.stringify({ hov, press }));
+  record('hovered header button keeps its own shine and does not lift; a held tile presses down 1px', /inset/.test(hov.sh) && /0px 8px 26px/.test(hov.sh) && (hov.tr === 'none' || hov.tr === '0px') && press === '0px 1px', JSON.stringify({ hov, press }));
 
   // 6) right panel: meter matches today's numbers, selected job with booth label, people and photos
   await A.evaluate(() => openDeskJob('hb18'));

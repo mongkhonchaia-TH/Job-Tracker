@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="1264818fa16c" />
+  <meta name="jt-build" content="8572e2871a0d" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -894,17 +894,16 @@
     .jt-sheet { margin-top: 0; border-radius: 0; }
 
     /* ===================== จอคอม 3 คอลัมน์: "ใบงานบนผังฮอลล์" =====================
-       พื้นเป็นตารางจางๆ เหมือนกระดาษผังงาน สีหลักน้ำเงิน ส้มใช้กับ "ล่าช้า" อย่างเดียว
-       ใบงานตรงกลางเป็นใบสั่งงาน (ป้ายบูธแบบเทปพิมพ์ฉลาก เส้นปรุคั่นแชท ตราประทับตอนปิดงาน) คอลัมน์ขวามีหน้าปัดเข็มงานวันนี้ */
+       ชุดนี้คือโครงหน้า (เมนู 3 คอลัมน์ หน้าปัด แถวรายการ ใบสั่งงานตรงกลาง) กับสีหลัก --dk-*
+       สี แสง และรูปทรงของแต่ละส่วนแบบพื้นกลางคืนอยู่ใน <style id="deskNight"> ซึ่งทับชุดนี้อีกที */
     .jt-stamp, .jt-chat-empty { display: none; }
     @media (min-width: 1280px) {
       :root { --dn-w: 76px; --d-pad: 20px; --d-top: 112px; --c1: 360px; --c3: 320px; --d-gap: 16px;
-        --dk-canvas: #F3F5F8; --dk-line: #DCE3EC; --dk-line2: #C8D2DF; --dk-ink: #172030; --dk-muted: #566479; --dk-blue: #1D5FE0; --dk-wash: #EDF3FE;
-        --dk-wait: #B45309; --dk-wait-s: #FEF3C7; --dk-doing: #263244; --dk-doing-s: #E8EDF3; --dk-late: #C2410C; --dk-late-s: #FFEDD5; --dk-late-x: #EA580C;
-        --dk-done: #0E7A47; --dk-done-s: #E7F5EC; --dk-cancel: #BE123C; --dk-cancel-s: #FFE4E6; }
-      body { background-color: var(--dk-canvas); color: var(--dk-ink);
-        background-image: linear-gradient(rgba(200, 210, 223, .38) 1px, transparent 1px), linear-gradient(90deg, rgba(200, 210, 223, .38) 1px, transparent 1px);
-        background-size: 40px 40px; background-position: -1px -1px; }
+        --dk-canvas: #05070C; --dk-pane: rgba(11, 16, 28, .86); --dk-line: rgba(255, 255, 255, .14); --dk-line2: rgba(255, 255, 255, .18); --dk-ink: #F2F5FF; --dk-muted: #A3B0D0; --dk-blue: #1D5FE0; --dk-wash: rgba(79, 139, 255, .17);
+        --dk-wait: #FFD37A; --dk-wait-s: rgba(255, 176, 32, .24); --dk-doing: #B9D3FF; --dk-doing-s: rgba(59, 134, 255, .32); --dk-late: #C8371C; --dk-late-s: rgba(255, 91, 46, .16); --dk-late-x: #FF5B2E;
+        --dk-done: #92F0C6; --dk-done-s: rgba(37, 201, 133, .24); --dk-cancel: #FFC2BA; --dk-cancel-s: rgba(255, 91, 70, .22);
+        --dk-focus: #6EA3FF; --dk-ring: 0 0 0 4px rgba(79, 139, 255, .2); --dk-lift: inset 0 1px 0 rgba(255, 255, 255, .1); --dk-btn: linear-gradient(180deg, #2C6FF2, #1D5FE0); --dk-btn-h: linear-gradient(180deg, #3272F4, #2163E6); }
+      body { background-color: var(--dk-canvas); color: var(--dk-ink); }
       #appScreen { padding-left: var(--dn-w); background: transparent; }
       #appHero.jt-hero { background: transparent; }
 
@@ -1064,7 +1063,7 @@
       #jobsList > .is-open > .glass-ticket-card > [data-rail] { display: none; }
       #jobsList > .is-open > .glass-ticket-card > .items-start.gap-3 { position: sticky; top: 0; z-index: 2; margin: 0 !important; padding: 16px 22px 14px;
         background: #F7F9FB; border-bottom: 1px solid var(--dk-line); }
-      /* ป้ายบูธแบบเทปพิมพ์ฉลาก */
+      /* เลขบูธ */
       #jobsList > .is-open [data-booth-history] { min-width: 64px; padding: 7px 12px 8px; border-radius: 5px; background: var(--dk-ink) !important;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -2px 0 rgba(0, 0, 0, .4), 0 2px 0 rgba(23, 32, 48, .15); }
       #jobsList > .is-open [data-booth-history] .theme-muted { margin-bottom: 2px; color: #A8B5C8; letter-spacing: .04em; }
@@ -1179,7 +1178,7 @@
       .dinf-ph figcaption { position: absolute; left: 4px; bottom: 4px; padding: 0 5px; border-radius: 4px; background: rgba(23, 32, 48, .72); color: #fff; font-size: 10.5px; line-height: 17px; }
       .dinf-none { font-size: 13px; color: var(--dk-muted); }
 
-      /* แชททีม: เปิดเต็มคอลัมน์กลาง (ปิดแล้วกลับไปที่ใบงาน) ข้อความของเราสีน้ำเงิน คำเตือนงานช้าเป็นการ์ดขาวขอบส้ม */
+      /* แชททีม: เปิดเต็มคอลัมน์กลาง (ปิดแล้วกลับไปที่ใบงาน) ข้อความของเราสีน้ำเงิน คำเตือนงานช้าเป็นการ์ดขอบส้ม */
       #lineChatWidget { top: var(--d-top); bottom: var(--d-pad); left: calc(var(--dn-w) + var(--d-pad) + var(--c1) + var(--d-gap));
         right: calc(var(--d-pad) + var(--c3) + var(--d-gap)); width: auto; z-index: 30; border-radius: 14px; border-color: var(--dk-line2); box-shadow: none; }
       #lineChatWidget.chat-collapsed { display: none; }
@@ -1215,7 +1214,7 @@
     /* ชี้เมาส์: ปุ่มลอยขึ้นนิดหนึ่ง รูปวงกลมในรายการขยายเล็กน้อย */
     .jt-hbtn, .dinf-tiles button { transition: background-color .18s ease, color .18s ease, translate .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease; }
     .di-av, .dinf-pav { transition: scale .35s cubic-bezier(.34, 1.56, .64, 1); }
-    /* ปุ่มบนหัวเว็บลอยขึ้นเฉพาะจอเล็กกว่าคอม (จอคอมใช้ปุ่มแบบกดยุบ มีเงาขอบล่างคงที่) */
+    /* ปุ่มบนหัวเว็บลอยขึ้นเฉพาะจอเล็กกว่าคอม (จอคอมปุ่มอยู่กับที่ แค่สว่างขึ้น) */
     @media (hover: hover) and (max-width: 1279px) {
       .jt-hbtn:hover { translate: 0 -2px; box-shadow: 0 8px 18px -10px rgba(17, 17, 17, .35); }
     }
@@ -1409,16 +1408,23 @@
     /* ป้ายอยู่ที่เดียวกับแจ้งเตือนเด้ง: ดันแจ้งเตือนลงมาใต้ป้าย จะได้ไม่บังกัน */
     body.jt-update-on #toastContainer { top: calc(env(safe-area-inset-top, 0px) + 66px); }
   </style>
-  <!-- มือถือและแท็บเล็ต (จอแคบกว่า 1280px): ฉากเปิดเว็บต่อเข้ามาในหน้าเว็บ พื้นกลางคืน แสงฟ้าม่วง ประกายไฟดวงเดียว
-       ทุกกฎอยู่ใน @media จึงไม่กระทบจอคอม · สีและชื่อคลาสอยู่ใน references/design-system.md (หัวข้อ Phone look) -->
+  <!-- หน้าตากลางคืน: ฉากเปิดเว็บต่อเข้ามาในหน้าเว็บ พื้นกลางคืน แสงฟ้าม่วง ประกายไฟดวงเดียว
+       กฎใน @media (max-width: 1279px) = มือถือและแท็บเล็ตเท่านั้น · นอกนั้น (สี พื้น แสง ฟอร์ม แชท หน้าต่างย่อย) ใช้ร่วมกันทุกจอ · สีและชื่อคลาสอยู่ใน references/design-system.md (หัวข้อ Phone look) -->
   <style id="phoneLook">
+    /* ---------- ใช้ร่วมกันทุกจอ: สี พื้นหลัง แสง ---------- */
+    :root { --ph-night: #05070C; --ph-panel: #0B101C; --ph-text: #F2F5FF; --ph-soft: #C3CEE8; --ph-muted: #97A5C6; --ph-glass: rgba(255, 255, 255, .065); --ph-edge: rgba(255, 255, 255, .13);
+      --ph-wait: #FFB020; --ph-doing: #3B86FF; --ph-late: #FF5B2E; --ph-done: #25C985; --ph-off: #7C879C; --ph-grad: linear-gradient(100deg, #7DB8FF 0%, #A3A2FF 52%, #DBA6FF 100%); }
+    :root, body { background: var(--ph-night); }
+    .ph-light { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: 0; pointer-events: none; display: none; }
+    .ph-gl .ph-light { display: block; }
+
+    /* กล่องรอโหลดใบงาน */
+    .jt-skel-card { border: 0; border-radius: 28px; background: rgba(255, 255, 255, .06); }
+    .jt-skel { background-image: linear-gradient(90deg, #1B2438 0%, #1B2438 40%, #2B3753 50%, #1B2438 60%, #1B2438 100%); }
+
+    /* ---------- มือถือและแท็บเล็ต ---------- */
     @media (max-width: 1279px) {
-      :root { --ph-night: #05070C; --ph-panel: #0B101C; --ph-text: #F2F5FF; --ph-soft: #C3CEE8; --ph-muted: #97A5C6; --ph-glass: rgba(255, 255, 255, .065); --ph-edge: rgba(255, 255, 255, .13);
-        --ph-wait: #FFB020; --ph-doing: #3B86FF; --ph-late: #FF5B2E; --ph-done: #25C985; --ph-off: #7C879C; --ph-grad: linear-gradient(100deg, #7DB8FF 0%, #A3A2FF 52%, #DBA6FF 100%); }
-      :root, body { background: var(--ph-night); }
       #appScreen { position: relative; background: none; color: var(--ph-text); }
-      .ph-light { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: 0; pointer-events: none; display: none; }
-      .ph-gl .ph-light { display: block; }
       :root:not(.ph-gl) #appScreen::before { content: ''; position: fixed; inset: 0; background: radial-gradient(90% 46% at 0 0, #17469F, rgba(5, 7, 12, 0)), radial-gradient(80% 40% at 100% 90%, #0B1D46, rgba(5, 7, 12, 0)); }
       /* ประกายไฟอยู่เหนือหน้าล็อกอินที่กำลังเปิดออก (39) แต่ใต้หน้าต่างย่อย (40 ขึ้นไป) · is-top = ออกมาจากฉากเปิด */
       .ph-fly { position: fixed; left: 0; top: 0; z-index: 39; pointer-events: none; }
@@ -1659,8 +1665,6 @@
       .swipe-reveal-left { justify-content: flex-end; padding: 0 20px 0 0; background: linear-gradient(270deg, #3A3F86, #0D1226); text-align: right; }
       .jt-burst { display: none; }
       .job-slot.jt-newglow::after { inset: 0; border-radius: 28px; }
-      .jt-skel-card { border: 0; border-radius: 28px; background: rgba(255, 255, 255, .06); }
-      .jt-skel { background-image: linear-gradient(90deg, #1B2438 0%, #1B2438 40%, #2B3753 50%, #1B2438 60%, #1B2438 100%); }
 
       /* ---------- แถบล่างเป็นแคปซูลแก้ว ---------- */
       #mobileTabBar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -1675,172 +1679,179 @@
       #tabNewJobBtn svg { color: #2C6FF2; }
       #heroBtnRow { margin-bottom: 20px; }
       #newJobPill { border-radius: 999px; background: #1D5FE0; color: #fff; min-height: 46px; font-size: 15px; font-weight: 600; }
+    }
 
-      /* ---------- ส่งใบงานใหม่ (Counter) ---------- */
-      #createJobSection, #glassyKpiGrid, #pushBanner { border: 1px solid rgba(255, 255, 255, .13); border-radius: 28px; background: var(--ph-panel); color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13); }
-      #createJobSection .theme-muted, #glassyKpiGrid .theme-muted, #pushBanner .theme-muted { color: var(--ph-soft); }
-      #glassyKpiGrid .text-tint-700, #glassyKpiGrid .text-tint-600 { color: #A9C9FF; }
-      #glassyKpiGrid .h-1\.5 { background: rgba(255, 255, 255, .1); }
-      #glassyKpiGrid .h-1\.5 > div { background: linear-gradient(90deg, #2F7BFF, #A78BFF); }
-      #glassyKpiGrid .rounded-full.bg-tint-50, #glassyKpiGrid .rounded-full.bg-tint-100 { background-color: rgba(255, 255, 255, .12); }
-      #glassyKpiGrid .border-t { border-color: rgba(255, 255, 255, .12); }
-      #createJobSection h2 { font-size: 19px; font-weight: 600; }
-      #createJobSection h2 svg { color: #6EA3FF; }
-      #createJobSection .text-rose-600 { color: #FF9A8F; }
-      #createJobSection .text-amber-700 { color: #FFD892; }
-      #createJobSection .text-sky-700 { color: #A9C9FF; }
-      #createJobSection #newPhotoAttachmentBox { border-color: rgba(110, 163, 255, .4); border-radius: 22px; background: rgba(255, 255, 255, .05); }
-      #newPhotoAttachmentBox label { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--ph-text); font-size: 14.5px; }
-      #newPhotoAttachmentBox label.bg-tint-600 { border-color: transparent; background: #1D5FE0; color: #fff; }
-      #newPhotoAttachmentBox .theme-muted { font-size: 13px; }
-      #pushBanner > .bg-tint-50 { background: #1D5FE0; color: #fff; }
-      #pushBanner button { min-width: 44px; min-height: 44px; }
-      #pushBannerBtn { border-radius: 999px; background: #1D5FE0; font-size: 14.5px; font-weight: 600; }
-      .ios-banner { border-radius: 24px; background: #141C2E; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 0 0 1px var(--ph-edge), 0 18px 40px rgba(0, 0, 0, .55); }
-      .ios-banner .bg-tint-600 { border-radius: 50%; background: #1D5FE0; }
-      #createJobSection label, #createJobSection p { font-size: 13.5px; font-weight: 500; }
-      #createJobSection .glass-input { min-height: 52px; padding: 12px 17px; border: 1px solid var(--ph-edge); border-radius: 20px; background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; font-weight: 500; color-scheme: dark; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
-      #createJobSection .glass-input::placeholder { color: #A3B0D0; font-weight: 400; opacity: 1; }
-      #createJobSection .glass-input:focus { border-color: #6EA3FF; background: rgba(255, 255, 255, .08); box-shadow: 0 0 0 4px rgba(79, 139, 255, .2); }
-      #createJobSection #modeSeg { border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .06); }
-      #modeSeg button { min-height: 40px; font-size: 14px; color: var(--ph-soft) !important; }
-      #modeSeg .jt-seg-thumb { background: #1D5FE0; box-shadow: none; }
-      #modeSeg:not(.has-thumb) .bg-white { background: #1D5FE0; }
-      #modeSeg button.text-tint-700 { color: #fff !important; }
-      #categoryPillsContainer > button { min-height: 44px; border: 1px solid var(--ph-edge) !important; background: rgba(255, 255, 255, .06) !important; color: #DCE6FF !important; font-size: 14.5px; font-weight: 500; }
-      #categoryPillsContainer > button.is-sel { border-color: #EAF0FF !important; background: #EAF0FF !important; color: #0A1020 !important; font-weight: 600; }
-      #categoryPillsContainer > button.is-sel > :first-child:not(:only-child) { background: currentColor; }
-      #categoryPillsContainer > .is-sel.bg-orange-600 { border-color: #C2410C !important; background: #C2410C !important; color: #fff !important; }
-      #categoryPillsContainer > .is-sel.bg-red-600 { border-color: #DC2626 !important; background: #DC2626 !important; color: #fff !important; }
-      #categoryPillsContainer > .is-sel.bg-cyan-600 { border-color: #22D3EE !important; background: #22D3EE !important; color: #04222A !important; }
-      #categoryPillsContainer > .is-sel.bg-blue-600 { border-color: #2563EB !important; background: #2563EB !important; color: #fff !important; }
-      #categoryPillsContainer > .is-sel.bg-yellow-400 { border-color: #FACC15 !important; background: #FACC15 !important; color: #2B2100 !important; }
-      #pasteLineBtn { min-height: 44px; border: 1px solid var(--ph-edge); background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 14px; font-weight: 500; box-shadow: none; }
-      #submitJobBtn { min-height: 54px; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-size: 17px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 26px rgba(29, 95, 224, .45); }
-      #newPhotoAttachmentBox { border-color: rgba(110, 163, 255, .4); border-radius: 20px; background: rgba(255, 255, 255, .05); }
+    /* ==================== ใช้ร่วมกันทุกจอ: ฟอร์ม แชททีม หน้าต่างย่อย ==================== */
+    /* ---------- ส่งใบงานใหม่ (Counter) ---------- */
+    #createJobSection, #glassyKpiGrid, #pushBanner { border: 1px solid rgba(255, 255, 255, .13); border-radius: 28px; background: var(--ph-panel); color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13); }
+    #createJobSection .theme-muted, #glassyKpiGrid .theme-muted, #pushBanner .theme-muted { color: var(--ph-soft); }
+    #glassyKpiGrid .text-tint-700, #glassyKpiGrid .text-tint-600 { color: #A9C9FF; }
+    #glassyKpiGrid .h-1\.5 { background: rgba(255, 255, 255, .1); }
+    #glassyKpiGrid .h-1\.5 > div { background: linear-gradient(90deg, #2F7BFF, #A78BFF); }
+    #glassyKpiGrid .rounded-full.bg-tint-50, #glassyKpiGrid .rounded-full.bg-tint-100 { background-color: rgba(255, 255, 255, .12); }
+    #glassyKpiGrid .border-t { border-color: rgba(255, 255, 255, .12); }
+    #createJobSection h2 { font-size: 19px; font-weight: 600; }
+    #createJobSection h2 svg { color: #6EA3FF; }
+    #createJobSection .text-rose-600 { color: #FF9A8F; }
+    #createJobSection .text-amber-700 { color: #FFD892; }
+    #createJobSection .text-sky-700 { color: #A9C9FF; }
+    #createJobSection #newPhotoAttachmentBox { border-color: rgba(110, 163, 255, .4); border-radius: 22px; background: rgba(255, 255, 255, .05); }
+    #newPhotoAttachmentBox label { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--ph-text); font-size: 14.5px; }
+    #newPhotoAttachmentBox label.bg-tint-600 { border-color: transparent; background: #1D5FE0; color: #fff; }
+    #newPhotoAttachmentBox .theme-muted { font-size: 13px; }
+    #pushBanner > .bg-tint-50 { background: #1D5FE0; color: #fff; }
+    #pushBanner button { min-width: 44px; min-height: 44px; }
+    #pushBannerBtn { border-radius: 999px; background: #1D5FE0; font-size: 14.5px; font-weight: 600; }
+    .ios-banner { border-radius: 24px; background: #141C2E; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 0 0 1px var(--ph-edge), 0 18px 40px rgba(0, 0, 0, .55); }
+    .ios-banner .bg-tint-600 { border-radius: 50%; background: #1D5FE0; }
+    #createJobSection label, #createJobSection p { font-size: 13.5px; font-weight: 500; }
+    #createJobSection .glass-input { min-height: 52px; padding: 12px 17px; border: 1px solid var(--ph-edge); border-radius: 20px; background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; font-weight: 500; color-scheme: dark; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+    #createJobSection .glass-input::placeholder { color: #A3B0D0; font-weight: 400; opacity: 1; }
+    #createJobSection .glass-input:focus { border-color: #6EA3FF; background: rgba(255, 255, 255, .08); box-shadow: 0 0 0 4px rgba(79, 139, 255, .2); }
+    #createJobSection #modeSeg { border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .06); }
+    #modeSeg button { min-height: 40px; font-size: 14px; color: var(--ph-soft) !important; }
+    #modeSeg .jt-seg-thumb { background: #1D5FE0; box-shadow: none; }
+    #modeSeg:not(.has-thumb) .bg-white { background: #1D5FE0; }
+    #modeSeg button.text-tint-700 { color: #fff !important; }
+    #categoryPillsContainer > button { min-height: 44px; border: 1px solid var(--ph-edge) !important; background: rgba(255, 255, 255, .06) !important; color: #DCE6FF !important; font-size: 14.5px; font-weight: 500; }
+    #categoryPillsContainer > button.is-sel { border-color: #EAF0FF !important; background: #EAF0FF !important; color: #0A1020 !important; font-weight: 600; }
+    #categoryPillsContainer > button.is-sel > :first-child:not(:only-child) { background: currentColor; }
+    #categoryPillsContainer > .is-sel.bg-orange-600 { border-color: #C2410C !important; background: #C2410C !important; color: #fff !important; }
+    #categoryPillsContainer > .is-sel.bg-red-600 { border-color: #DC2626 !important; background: #DC2626 !important; color: #fff !important; }
+    #categoryPillsContainer > .is-sel.bg-cyan-600 { border-color: #22D3EE !important; background: #22D3EE !important; color: #04222A !important; }
+    #categoryPillsContainer > .is-sel.bg-blue-600 { border-color: #2563EB !important; background: #2563EB !important; color: #fff !important; }
+    #categoryPillsContainer > .is-sel.bg-yellow-400 { border-color: #FACC15 !important; background: #FACC15 !important; color: #2B2100 !important; }
+    #pasteLineBtn { min-height: 44px; border: 1px solid var(--ph-edge); background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 14px; font-weight: 500; box-shadow: none; }
+    #pasteLineBtn:hover { background: rgba(255, 255, 255, .12); }
+    #submitJobBtn { min-height: 54px; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-size: 17px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 26px rgba(29, 95, 224, .45); }
+    #newPhotoAttachmentBox { border-color: rgba(110, 163, 255, .4); border-radius: 20px; background: rgba(255, 255, 255, .05); }
 
-      /* ---------- แชททีม ---------- */
-      #lineChatWidget { --separator: rgba(255, 255, 255, .1); --hair: rgba(255, 255, 255, .1); --ink-muted: var(--ph-muted); border: 1px solid rgba(255, 255, 255, .15); border-radius: 28px; background: var(--ph-panel); color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 24px 60px rgba(0, 0, 0, .6); backdrop-filter: none; -webkit-backdrop-filter: none; }
-      #lineChatWidget .glass-header, #lineChatBody { background: none; border-color: rgba(255, 255, 255, .1); backdrop-filter: none; -webkit-backdrop-filter: none; }
-      #lineChatWidget .theme-muted, #lineChatBody .text-slate-500, #lineChatBody .text-slate-400 { color: var(--ph-soft); font-size: 12.5px; }
-      #lineChatWidget > .glass-header .w-9 { background: #1D5FE0; }
-      #chatToggleIcon { color: #A9C9FF; }
-      #lineChatWidget > .glass-header { color: var(--ph-text); }
-      #chatMessagesBox .bg-tint-600 { background: #1D5FE0; }
-      #chatMessagesBox [class*="EEF1F6"] { background: rgba(255, 255, 255, .1) !important; color: var(--ph-text); }
-      #chatMessagesBox img.border-white { border-color: rgba(255, 255, 255, .25); }
-      #chatMessagesBox .bg-emerald-50 { background: rgba(37, 201, 133, .14); border-color: rgba(37, 201, 133, .35); color: var(--ph-text); }
-      #chatMessagesBox .bg-slate-50 { background: rgba(255, 255, 255, .06); border-color: var(--ph-edge); color: var(--ph-text); }
-      #chatMessagesBox .text-emerald-700 { color: #7EE7B8; }
-      #chatMessagesBox .jt-bot-card { background: rgba(255, 91, 46, .13); border: 1px solid rgba(255, 91, 46, .35); }
-      #chatMessagesBox .jt-bot-card button { min-height: 40px; }
-      #chatMessagesBox .jt-bot-card button[class*="FF5A3C"] { background: #C8371C; }
-      #lineChatBody .jt-rd { border-color: rgba(255, 255, 255, .1); color: var(--ph-muted); }
-      #lineChatBody .jt-icon-btn { color: var(--ph-soft); }
-      #chatInput { min-height: 44px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; }
-      #chatInput::placeholder { color: #A3B0D0; opacity: 1; }
-      #lineChatBody button.bg-tint-600 { width: 42px; height: 42px; background: #1D5FE0; }
-      #lineChatBody { height: min(420px, calc(100vh - 110px)); height: min(420px, calc(100dvh - 110px)); }
-      #lineChatBody > :not(#chatMessagesBox) { flex: none; }
-      #chatStickerGrid { max-height: min(196px, 26vh); }
-      #chatImgPreviewBar, #chatStickerTray { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .1); }
-      #chatImgPreviewBar .text-slate-700, #chatStickerTray .text-slate-700 { color: var(--ph-text); }
-      #chatImgPreviewBar .text-rose-600 { color: #FFB4AB; }
+    /* ---------- แชททีม ---------- */
+    #lineChatWidget { --separator: rgba(255, 255, 255, .1); --hair: rgba(255, 255, 255, .1); --ink-muted: var(--ph-muted); border: 1px solid rgba(255, 255, 255, .15); border-radius: 28px; background: var(--ph-panel); color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 24px 60px rgba(0, 0, 0, .6); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    #lineChatWidget .glass-header, #lineChatBody { background: none; border-color: rgba(255, 255, 255, .1); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    #lineChatWidget .theme-muted, #lineChatBody .text-slate-500, #lineChatBody .text-slate-400 { color: var(--ph-soft); font-size: 12.5px; }
+    #lineChatWidget > .glass-header .w-9 { background: #1D5FE0; }
+    #chatToggleIcon { color: #A9C9FF; }
+    #lineChatWidget > .glass-header { color: var(--ph-text); }
+    #chatMessagesBox .bg-tint-600 { background: #1D5FE0; }
+    #chatMessagesBox [class*="EEF1F6"] { background: rgba(255, 255, 255, .1) !important; color: var(--ph-text); }
+    #chatMessagesBox img.border-white { border-color: rgba(255, 255, 255, .25); }
+    #chatMessagesBox .bg-emerald-50 { background: rgba(37, 201, 133, .14); border-color: rgba(37, 201, 133, .35); color: var(--ph-text); }
+    #chatMessagesBox .bg-slate-50 { background: rgba(255, 255, 255, .06); border-color: var(--ph-edge); color: var(--ph-text); }
+    #chatMessagesBox .text-emerald-700 { color: #7EE7B8; }
+    #chatMessagesBox .jt-bot-card { background: rgba(255, 91, 46, .13); border: 1px solid rgba(255, 91, 46, .35); }
+    #chatMessagesBox .jt-bot-card button { min-height: 40px; }
+    #chatMessagesBox .jt-bot-card button[class*="FF5A3C"] { background: #C8371C; }
+    #lineChatBody .jt-rd { border-color: rgba(255, 255, 255, .1); color: var(--ph-muted); }
+    #lineChatBody .jt-icon-btn { color: var(--ph-soft); }
+    #lineChatBody .jt-icon-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+    #chatInput { min-height: 44px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; }
+    #chatInput::placeholder { color: #A3B0D0; opacity: 1; }
+    #lineChatBody button.bg-tint-600 { width: 42px; height: 42px; background: #1D5FE0; }
+    #lineChatBody { height: min(420px, calc(100vh - 110px)); height: min(420px, calc(100dvh - 110px)); }
+    #lineChatBody > :not(#chatMessagesBox) { flex: none; }
+    #chatStickerGrid { max-height: min(196px, 26vh); }
+    #chatImgPreviewBar, #chatStickerTray { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .1); }
+    #chatImgPreviewBar .text-slate-700, #chatStickerTray .text-slate-700 { color: var(--ph-text); }
+    #chatImgPreviewBar .text-rose-600 { color: #FFB4AB; }
 
-      /* ---------- หน้าต่างย่อย: แผ่นแก้วเข้มแบบเดียวกับใบงาน ---------- */
-      [id$="Modal"].fixed { background: rgba(3, 5, 10, .72); color: var(--ph-text); color-scheme: dark; --separator: var(--ph-edge); --border: var(--ph-edge); --hair: var(--ph-edge); }
-      [id$="Modal"].fixed > .glass-panel { border: 1px solid var(--ph-edge); border-radius: 28px; background: var(--ph-panel) !important; color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 24px 60px rgba(0, 0, 0, .6); backdrop-filter: none; -webkit-backdrop-filter: none; }
-      [id$="Modal"] *, #lineChatWidget *, #toastContainer *, #createJobSection *, #glassyKpiGrid * { letter-spacing: 0; }
-      [id$="Modal"] h3 { font-size: 19px; font-weight: 600; line-height: 1.5; color: var(--ph-text); }
-      [id$="Modal"] .theme-muted, [id$="Modal"] .text-slate-400, [id$="Modal"] .text-slate-500, [id$="Modal"] .text-slate-600 { color: var(--ph-soft); }
-      [id$="Modal"] .text-slate-700, [id$="Modal"] .text-slate-800, [id$="Modal"] .text-slate-900 { color: var(--ph-text); }
-      [id$="Modal"] .text-rose-600, [id$="Modal"] .text-rose-700, [id$="Modal"] .text-rose-800 { color: #FFB4AB; }
-      [id$="Modal"] .text-emerald-600, [id$="Modal"] .text-emerald-700, [id$="Modal"] .text-emerald-800, [id$="Modal"] h3.text-\[\#05843a\] { color: #7EE7B8; }
-      [id$="Modal"] .text-amber-700, [id$="Modal"] .text-amber-800, [id$="Modal"] .text-orange-700 { color: #FFD892; }
-      [id$="Modal"] .text-sky-700, [id$="Modal"] .text-sky-800, [id$="Modal"] .text-blue-700, [id$="Modal"] .text-blue-800, [id$="Modal"] .text-tint-600, [id$="Modal"] .text-tint-700 { color: #A9C9FF; }
-      [id$="Modal"] .text-purple-700 { color: #D3C2FF; }
-      [id$="Modal"] .text-xs, [id$="Modal"] .text-\[11px\], [id$="Modal"] .text-\[10px\] { font-size: 13.5px; line-height: 1.5; }
-      [id$="Modal"] .bg-sky-100, [id$="Modal"] .bg-blue-100 { background-color: rgba(110, 163, 255, .16); }
-      [id$="Modal"] .bg-rose-100, [id$="Modal"] .bg-rose-50 { background-color: rgba(255, 91, 70, .15); }
-      [id$="Modal"] .bg-emerald-100 { background-color: rgba(37, 201, 133, .16); }
-      [id$="Modal"] .bg-amber-100 { background-color: rgba(255, 176, 32, .15); }
-      [id$="Modal"] .bg-slate-100, [id$="Modal"] .bg-white, [id$="Modal"] .glass-sub, [id$="Modal"] .bg-tint-50 { border-color: var(--ph-edge); background: rgba(255, 255, 255, .06); color: var(--ph-text); }
-      /* ช่องกรอก */
-      [id$="Modal"] .glass-input { min-height: 50px; padding: 10px 16px; border: 1px solid var(--ph-edge); border-radius: 18px; background-color: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; font-weight: 500; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
-      [id$="Modal"] select.glass-input { background-color: #161D2E; }
-      [id$="Modal"] .glass-input::placeholder { color: #A3B0D0; font-weight: 400; opacity: 1; }
-      [id$="Modal"] .glass-input:focus { border-color: #6EA3FF; outline: none; box-shadow: 0 0 0 4px rgba(79, 139, 255, .2); }
-      /* ปุ่ม: ฟ้า/เขียว/แดง = ปุ่มหลักของหน้าต่างนั้น นอกนั้นเป็นแก้วใส */
-      [id$="Modal"] button:not(.ios-switch), [id$="Modal"] a[id], [id$="Modal"] label.cursor-pointer { min-height: 46px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--ph-text); font-size: 14.5px; font-weight: 500; line-height: 1.4; box-shadow: none; }
-      [id$="Modal"] a[id], [id$="Modal"] label.cursor-pointer { display: inline-flex; align-items: center; justify-content: center; }
-      /* ปุ่มลบบนรูปแนบ: ปุ่มเล็กที่มุม ไม่บังรูป */
-      [id$="Modal"] [id$="ImagePreview"] button { width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 0 0 0 13px; font-size: 13px; line-height: 1; box-shadow: none; }
-      [id$="Modal"] button.hidden { display: none; }
-      [id$="Modal"] .justify-between > button { min-width: 64px; }
-      [id$="Modal"] button.bg-tint-600, [id$="Modal"] a.bg-tint-600 { border-color: transparent; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
-      [id$="Modal"] button.bg-emerald-600, [id$="Modal"] label.bg-emerald-600, [id$="Modal"] button.bg-\[\#05843a\], [id$="Modal"] a.bg-\[\#05843a\] { border-color: transparent; background: linear-gradient(180deg, #0F8453, #0A7449); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
-      [id$="Modal"] button.bg-rose-600 { border-color: transparent; background: linear-gradient(180deg, #D23A2E, #B82A20); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
-      [id$="Modal"] button.text-rose-600 { color: #FFB4AB; }
-      [id$="Modal"] .flex > button[onclick^="confirm"], [id$="Modal"] .flex > button[onclick^="saveEdited"] { flex: 1; min-height: 52px; font-size: 16.5px; }
-      [id$="Modal"] .border-dashed { border-color: rgba(110, 163, 255, .4); border-radius: 20px; }
-      /* แผ่นเลื่อนขึ้นจากล่าง (จอแคบ) */
-      .fixed.ios-sheet > .glass-panel { border-bottom: 0; }
-      /* แจ้งเตือนสำคัญ */
-      #persistentAlertModal > .glass-panel { border-color: rgba(255, 91, 46, .5); background: linear-gradient(180deg, rgba(255, 91, 46, .2), rgba(255, 91, 46, 0) 130px), var(--ph-panel) !important; }
-      #alertModalTitle { color: #FFC2AE; }
-      #alertModalBody { font-size: 15.5px; line-height: 1.6; }
-      #alertQueueBadge { background: #C03A17; font-size: 13px; }
-      #persistentAlertModal button { width: calc(100% - 28px); min-height: 52px; margin: 0 14px 14px; border: 0 !important; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-size: 16.5px; font-weight: 600; }
-      /* ของที่ใช้จริงตอนปิดงาน */
-      .used-box { padding: 13px 14px; border: 1px solid var(--ph-edge); border-radius: 22px; background: rgba(255, 255, 255, .05); }
-      .used-hd b { font-size: 15.5px; font-weight: 600; color: var(--ph-text); }
-      .used-hd small { font-size: 12.5px; color: var(--ph-muted); }
-      .used-row { border-color: var(--ph-edge); border-radius: 16px; background: rgba(255, 255, 255, .06); color: var(--ph-text); }
-      .used-nm { color: var(--ph-text); }
-      .used-nm em { font-size: 12.5px; color: var(--ph-soft); }
-      .used-nm em.tech { color: #FFD892; }
-      .used-unit { font-size: 13px; color: var(--ph-soft); }
-      [id$="Modal"] .used-step button { width: 44px; min-height: 44px; font-size: 20px; }
-      .used-lbl { font-size: 13px; color: var(--ph-soft); }
-      .used-none { min-height: 44px; margin-top: 4px; color: var(--ph-soft); }
-      [id$="Modal"] .used-chips button { min-height: 42px; }
-      .used-ask { margin: 4px 0 6px; border-color: rgba(255, 138, 107, .5); border-radius: 18px; background: rgba(255, 91, 46, .12); }
-      .used-ask span { font-size: 15px; font-weight: 600; color: var(--ph-text); }
-      .used-box .used-chips .used-ask button { min-height: 50px; font-size: clamp(14.5px, 4.4vw, 16.5px); border-radius: 14px; }
-      .used-box .used-chips .used-ask button.x { min-height: 44px; color: var(--ph-soft); }
-      /* ปุ่มยืนยันติดขอบล่างเสมอ ไม่ต้องเลื่อนหา */
-      :is(#closeJobModal, #editJobModal) > .glass-panel > .justify-end { position: sticky; bottom: 0; z-index: 2; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom, 0px)); padding: 22px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border: 0; background: linear-gradient(rgba(11, 16, 28, 0), #0B101C 20px); }
-      /* แท็บเล็ต: กล่องเลื่อนในตัวเอง ปุ่มยืนยันจึงติดขอบล่างของกล่อง (เดิมมีเนื้อหาโผล่ใต้ปุ่ม และมุมล่างของกล่องขาด) */
-      @media (min-width: 640px) {
-        :is(#closeJobModal, #editJobModal) > .glass-panel { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
-        :is(#closeJobModal, #editJobModal) > .glass-panel > .justify-end { margin-bottom: 0; }
-      }
-      #closeUsedNone { accent-color: #3B86FF; }
-      /* สรุป + ประวัติบูธ: แถวบนพอดีจอ ปุ่มล่างสองช่อง ส่ง LINE เป็นปุ่มหลัก */
-      #summaryModal .justify-between > .items-center { width: 100%; }
-      #summaryModal #summaryStatusFilter { flex: 1; min-width: 0; font-size: 15px; }
-      #summaryModal .justify-between .items-center > button { flex: none; }
-      :is(#summaryModal, #boothHistoryModal) button.bg-tint-600 { border-color: var(--ph-edge); background: rgba(255, 255, 255, .07); font-weight: 500; box-shadow: none; }
-      :is(#summaryModal, #boothHistoryModal) .border-t { display: grid; grid-template-columns: 1fr 1fr; }
-      :is(#summaryModal, #boothHistoryModal) .border-t > button { padding: 8px 12px; }
-      #summaryModal .border-t > button:first-child { grid-column: 1 / -1; min-height: 50px; font-size: 16px; }
-      /* ตั้งค่า */
-      .ios-switch { background: #3A4358; }
-      .ios-switch:checked { background: #1F9D62; }
-      /* ใครอ่านแล้วบ้าง */
-      #readersModal { --tint: #A9C9FF; }
-      .rds-q { background: rgba(255, 255, 255, .07); color: var(--ph-soft); }
-      .rds-q b { color: var(--ph-text); }
-      .rds-p small, .rds-p time { font-size: 13px; color: var(--ph-soft); }
-      .rds-p > i { background: #22304F; color: var(--ph-text); }
-      /* สลับ เพิ่ม/เก็บ กับ ทุกงาน */
-      #boothHistoryList > div { border-radius: 22px; background: rgba(255, 255, 255, .05); }
-      .bh-label { font-size: 12.5px; font-weight: 600; color: var(--ph-soft); }
-      .bh-used-chip { background: rgba(37, 201, 133, .16); color: #7EE7B8; border-color: rgba(37, 201, 133, .35); }
-      .bh-diff-chip { background: rgba(255, 176, 32, .15); color: #FFD892; border-color: rgba(255, 176, 32, .35); }
-      #boothModeItems.bg-white, #boothModeAll.bg-white { border-color: transparent; background: #1D5FE0; color: #fff; }
-      #boothModeItems:not(.bg-white), #boothModeAll:not(.bg-white) { border-color: transparent; background: none; }
+    /* ---------- หน้าต่างย่อย: แผ่นแก้วเข้มแบบเดียวกับใบงาน ---------- */
+    [id$="Modal"].fixed { background: rgba(3, 5, 10, .72); color: var(--ph-text); color-scheme: dark; --separator: var(--ph-edge); --border: var(--ph-edge); --hair: var(--ph-edge); }
+    [id$="Modal"].fixed > .glass-panel { border: 1px solid var(--ph-edge); border-radius: 28px; background: var(--ph-panel) !important; color: var(--ph-text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 24px 60px rgba(0, 0, 0, .6); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    [id$="Modal"] *, #lineChatWidget *, #toastContainer *, #createJobSection *, #glassyKpiGrid * { letter-spacing: 0; }
+    [id$="Modal"] h3 { font-size: 19px; font-weight: 600; line-height: 1.5; color: var(--ph-text); }
+    [id$="Modal"] .theme-muted, [id$="Modal"] .text-slate-400, [id$="Modal"] .text-slate-500, [id$="Modal"] .text-slate-600 { color: var(--ph-soft); }
+    [id$="Modal"] .text-slate-700, [id$="Modal"] .text-slate-800, [id$="Modal"] .text-slate-900 { color: var(--ph-text); }
+    [id$="Modal"] .text-rose-600, [id$="Modal"] .text-rose-700, [id$="Modal"] .text-rose-800 { color: #FFB4AB; }
+    [id$="Modal"] .text-emerald-600, [id$="Modal"] .text-emerald-700, [id$="Modal"] .text-emerald-800, [id$="Modal"] h3.text-\[\#05843a\] { color: #7EE7B8; }
+    [id$="Modal"] .text-amber-700, [id$="Modal"] .text-amber-800, [id$="Modal"] .text-orange-700 { color: #FFD892; }
+    [id$="Modal"] .text-sky-700, [id$="Modal"] .text-sky-800, [id$="Modal"] .text-blue-700, [id$="Modal"] .text-blue-800, [id$="Modal"] .text-tint-600, [id$="Modal"] .text-tint-700 { color: #A9C9FF; }
+    [id$="Modal"] .text-purple-700 { color: #D3C2FF; }
+    [id$="Modal"] .text-xs, [id$="Modal"] .text-\[11px\], [id$="Modal"] .text-\[10px\] { font-size: 13.5px; line-height: 1.5; }
+    [id$="Modal"] .bg-sky-100, [id$="Modal"] .bg-blue-100 { background-color: rgba(110, 163, 255, .16); }
+    [id$="Modal"] .bg-rose-100, [id$="Modal"] .bg-rose-50 { background-color: rgba(255, 91, 70, .15); }
+    [id$="Modal"] .bg-emerald-100 { background-color: rgba(37, 201, 133, .16); }
+    [id$="Modal"] .bg-amber-100 { background-color: rgba(255, 176, 32, .15); }
+    [id$="Modal"] .bg-slate-100, [id$="Modal"] .bg-white, [id$="Modal"] .glass-sub, [id$="Modal"] .bg-tint-50 { border-color: var(--ph-edge); background: rgba(255, 255, 255, .06); color: var(--ph-text); }
+    /* ช่องกรอก */
+    [id$="Modal"] .glass-input { min-height: 50px; padding: 10px 16px; border: 1px solid var(--ph-edge); border-radius: 18px; background-color: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; font-weight: 500; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+    [id$="Modal"] select.glass-input { background-color: #161D2E; }
+    [id$="Modal"] .glass-input::placeholder { color: #A3B0D0; font-weight: 400; opacity: 1; }
+    [id$="Modal"] .glass-input:focus { border-color: #6EA3FF; outline: none; box-shadow: 0 0 0 4px rgba(79, 139, 255, .2); }
+    /* ปุ่ม: ฟ้า/เขียว/แดง = ปุ่มหลักของหน้าต่างนั้น นอกนั้นเป็นแก้วใส */
+    [id$="Modal"] button:not(.ios-switch), [id$="Modal"] a[id], [id$="Modal"] label.cursor-pointer { min-height: 46px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--ph-text); font-size: 14.5px; font-weight: 500; line-height: 1.4; box-shadow: none; }
+    [id$="Modal"] a[id], [id$="Modal"] label.cursor-pointer { display: inline-flex; align-items: center; justify-content: center; }
+    /* ปุ่มลบบนรูปแนบ: ปุ่มเล็กที่มุม ไม่บังรูป */
+    [id$="Modal"] [id$="ImagePreview"] button { width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 0 0 0 13px; font-size: 13px; line-height: 1; box-shadow: none; }
+    [id$="Modal"] button.hidden { display: none; }
+    [id$="Modal"] .justify-between > button { min-width: 64px; }
+    [id$="Modal"] button.bg-tint-600, [id$="Modal"] a.bg-tint-600 { border-color: transparent; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+    [id$="Modal"] button.bg-emerald-600, [id$="Modal"] label.bg-emerald-600, [id$="Modal"] button.bg-\[\#05843a\], [id$="Modal"] a.bg-\[\#05843a\] { border-color: transparent; background: linear-gradient(180deg, #0F8453, #0A7449); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+    [id$="Modal"] button.bg-rose-600 { border-color: transparent; background: linear-gradient(180deg, #D23A2E, #B82A20); color: #fff; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+    [id$="Modal"] button.text-rose-600 { color: #FFB4AB; }
+    [id$="Modal"] .flex > button[onclick^="confirm"], [id$="Modal"] .flex > button[onclick^="saveEdited"] { flex: 1; min-height: 52px; font-size: 16.5px; }
+    [id$="Modal"] .border-dashed { border-color: rgba(110, 163, 255, .4); border-radius: 20px; }
+    /* แผ่นเลื่อนขึ้นจากล่าง (จอแคบ) */
+    .fixed.ios-sheet > .glass-panel { border-bottom: 0; }
+    /* แจ้งเตือนสำคัญ */
+    #persistentAlertModal > .glass-panel { border-color: rgba(255, 91, 46, .5); background: linear-gradient(180deg, rgba(255, 91, 46, .2), rgba(255, 91, 46, 0) 130px), var(--ph-panel) !important; }
+    #alertModalTitle { color: #FFC2AE; }
+    #alertModalBody { font-size: 15.5px; line-height: 1.6; }
+    #alertQueueBadge { background: #C03A17; font-size: 13px; }
+    #persistentAlertModal button { width: calc(100% - 28px); min-height: 52px; margin: 0 14px 14px; border: 0 !important; background: linear-gradient(180deg, #2C6FF2, #1D5FE0); color: #fff; font-size: 16.5px; font-weight: 600; }
+    /* ของที่ใช้จริงตอนปิดงาน */
+    .used-box { padding: 13px 14px; border: 1px solid var(--ph-edge); border-radius: 22px; background: rgba(255, 255, 255, .05); }
+    .used-hd b { font-size: 15.5px; font-weight: 600; color: var(--ph-text); }
+    .used-hd small { font-size: 12.5px; color: var(--ph-muted); }
+    .used-row { border-color: var(--ph-edge); border-radius: 16px; background: rgba(255, 255, 255, .06); color: var(--ph-text); }
+    .used-nm { color: var(--ph-text); }
+    .used-nm em { font-size: 12.5px; color: var(--ph-soft); }
+    .used-nm em.tech { color: #FFD892; }
+    .used-unit { font-size: 13px; color: var(--ph-soft); }
+    [id$="Modal"] .used-step button { width: 44px; min-height: 44px; font-size: 20px; }
+    .used-lbl { font-size: 13px; color: var(--ph-soft); }
+    .used-none { min-height: 44px; margin-top: 4px; color: var(--ph-soft); }
+    [id$="Modal"] .used-chips button { min-height: 42px; }
+    .used-ask { margin: 4px 0 6px; border-color: rgba(255, 138, 107, .5); border-radius: 18px; background: rgba(255, 91, 46, .12); }
+    .used-ask span { font-size: 15px; font-weight: 600; color: var(--ph-text); }
+    .used-box .used-chips .used-ask button { min-height: 50px; font-size: clamp(14.5px, 4.4vw, 16.5px); border-radius: 14px; }
+    .used-box .used-chips .used-ask button.x { min-height: 44px; color: var(--ph-soft); }
+    /* ปุ่มยืนยันติดขอบล่างเสมอ ไม่ต้องเลื่อนหา */
+    :is(#closeJobModal, #editJobModal) > .glass-panel > .justify-end { position: sticky; bottom: 0; z-index: 2; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom, 0px)); padding: 22px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border: 0; background: linear-gradient(rgba(11, 16, 28, 0), #0B101C 20px); }
+    /* แท็บเล็ต: กล่องเลื่อนในตัวเอง ปุ่มยืนยันจึงติดขอบล่างของกล่อง (เดิมมีเนื้อหาโผล่ใต้ปุ่ม และมุมล่างของกล่องขาด) */
+    @media (min-width: 640px) {
+      :is(#closeJobModal, #editJobModal) > .glass-panel { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+      :is(#closeJobModal, #editJobModal) > .glass-panel > .justify-end { margin-bottom: 0; }
+    }
+    #closeUsedNone { accent-color: #3B86FF; }
+    /* สรุป + ประวัติบูธ: แถวบนพอดีจอ ปุ่มล่างสองช่อง ส่ง LINE เป็นปุ่มหลัก */
+    #summaryModal .justify-between > .items-center { width: 100%; }
+    #summaryModal #summaryStatusFilter { flex: 1; min-width: 0; font-size: 15px; }
+    #summaryModal .justify-between .items-center > button { flex: none; }
+    :is(#summaryModal, #boothHistoryModal) button.bg-tint-600 { border-color: var(--ph-edge); background: rgba(255, 255, 255, .07); font-weight: 500; box-shadow: none; }
+    :is(#summaryModal, #boothHistoryModal) .border-t { display: grid; grid-template-columns: 1fr 1fr; }
+    :is(#summaryModal, #boothHistoryModal) .border-t > button { padding: 8px 12px; }
+    #summaryModal .border-t > button:first-child { grid-column: 1 / -1; min-height: 50px; font-size: 16px; }
+    /* ตั้งค่า */
+    .ios-switch { background: #3A4358; }
+    .ios-switch:checked { background: #1F9D62; }
+    /* ใครอ่านแล้วบ้าง */
+    #readersModal { --tint: #A9C9FF; }
+    .rds-q { background: rgba(255, 255, 255, .07); color: var(--ph-soft); }
+    .rds-q b { color: var(--ph-text); }
+    .rds-p small, .rds-p time { font-size: 13px; color: var(--ph-soft); }
+    .rds-p > i { background: #22304F; color: var(--ph-text); }
+    /* สลับ เพิ่ม/เก็บ กับ ทุกงาน */
+    #boothHistoryList > div { border-radius: 22px; background: rgba(255, 255, 255, .05); }
+    .bh-label { font-size: 12.5px; font-weight: 600; color: var(--ph-soft); }
+    .bh-used-chip { background: rgba(37, 201, 133, .16); color: #7EE7B8; border-color: rgba(37, 201, 133, .35); }
+    .bh-diff-chip { background: rgba(255, 176, 32, .15); color: #FFD892; border-color: rgba(255, 176, 32, .35); }
+    #boothModeItems.bg-white, #boothModeAll.bg-white { border-color: transparent; background: #1D5FE0; color: #fff; }
+    #boothModeItems:not(.bg-white), #boothModeAll:not(.bg-white) { border-color: transparent; background: none; }
+    [id$="Modal"] tbody tr:hover, #chatStickerGrid button:hover { background: rgba(255, 255, 255, .08); }
+    .theme-muted.hover\:text-slate-900:hover { color: #fff; }
 
+    @media (max-width: 1279px) {
       /* ---------- ก่อนฉากเข้า ---------- */
       .ph-pre :is(.ph-hi, .ph-head, .ph-line, .ph-cap, #phAsk, #categoryCards, #heroBtnRow, #jobsHead, #jobsList, #mobileTabBar) { opacity: 0; }
     }
@@ -1853,8 +1864,224 @@
       #newJobPill { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
     }
     @media (max-width: 340px) { #appHero h1 { font-size: 16px; } #headerUserAvatar { display: none; } .ph-b { font-size: 14px; padding: 2px 9px; gap: 6px; } .ph-b.is-go { font-size: 16px; } .ph-b.is-line { font-size: 13px; } .ph-side .jt-st:not(.jt-st-late) { font-size: 13px; padding: 0 10px 0 8px; } .ph-booth { --sw: calc(100vw - 178px); } #phTools #btnHall3d svg { display: none; } #appHero .jt-hbtn { padding: 0 12px; } }
-    @media (min-width: 1280px) { .ph-light, .ph-mini, .ph-go, #phAsk, #phTools { display: none; } }
+    @media (min-width: 1280px) { .ph-mini, .ph-go, #phAsk, #phTools { display: none; } }
     @media (prefers-reduced-motion: reduce) { .ph-hello { transform: none !important; } }
+  </style>
+  <!-- จอคอม (กว้าง 1280px ขึ้นไป): พื้นกลางคืนชุดเดียวกับมือถือ · โครง 3 คอลัมน์อยู่ในสไตล์ชุดก่อนหน้า ชุดนี้มีเฉพาะสี แสง และรูปทรง
+       หน้าต่างย่อย แชท และฟอร์มใช้ชุดเดียวกับมือถือ (ส่วน "ใช้ร่วมกันทุกจอ" ใน phoneLook) · ดู references/design-system.md ข้อ 8 -->
+  <style id="deskNight">
+    @media (min-width: 1280px) {
+      #appScreen { position: relative; color: var(--ph-text); color-scheme: dark;
+        --card: var(--ph-panel); --ink: var(--ph-text); --ink-muted: var(--dk-muted); --text: var(--ph-text); --muted: var(--dk-muted); --header: transparent; --sub: rgba(255, 255, 255, .08);
+        --hair: rgba(255, 255, 255, .11); --border: rgba(255, 255, 255, .11); --separator: rgba(255, 255, 255, .11); --input-bg: rgba(255, 255, 255, .06); --input-text: var(--ph-text); }
+      /* แสงพื้นหลังดวงเดียวกับมือถือ แต่หรี่ลงครึ่งหนึ่ง (จอใหญ่ แสงเต็มจะแย่งสายตาจากใบงาน) */
+      .ph-light { opacity: .5; }
+      :root:not(.ph-gl) #appScreen::before { content: ''; position: fixed; inset: 0; opacity: .6; background: radial-gradient(70% 70% at 0 0, #17469F, rgba(5, 7, 12, 0)), radial-gradient(60% 60% at 100% 100%, #0B1D46, rgba(5, 7, 12, 0)); }
+      #appScreen main.jt-sheet, #appHero.jt-hero { position: relative; }
+      #appScreen .text-slate-500, #appScreen .text-slate-400 { color: var(--dk-muted); }
+      #appScreen .text-slate-700, #appScreen .text-slate-800 { color: var(--ph-text); }
+      #appScreen *, #lineChatWidget * { scrollbar-color: rgba(255, 255, 255, .22) transparent; }
+      body > :not(#loginScreen)::selection, body > :not(#loginScreen) ::selection { background: rgba(79, 139, 255, .5); }
+      #createJobSection .glass-input { padding: 11px 13px; font-size: 14.5px; }
+      #scheduleTimeBox:not(.hidden) ~ #detailsColBox textarea { min-height: 90px; }
+      #optSoundType { padding: 10px 12px; font-size: 14.5px; }
+      .fixed.ios-sheet > .glass-panel { border-bottom: 1px solid var(--ph-edge); }
+
+      /* เมนูซ้าย */
+      #deskNav { background: rgba(5, 9, 20, .55); color-scheme: dark; }
+      .dn-logo { background: var(--dk-btn); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 22px rgba(29, 95, 224, .45); }
+      .dn-btn { border-radius: 14px; color: #AEBAD8; }
+      .dn-btn:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+      .dn-btn.is-active { background: radial-gradient(90% 120% at 50% 115%, rgba(79, 139, 255, .8), rgba(79, 139, 255, .16) 70%); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+      #deskNav .dn-pill { background: var(--dk-focus); box-shadow: 0 0 14px rgba(79, 139, 255, .9); }
+      .dn-badge { border-radius: 999px; background: #D93A2B; }
+
+      /* หัวเว็บ */
+      .jt-hero { --on-night: var(--ph-text); --on-night-muted: var(--ph-soft); --night-line: var(--ph-edge); color: var(--ph-text); }
+      #appHero h1 { color: var(--ph-soft); }
+      #appHero h1::after { color: #fff; }
+      #appHero .theme-muted { color: #DDE7FF; }
+      .jt-hero #liveBadge { border-color: var(--ph-edge); background: rgba(5, 9, 20, .42); }
+      .jt-hero .text-emerald-700 { color: #7EE7B8; }
+      .jt-hero .text-sky-700 { color: #A9C9FF; }
+      .jt-hero .text-amber-700 { color: #FFD37A; }
+      .jt-hero .text-rose-600 { color: #FFB4AB; }
+      .jt-desk-title { font-size: 32px; letter-spacing: 0; color: #fff; }
+      .jt-desk-sub { color: var(--ph-soft); }
+      .ds-total b { color: #fff; }
+      .ds-stub { height: 32px; padding: 0 13px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(5, 9, 20, .5); color: #EAF0FF; box-shadow: var(--dk-lift); }
+      .ds-stub:hover { border-color: rgba(255, 255, 255, .32); }
+      .ds-stub i { width: 8px; height: 8px; border-radius: 50%; background: var(--d); box-shadow: 0 0 10px var(--d); }
+      .ds-stub.is-wait i { --d: var(--ph-wait); background: var(--d); }
+      .ds-stub.is-doing i { --d: #5B9BFF; background: var(--d); }
+      .ds-stub.is-done i { --d: var(--ph-done); background: var(--d); }
+      .ds-stub.is-late { border-color: rgba(255, 140, 110, .6); box-shadow: 0 0 20px -4px rgba(255, 91, 46, .7); }
+      .ds-stub.is-late i { box-shadow: none; }
+      .jt-hbtn, .jt-hero #onlineUsersList > button { border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(5, 9, 20, .5); color: var(--ph-text); box-shadow: var(--dk-lift); }
+      .jt-hbtn:hover, .jt-hero #onlineUsersList > button:hover { background: rgba(255, 255, 255, .1); }
+      .jt-hbtn:active { box-shadow: none; }
+      .jt-hbtn.is-primary { border-color: transparent; background: var(--dk-btn); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 26px rgba(29, 95, 224, .45); }
+      .jt-hbtn.is-primary:hover { background: var(--dk-btn-h); }
+      .jt-hbtn.is-danger { border-color: rgba(255, 138, 125, .4); background: rgba(5, 9, 20, .5); color: #FFB9B2; }
+      .jt-hbtn.is-danger:hover { background: rgba(255, 138, 125, .2); color: #FFD5D0; }
+
+      /* แผ่นซ้ายและขวา + ค้นหา + ตัวกรอง */
+      #appScreen main > div > .grid::before, #glassyStatsSection { border-color: var(--ph-edge); border-radius: 22px; background: var(--dk-pane); box-shadow: var(--dk-lift); }
+      #searchInput { border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--ph-text); }
+      #searchInput:focus { border-color: var(--dk-focus); background: rgba(255, 255, 255, .08); box-shadow: var(--dk-ring); }
+      #searchInput::placeholder, #appScreen input::placeholder { color: #A3B0D0; opacity: 1; }
+      .jt-kbd { border-color: rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .08); color: var(--ph-soft); }
+      #filteredCountBadge { background: rgba(255, 255, 255, .07); color: var(--ph-text); }
+      .fk-st { border-radius: 14px; background: rgba(255, 255, 255, .045); }
+      .fk-st .glass-category-tile:first-child { border-radius: 13px 0 0 13px; }
+      .fk-st .glass-category-tile:last-child { border-radius: 0 13px 13px 0; }
+      .fk-st .glass-category-tile:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+      .fk-st .is-late:not(.is-zero) .jt-count { color: #FF9A7D; }
+      .fk-st .glass-category-tile.is-active { background: rgba(79, 139, 255, .3); color: #fff; font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--dk-focus); }
+      .fk-ty .glass-category-tile { padding: 0 9px; border-radius: 999px; background: rgba(255, 255, 255, .06); color: #DCE6FF; }
+      .fk-ty .glass-category-tile.is-active { border-color: var(--dk-focus); background: rgba(79, 139, 255, .3); color: #fff; }
+      :is(.fk-st, .fk-ty) .glass-category-tile.is-active .jt-count { color: #fff; }
+
+      /* รายการซ้าย */
+      .di-row { border-radius: 14px; }
+      .di-row + .di-row::before, #deskIndexList > .di-label + .di-row::before { border-top-color: rgba(255, 255, 255, .07); }
+      .di-row:hover { background-color: rgba(255, 255, 255, .05); }
+      .di-row.is-sel { background-color: var(--dk-wash); box-shadow: inset 0 0 0 1.5px #5B9BFF; }
+      .di-row.is-late { background-image: repeating-linear-gradient(135deg, #FF6A3D 0 5px, #1A0E12 5px 10px); background-size: 4px calc(100% - 24px); background-position: 0 12px; }
+      .di-row.is-late.is-sel { background-position: 4px 12px; }
+      .di-av { height: 36px; padding: 0 2px; border-radius: 10px; background: var(--cat, #3A4A70); font-family: inherit; font-size: clamp(9.5px, calc(37px / (var(--n, 3) * .7)), 12.5px); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+      .di-av.is-ink { background: #1D5FE0; }
+      .di-top b { color: #fff; }
+      .di-top time, .di-age { font-family: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+      .di-age.is-late { color: #FF9A7D; }
+      .di-prev { font-size: 13px; }
+      .di-st { height: 22px; padding: 0 8px 0 6px; border-radius: 999px; }
+      .di-sw { background: rgba(255, 255, 255, .2); }
+      .di-unread { border-radius: 999px; background: #D93A2B; }
+
+      /* ใบงานตรงกลาง: แสงตามสถานะที่มุมบนซ้าย (--lamp) เลขบูธตัวใหญ่แบบมือถือ
+         แสงของใบล่าช้าอยู่ด้านในกรอบ เพราะ .job-slot ตัดขอบ เงาด้านนอกจะกลายเป็นมุมเหลี่ยม */
+      #jobsList > .job-slot.is-open, #jobsList > .is-open > .glass-ticket-card { border-radius: 22px; }
+      .job-slot.jt-newglow::after { inset: 0; border-radius: 22px; }
+      #jobsList > .is-open > .glass-ticket-card { --lamp: #465067; --sheet: none; border-color: var(--ph-edge); background: var(--sheet) border-box, var(--ph-panel); box-shadow: none; color: var(--ph-text); opacity: 1; }
+      @supports (color: color-mix(in srgb, red 50%, transparent)) {
+        #jobsList > .is-open > .glass-ticket-card, #jobsList > .is-open > .glass-ticket-card > .items-start.gap-3 { --sheet: radial-gradient(820px 320px at 0 0, color-mix(in srgb, var(--lamp) 58%, transparent), transparent 72%); }
+      }
+      #jobsList > .is-open > .glass-ticket-card:has(.jt-st-wait) { --lamp: #E79A12; }
+      #jobsList > .is-open > .glass-ticket-card:has(.jt-st-doing) { --lamp: #1F66F2; }
+      #jobsList > .is-open > .glass-ticket-card:has(.jt-st-done) { --lamp: #12915C; }
+      #jobsList > .is-open > .glass-ticket-card.is-late { --lamp: #FF5B2E; border-color: rgba(255, 91, 46, .85); }
+      #jobsList > .job-slot.is-open:has(> .is-late)::before { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: 22px; pointer-events: none; box-shadow: inset 0 0 0 2px rgba(255, 91, 46, .5), inset 0 0 34px -9px rgba(255, 91, 46, .55); }
+      #jobsList > .is-open > .glass-ticket-card > .items-start.gap-3 { align-items: center; padding: 16px 24px 14px; border-bottom-color: rgba(255, 255, 255, .09); background: var(--sheet), var(--ph-panel); } /* ทึบ: เลื่อนใบงานยาวแล้วข้อความไม่ลอดทับเลขบูธ */
+      #jobsList > .is-open [data-booth-history] { min-width: 0; max-width: 240px; padding: 0 16px 0 0; border-radius: 0; border-right: 1px solid rgba(255, 255, 255, .14); background: none !important; box-shadow: none; text-align: left; }
+      #jobsList > .is-open [data-booth-history] .theme-muted { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.4; letter-spacing: 0; color: #E4ECFF; }
+      /* --n = จำนวนตัวอักษรของชื่อบูธ: ชื่อยาวตัวย่อลงเอง (A12 = 46px) */
+      #jobsList > .is-open [data-booth-history] .jt-booth-num { font-family: inherit; font-size: clamp(20px, calc(222px / (var(--n, 3) * .62)), var(--booth, 46px)); font-weight: 600; line-height: 1.1; letter-spacing: 0; text-shadow: none; word-break: normal; overflow-wrap: anywhere; }
+      #jobsList > .is-open .font-extrabold { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+      #jobsList > .is-open .jt-st, #jobsList > .is-open .glass-ticket-card .rounded-full.text-xs { border-radius: 999px !important; }
+      #jobsList > .is-open .jt-st { padding: 3px 11px; background: rgba(5, 9, 20, .5); color: var(--ph-text); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+      #jobsList > .is-open .jt-st::before { box-shadow: 0 0 9px currentColor; }
+      #jobsList > .is-open .jt-st-wait::before { background: var(--ph-wait); color: var(--ph-wait); }
+      #jobsList > .is-open .jt-st-doing::before { background: #5B9BFF; color: #5B9BFF; }
+      #jobsList > .is-open .jt-st-done::before { background: var(--ph-done); color: var(--ph-done); }
+      #jobsList > .is-open .jt-st-late { background: var(--dk-late); color: #fff; box-shadow: none; }
+      #jobsList > .is-open .jt-st-late::before { display: none; }
+      /* ประเภทงานสีเดียวกับมือถือ */
+      #jobsList > .is-open .rounded-full[class*="bg-orange-50"], #jobsList > .is-open .rounded-full[class*="bg-orange-1"] { border-color: rgba(251, 146, 60, .65); background: rgba(24, 12, 4, .6); color: #FFC48F; }
+      #jobsList > .is-open .rounded-full[class*="bg-red-"], #jobsList > .is-open .rounded-full[class*="bg-rose-1"] { border-color: transparent; background: #DC2626; color: #fff; }
+      #jobsList > .is-open .rounded-full[class*="bg-cyan-"] { border-color: transparent; background: #22D3EE; color: #04222A; }
+      #jobsList > .is-open .rounded-full[class*="bg-blue-"] { border-color: rgba(255, 255, 255, .34); background: #2563EB; color: #fff; }
+      #jobsList > .is-open .rounded-full[class*="bg-yellow-"] { border-color: transparent; background: #FACC15; color: #2B2100; }
+      #jobsList > .is-open .bg-amber-100 { border-color: rgba(255, 176, 32, .4); background: rgba(255, 176, 32, .13); color: #FFD892; }
+      #jobsList > .is-open [data-timer-base] { border-radius: 999px; background: rgba(255, 255, 255, .09); font-family: inherit; font-variant-numeric: tabular-nums; color: #DDE6FB; }
+      #jobsList > .is-open [data-timer-base].bg-rose-50 { background: rgba(255, 91, 46, .2) !important; color: #FFD3C4 !important; }
+      #jobsList > .is-open > .glass-ticket-card > p.whitespace-pre-line { margin: 16px 24px 14px !important; padding: 22px 0 12px; font-size: 19px; font-weight: 500; line-height: 1.55; color: #fff; }
+      #jobsList > .is-open .theme-muted, #jobsList > .is-open .text-slate-700 { color: var(--ph-soft); }
+      #jobsList > .is-open .text-tint-700:not(button) { color: #A9C9FF; }
+      .jt-draw { border: 1px solid rgba(110, 163, 255, .34); background: rgba(59, 134, 255, .13); color: #DCE8FF; }
+      .jt-draw:hover { background: rgba(59, 134, 255, .2); }
+      .jt-draw:active { background: rgba(59, 134, 255, .28); }
+      .jt-draw b { color: #fff; }
+      .jt-draw small { color: #B9C9EC; }
+      .jt-draw > em { color: #A9C9FF; }
+      .jt-draw.is-guess { border-color: rgba(255, 176, 32, .4); background: rgba(255, 176, 32, .1); color: #FFE3B0; }
+      .jt-draw.is-guess:hover { background: rgba(255, 176, 32, .17); }
+      .jt-draw.is-guess > i { background: #FFB020; color: #1B1204; }
+      .jt-draw.is-guess small { color: #EBCF9C; }
+      .jt-draw.is-guess > em { color: #FFD07A; }
+      #jobsList > .is-open > .glass-ticket-card > .jt-draw { border-radius: 18px; }
+      #jobsList > .is-open .jt-closebox { border: 1px solid rgba(255, 138, 125, .3); border-radius: 18px; background: rgba(255, 91, 70, .1); }
+      #jobsList > .is-open .jt-closebox .text-rose-600 { color: #FFB4AB; }
+      #jobsList > .is-open .jt-closebox.is-done { border-color: rgba(37, 201, 133, .3); background: rgba(37, 201, 133, .1); }
+      #jobsList > .is-open .jt-closebox .text-emerald-700 { color: #7EE7B8; }
+      #jobsList > .is-open .jt-closebox b { color: var(--ph-text); }
+      #jobsList > .is-open .job-used { border-color: rgba(37, 201, 133, .28); background: rgba(37, 201, 133, .1); color: #C9F5E0; }
+      #jobsList > .is-open .jt-stamp { background: var(--ph-panel); mix-blend-mode: normal; opacity: 1; }
+      #jobsList > .is-open .jt-note-head { border-top-color: rgba(255, 255, 255, .16) !important; color: var(--ph-soft) !important; }
+      #jobsList > .is-open .jt-note-head::before, #jobsList > .is-open .jt-note-head::after { border-color: rgba(255, 255, 255, .2); background: #070A13; }
+      .glass-ticket-card .bg-\[\#EEF1F6\] { background: rgba(255, 255, 255, .1); color: var(--ph-text); }
+      #jobsList > .is-open .border-white { border-color: rgba(255, 255, 255, .25); }
+      #jobsList > .is-open .jt-rd, .jt-rd.is-none { color: var(--dk-muted); }
+      .jt-rd > svg, .jt-rd-n { color: #A9C9FF; }
+      .jt-rd-av > * { border-color: var(--ph-panel); background: #22304F; color: var(--ph-text); }
+      #jobsList > .is-open .jt-chat-empty::before { background: #6F80A8; }
+      #jobsList > .is-open .jt-act { min-height: 44px; padding: 0 20px; border: 1px solid var(--ph-edge); border-radius: 999px !important; background: rgba(255, 255, 255, .07); font-size: 14.5px; font-weight: 600; color: var(--ph-text); box-shadow: none; }
+      #jobsList > .is-open .jt-act:hover { background: rgba(255, 255, 255, .13); }
+      #jobsList > .is-open .jt-act.text-rose-600 { color: #FFB4AB; }
+      #jobsList > .is-open .jt-act.bg-tint-600 { border-color: transparent; background: var(--dk-btn); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 26px rgba(29, 95, 224, .4); }
+      #jobsList > .is-open .jt-act.bg-tint-600:hover { background: var(--dk-btn-h); }
+      #jobsList > .is-open .jt-act.bg-tint-600[onclick^="openCloseJob"] { background: linear-gradient(180deg, #0F8453, #0A7449); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+      #jobsList > .is-open .jt-act.bg-tint-600[onclick^="openCloseJob"]:hover { background: linear-gradient(180deg, #108957, #0A784B); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 8px 22px rgba(15, 132, 83, .45); }
+      #jobsList > .is-open .jt-note-pending { background: rgba(255, 255, 255, .06); }
+      #jobsList > .is-open .jt-note-pending .text-rose-600 { color: #FFB4AB; }
+      #jobsList > .is-open .jt-note-bar { padding: 5px 6px; border: 1px solid var(--ph-edge) !important; border-radius: 999px; background: rgba(255, 255, 255, .06) !important; }
+      #jobsList > .is-open .jt-note-bar:focus-within { border-color: var(--dk-focus) !important; box-shadow: var(--dk-ring); }
+      #jobsList > .is-open .jt-note-bar input { border-color: transparent; color: var(--ph-text); box-shadow: none; }
+      .jt-icon-btn { color: var(--ph-soft); }
+      .jt-icon-btn:hover { color: #fff; }
+      .jt-note-bar .jt-icon-btn:hover { background: rgba(255, 255, 255, .1); }
+
+      /* คอลัมน์ขวา */
+      .dinf-h span, .dinf-jh b, .dinf-person b { color: var(--ph-text); }
+      .dm { border-radius: 18px; background: rgba(255, 255, 255, .04); box-shadow: var(--dk-lift); }
+      .dm-track { stroke: rgba(255, 255, 255, .13); }
+      .dm-arc { stroke: #5B9BFF; filter: drop-shadow(0 0 6px rgba(79, 139, 255, .85)); }
+      .dm-ticks line { stroke: rgba(255, 255, 255, .34); }
+      .dm-ticks line.mj, .dm-needle line { stroke: var(--ph-text); }
+      .dm-hub { fill: var(--ph-text); }
+      .dm-hub2 { fill: var(--ph-panel); }
+      .dm-sum b { color: #fff; }
+      .dm-sum em { color: #A9C9FF; }
+      .dm-read button { border-color: var(--dk-line); border-top-color: var(--acc); border-radius: 12px; background: rgba(255, 255, 255, .05); box-shadow: none; }
+      .dm-read .is-wait { --acc: var(--ph-wait); }
+      .dm-read .is-doing { --acc: #5B9BFF; }
+      .dm-read .is-late { --acc: var(--ph-late); }
+      .dm-read button:hover, .dinf-tiles button:hover { background: rgba(255, 255, 255, .1); }
+      .dm-read .is-late.is-on { border-color: rgba(255, 91, 46, .75); background: rgba(255, 91, 46, .14); }
+      .dm-read .is-late.is-on:hover { background: rgba(255, 91, 46, .26); }
+      .dm-read .is-late.is-on b { color: #FFB59E; }
+      .dinf-dymo { border-radius: 10px; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); text-shadow: none; }
+      .dinf-tiles button { border-color: var(--ph-edge); border-radius: 14px; background: rgba(255, 255, 255, .06); color: var(--ph-text); box-shadow: none; }
+      .dinf-pav.is-init { background: #22304F; color: var(--ph-text); }
+      #glassyStatsSection #glassyKpiGrid { padding: 16px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+
+      /* แถบชวนเปิดแจ้งเตือน + ฟอร์มใบงานใหม่ + แชททีม (สีข้างในมาจากส่วนที่ใช้ร่วมกับมือถือ) */
+      #pushBanner { border: 1px solid var(--ph-edge); border-radius: 20px; background: #141C2E; box-shadow: 0 18px 40px rgba(0, 0, 0, .55); }
+      #deskScrim { background: rgba(3, 5, 10, .72); }
+      #createJobSection.is-desk-open { border: 1px solid var(--ph-edge); border-radius: 28px; background: var(--ph-panel); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 30px 80px rgba(0, 0, 0, .7); }
+      #composerCloseBtn { background: rgba(255, 255, 255, .1); color: var(--ph-text); }
+      #lineChatWidget { border-color: var(--ph-edge); border-radius: 22px; background: var(--ph-panel); box-shadow: var(--dk-lift); }
+      #lineChatBody { height: auto; }
+      #chatMessagesBox .jt-bot-card { --on-night: var(--ph-text); --on-night-muted: var(--ph-soft); border-color: rgba(255, 110, 70, .6); border-radius: 6px 19px 19px 19px; background: rgba(255, 91, 46, .17); box-shadow: none; }
+      #chatMessagesBox .jt-bot-card .bg-white { border-color: transparent; background: var(--dk-late); color: #fff; }
+      #chatMessagesBox .bg-\[\#0E1526\] { background: rgba(255, 91, 46, .2) !important; color: #FFD3C4 !important; }
+    }
+    /* จอเตี้ย (โน้ตบุ๊ก): หัวใบงานและรายละเอียดกระชับลง ช่องพิมพ์แชทจะได้ไม่ถูกดันลงไป */
+    @media (min-width: 1280px) and (max-height: 860px) {
+      #jobsList > .is-open { --booth: 40px; }
+      #jobsList > .is-open > .glass-ticket-card > .items-start.gap-3 { padding: 12px 24px 10px; }
+      #jobsList > .is-open > .glass-ticket-card > p.whitespace-pre-line { margin: 12px 24px !important; padding: 21px 0 10px; font-size: 18px; line-height: 1.5; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-tint-500 selection:text-white">
@@ -9205,7 +9432,7 @@
 
         <div class="flex items-start gap-3 mb-2">
           ${j.booth ? `
-          <div data-booth-history role="button" tabindex="0" title="ดูประวัติบูธ" onclick="event.stopPropagation(); openBoothHistory(${jsArg(j.booth)})" class="shrink-0 min-w-[58px] max-w-[96px] px-2 py-1.5 rounded-2xl text-center cursor-pointer" style="background: ${catStyle.tint};">
+          <div data-booth-history role="button" tabindex="0" title="ดูประวัติบูธ" onclick="event.stopPropagation(); openBoothHistory(${jsArg(j.booth)})" class="shrink-0 min-w-[58px] max-w-[96px] px-2 py-1.5 rounded-2xl text-center cursor-pointer" style="--n: ${String(j.booth).length}; background: ${catStyle.tint};">
             <div class="text-[10px] font-semibold theme-muted leading-none">บูธ</div>
             <div class="jt-booth-num text-xl leading-tight break-all ${isCancelled ? 'line-through opacity-75' : ''}">${escapeHtml(j.booth)}</div>
           </div>` : ''}
@@ -9478,7 +9705,7 @@
     const cat = getCategoryColorStyle(j);
     s = s || deskJobState(j);
     const age = s.age ? `<em class="di-age is-${s.k}" data-age="${s.age}"></em>` : '';
-    return `<button type="button" class="di-row is-${s.k}" data-di="${escapeHtml(String(j.id))}" onclick="openDeskJob(${jsArg(j.id)})"><span class="di-av" style="--cat:${cat.tint};">${escapeHtml(j.booth || '#')}</span><span class="di-main"><span class="di-top"><b>${escapeHtml(j.booth ? 'บูธ ' + j.booth : j.jobLabel)}</b><time>${deskTime(j.createdAt)}</time>${age}</span><span class="di-bot"><span class="di-prev">${escapeHtml(preview)}</span>${deskStateChip(s)}</span></span></button>`;
+    return `<button type="button" class="di-row is-${s.k}" data-di="${escapeHtml(String(j.id))}" onclick="openDeskJob(${jsArg(j.id)})"><span class="di-av" style="--cat:${cat.tint}; --n:${String(j.booth || '#').length};">${escapeHtml(j.booth || '#')}</span><span class="di-main"><span class="di-top"><b>${escapeHtml(j.booth ? 'บูธ ' + j.booth : j.jobLabel)}</b><time>${deskTime(j.createdAt)}</time>${age}</span><span class="di-bot"><span class="di-prev">${escapeHtml(preview)}</span>${deskStateChip(s)}</span></span></button>`;
   }
   function renderDeskIndex(filtered) {
     if (!isDeskLayout()) return;
@@ -9544,8 +9771,8 @@
     } else {
       if (!searched) fresh.slice(0, 4).forEach(id => {
         const c = deskRowCache.get(id);
-        jtAnim(c && c.node, [{ opacity: 0, transform: 'translateY(-10px)', backgroundColor: '#EDF3FE' },
-          { opacity: 1, transform: 'none', backgroundColor: '#EDF3FE', offset: 0.2 }, { backgroundColor: 'rgba(237, 243, 254, 0)' }], { duration: 1400 });
+        jtAnim(c && c.node, [{ opacity: 0, transform: 'translateY(-10px)', backgroundColor: 'rgba(79, 139, 255, .34)' },
+          { opacity: 1, transform: 'none', backgroundColor: 'rgba(79, 139, 255, .34)', offset: 0.2 }, { backgroundColor: 'rgba(79, 139, 255, 0)' }], { duration: 1400 });
       });
       popped.slice(0, 6).forEach(p => deskSwitchSnap(deskRowCache.get(p.id), p.from, p.to));
     }
@@ -9734,7 +9961,7 @@
   }
 
   // ==================== มือถือ: แสง ประกายไฟ คำทักทาย (ฉากเปิดเว็บต่อเข้ามาในหน้าเว็บ) ====================
-  // จอคอม (กว้าง 1280px ขึ้นไป) ไม่ใช้ส่วนนี้ · เป็นของตกแต่งทั้งหมด: เครื่องที่ไม่มี WebGL หรือตั้ง "ลดการเคลื่อนไหว" ยังใช้งานได้ครบ
+  // จอคอม (กว้าง 1280px ขึ้นไป) ใช้เฉพาะแสงพื้นหลัง (phLight) · เป็นของตกแต่งทั้งหมด: เครื่องที่ไม่มี WebGL หรือตั้ง "ลดการเคลื่อนไหว" ยังใช้งานได้ครบ
   const PH_OUT = 'cubic-bezier(.16, 1, .3, 1)';
   const PH_IO = 'cubic-bezier(.65, 0, .2, 1)';
   const PH_STAR = 'M14 0C15.3 8.2 19.8 12.7 28 14 19.8 15.3 15.3 19.8 14 28 12.7 19.8 8.2 15.3 0 14 8.2 12.7 12.7 8.2 14 0Z';
@@ -9790,7 +10017,7 @@
       if (flowUntil > performance.now()) run();
     }
     function draw() {
-      if (!gl || isDeskLayout()) return;
+      if (!gl) return;
       gl.uniform2f(uniforms.r, canvas.width, canvas.height);
       gl.uniform1f(uniforms.t, clock);
       gl.uniform1f(uniforms.e, value.e);
@@ -9830,7 +10057,7 @@
       if (busy || flowing || speed > 0.012) raf = requestAnimationFrame(tick); else speed = 0;
     }
     function run() {
-      if (raf || !gl || isDeskLayout()) return;
+      if (raf || !gl) return;
       last = performance.now();
       gap = 16;
       frames = 0;
@@ -9851,7 +10078,7 @@
         else setTimeout(setup, 250);
       },
       get still() { return slow; },
-      dim(k) { if (canvas) canvas.style.opacity = k; },
+      dim(k) { if (canvas) canvas.style.opacity = k < 1 ? k : ''; }, // เต็มแสง = ใช้ค่าจาก CSS (จอคอมหรี่ครึ่งหนึ่ง)
       wake(ms) { if (phCalm() || slow) return; flowUntil = Math.max(flowUntil, performance.now() + ms); run(); },
       to(k, x, ms = 900, delay = 0) {
         if (phCalm() || !gl || slow) { this.set(k, x); return; }
@@ -10156,7 +10383,7 @@
   }
   // เข้าระบบแล้ว: withEntrance = หน้าล็อกอินเรียก phPrepare ไว้แล้ว และจะเรียก phArrive เองเมื่อเปิดหน้า
   function phEnter(withEntrance) {
-    if (isDeskLayout()) return;
+    if (isDeskLayout()) { phLight.init(); phLight.dim(1); phLight.wake(6000); return; } // จอคอมใช้แค่แสงพื้นหลัง: ขยับตอนเปิดหน้าแล้วหยุดเอง
     phLight.init();
     phFollowScroll(); // ออกจากระบบหรือหมุนจอตอนเลื่อนลงอยู่: คำทักทายต้องไม่ค้างจาง
     if (withEntrance) return;

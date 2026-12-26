@@ -369,10 +369,11 @@ const allSeen = (s) => ['head', 'cap', 'search', 'chips', 'list', 'tab', 'h1'].e
 
   // ---------- 9) phone <-> computer width ----------
   const place = (page) => page.evaluate(() => { const ids = (s) => { const e = document.querySelector(s), p = e && e.closest('#phAsk, #jobsHead, #phTools, #heroBtnRow'); return p ? p.id : null; }; return { desk: isDeskLayout(), search: ids('#searchInput'), hall: ids('#btnHall3d'), full: ids('#btnFullscreen'), row: [...document.querySelectorAll('#heroBtnRow > button')].map(b => b.textContent.trim().replace(/\d+$/, '').trim()).join('|'), phoneCard: !!document.querySelector('#jobsList .ph-card'), light: getComputedStyle(document.querySelector('.ph-light')).display, bg: getComputedStyle(document.body).backgroundColor, hello: !!document.querySelector('.ph-hello')?.getClientRects().length }; });
+  const lightOnPhone = (await place(C)).light;
   await C.setViewportSize({ width: 1440, height: 900 });
   await until(C, () => !document.querySelector('#jobsList .ph-card'));
   const w1 = await place(C);
-  record('on a wide screen the computer page is back: search in the list head, buttons in their old order, light page', w1.desk && w1.search === 'jobsHead' && w1.hall === 'heroBtnRow' && w1.full === 'heroBtnRow' && w1.row === 'ส่งใบงานใหม่|ฮอลล์ 3D|สรุปใบงาน|แชททีม|เสียง / กรอบ|เต็มจอ|รีเซ็ตนับ' && !w1.phoneCard && w1.light === 'none' && w1.bg !== 'rgb(5, 7, 12)' && !w1.hello, J(w1));
+  record('on a wide screen the computer page is back: search in the list head, buttons in their old order, same night background', w1.desk && w1.search === 'jobsHead' && w1.hall === 'heroBtnRow' && w1.full === 'heroBtnRow' && w1.row === 'ส่งใบงานใหม่|ฮอลล์ 3D|สรุปใบงาน|แชททีม|เสียง / กรอบ|เต็มจอ|รีเซ็ตนับ' && !w1.phoneCard && w1.light === lightOnPhone && w1.bg === 'rgb(5, 7, 12)' && !w1.hello, J(w1));
   await C.setViewportSize({ width: 360, height: 740 });
   await until(C, () => document.querySelectorAll('#jobsList .ph-card').length === document.querySelectorAll('#jobsList > [data-job-card]').length);
   const w2 = await place(C), w3 = await seen(C), h3 = await hello(C);

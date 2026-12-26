@@ -157,6 +157,7 @@ async function waitFor(page, fn, arg, ms = 5000) {
   const t0 = await P.evaluate(() => ({ app: !document.getElementById('appScreen').classList.contains('hidden'), leaving: document.getElementById('loginScreen').classList.contains('is-leaving'), label: document.querySelector('.jt-go-l').textContent }));
   record('sign in: the app is ready underneath at once, the login plays its exit on top', t0.app && t0.leaving && t0.label === 'กำลังสแกนบัตร…', JSON.stringify(t0));
   await P.waitForTimeout(420);
+  await waitFor(P, () => getComputedStyle(document.querySelector('.jt-bback')).visibility === 'visible', null, 2500); // slow machines turn it a little later
   const flip = await P.evaluate(() => ({ front: getComputedStyle(document.querySelector('.jt-bfront')).visibility, back: getComputedStyle(document.querySelector('.jt-bback')).visibility, through: getComputedStyle(document.getElementById('loginScreen')).pointerEvents }));
   record('the badge is turned over: back side showing (works on iPhone too)', flip.front === 'hidden' && flip.back === 'visible', JSON.stringify(flip));
   record('taps go through to the app while the exit plays', flip.through === 'none');

@@ -159,7 +159,7 @@ Rules for new UI:
     their arrow up.
   - Computer list (`renderDeskIndex`):
     - Changing the filter makes the rows flow in.
-    - A job that arrives after the first 2.5 s slides down with an orange highlight.
+    - A job that arrives after the first 2.5 s slides down with a blue highlight.
     - A status change pops the row's tag (`jtPop`).
   - Computer right column (`jtDeskInfoNumbers`): the overview numbers run to their new values and the bar stretches.
   - Unread chat badges pop when the count goes up.
@@ -275,9 +275,12 @@ Rules for new UI:
 ## 8. Phone look (phones and tablets, up to 1279 px)
 
 The work page on phones continues the opening scene ("ฉากเปิดไม่จบ", design 6, chosen by the owner). The computer page
-("Desk D1", 1280 px and up) and the login page keep their own looks and must not change with it.
+wears the same night look on its own 3-column layout (see "Computer page" below). The login page keeps its own look and
+must not change with it.
 
-- **Where**: CSS in `<style id="phoneLook">`, everything inside `@media (max-width: 1279px)`. JS in the "มือถือ" section
+- **Where**: CSS in `<style id="phoneLook">`. Rules inside `@media (max-width: 1279px)` are for phones and tablets only.
+  Rules outside it are **shared by every screen width**: colours, background, light, loading boxes, new-job form, team
+  chat and all popups. After changing a shared rule, look at both a phone and a computer. JS in the "มือถือ" section
   (names start with `ph`), plus branches on `isDeskLayout()` in the shared renderers.
 - **Tokens**: `--ph-night` page, `--ph-panel` cards and popups, `--ph-text` / `--ph-soft` / `--ph-muted` text,
   `--ph-glass` and `--ph-edge` glass, `--ph-wait` / `--ph-doing` / `--ph-late` / `--ph-done` / `--ph-off` status colours,
@@ -311,6 +314,22 @@ The work page on phones continues the opening scene ("ฉากเปิดไ�
     ✕ on a photo thumbnail is 26-28 px in the corner, so that tapping the photo opens it instead of deleting it.
   - Counter's buttons stay in the order แก้ไข, ตามงาน, ยกเลิก: "ตามงาน" rings phones, so nobody may hit it out of habit.
   - Everything stands still with `prefers-reduced-motion` and on a hidden page (`phCalm()`).
+
+### Computer page (1280 px and up)
+
+- **Where**: the layout (menu, 3 columns, dial, list rows, job sheet) and the `--dk-*` colours are in the "จอคอม 3 คอลัมน์"
+  block; colours, light and shapes of each part are in `<style id="deskNight">`, which comes last.
+- **Light**: the same `phLight` canvas at half strength. It moves for 6 s when the page opens and then rests; it does not
+  react to jobs or scrolling. `phLight.dim(1)` removes the inline opacity a phone width leaves behind.
+- **Job sheet**: `--lamp` is the status colour glowing in the top-left corner (`--sheet`, plain panel colour without
+  `color-mix`). The sheet's header is sticky and must stay opaque, or a long job's text shows through the booth number.
+  A late job glows inside its frame (`inset` shadows on `.job-slot::before`), because `.job-slot` clips anything outside.
+- **Booth number**: 46 px, smaller for long names. `--n` (number of letters, set in `buildJobCardHtml`) drives the size.
+  Under 860 px of height the sheet is tighter, so the chat box stays as reachable as before.
+- **Mouse**: a computer has hover, so every new button needs a dark `:hover` that comes after its normal rule. Tailwind's
+  `hover:bg-tint-50/100` and `hover:text-slate-900` are made for a light page.
+- **Easy to forget**: states you rarely see (offline badge, a drawing whose booth is a guess, an empty list, a new row
+  sliding in). `test30.js` measures every text against the pixels really behind it, also in these states.
 
 ## 9. Figma → code checklist
 

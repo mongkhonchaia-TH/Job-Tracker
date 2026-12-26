@@ -44,6 +44,8 @@
 #              weak signal while sending a job or a chat message, logging out in the middle of a save, a quiet login page
 #   test29.js no signal for longer than half a minute (accept, cancel before the job is sent), a lost answer, a reset
 #              while something is still being saved, logging out right after accepting
+#   test30.js computer page in the night look: every text readable against the pixels behind it (page, each kind of job, form, chat,
+#              popups, alerts), late frame, long booth names, hover, light that rests, phone <-> computer width, empty and loading page
 # Every test's browser goes through a trap proxy (mock.js) that refuses all outside traffic; a request for the real
 # Supabase project that slips past the mock is printed as LEAK and fails the run.
 # Usage: run-tests.sh [test.js test3.js ...]   (default: all). JT_ENGINE=webkit run-tests.sh ... = same tests in WebKit (iPhone). test2.js takes ~2 minutes (waits for an appointment alert).
@@ -53,7 +55,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 # JT_ENGINE=webkit runs every test in WebKit (Safari's engine on iPhone/iPad) through webkit-shim.js
 if [ "${JT_ENGINE:-}" = "webkit" ]; then export NODE_OPTIONS="${NODE_OPTIONS:-} -r $here/webkit-shim.js"; echo "Engine: WebKit (iPhone/iPad Safari)"; fi
-tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test17.js test18.js test19.js test20.js test21.js test-hall-where.js test-booth-files.js test22.js test23.js test24.js test25.js test26.js test27.js test28.js test29.js)
+tests=("$@"); [ ${#tests[@]} -eq 0 ] && tests=(test-line-parse.js test.js test2.js test3.js test4.js test5.js test6.js test7.js test8.js test-booth-items.js test9.js test10.js test11.js test12.js test13.js test14.js test15.js test16.js test17.js test18.js test19.js test20.js test21.js test-hall-where.js test-booth-files.js test22.js test23.js test24.js test25.js test26.js test27.js test28.js test29.js test30.js)
 failed=0
 for t in "${tests[@]}"; do
   # test5/test6/test7 need the service worker (offline app, push, Android share menu). In WebKit, Playwright cannot pass
