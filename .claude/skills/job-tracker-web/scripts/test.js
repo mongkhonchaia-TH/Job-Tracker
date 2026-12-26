@@ -363,8 +363,6 @@ function makePngBuffer() {
     // re-aim each frame until the card stops moving, like a person scrolling to it
     const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const el = document.querySelector('[data-ticket-chat-id="job_scroll_29"]');
-    // a computer shows one job at a time: picking it in the left list is how it comes on screen
-    if (isDeskLayout()) { openDeskJob('job_scroll_29'); await frame(); await frame(); return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight }; }
     for (let i = 0; i < 10; i++) {
       const before = el.getBoundingClientRect().top;
       el.scrollIntoView({ behavior: 'instant', block: 'center' });

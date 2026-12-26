@@ -131,9 +131,11 @@ function seed(mock) {
   record('team: photo still on its way = not read, then read', !early.includes('ช่างเอก') && await lineHas(A, 'team', 'ช่างเอก'), early);
 
   // ---------- job chat ----------
+  // someone sits at the computer (mouse used just now) and looks at the end of the list / at one job
+  const lookAt = (page, id) => page.evaluate((id) => { deviceUsedAt = performance.now(); if (isChatExpanded) toggleLineChat(false); if (id) (document.querySelector(`[data-job-card="${id}"] [data-rdline]`) || document.querySelector(`[data-job-card="${id}"]`)).scrollIntoView({ block: 'center', behavior: 'instant' }); else scrollTo({ top: 0, behavior: 'instant' }); }, id);
   await Promise.all([A, B, C].map(p => p.evaluate(() => toggleLineChat(false))));
-  await A.evaluate(() => openDeskJob('j8'));
-  await C.evaluate(() => openDeskJob('j1'));
+  await lookAt(A, 'j8');
+  await lookAt(C, null);
   await B.evaluate(() => window.scrollTo(0, 0));
   await note(A, 'j8', 'ลูกค้ารอที่บูธ');
   await until(B, () => (jobs.find(j => j.id === 'j8').notes || []).length === 1);
@@ -147,11 +149,11 @@ function seed(mock) {
   record('job: covered by a popup = not read', (await line(A, 'j8')) === 'ยังไม่มีใครอ่าน', await line(A, 'j8'));
   await B.evaluate(() => closeModal('settingsModal'));
   record('job: on screen = read, by name', await lineHas(A, 'j8', 'ช่างเอก'), await line(A, 'j8'));
-  record('job: other computer has another job open = not a reader', !(await line(A, 'j8')).includes('ช่างอาร์ม'));
+  record('job: a computer that shows other jobs (this one is further down) = not a reader', !(await line(A, 'j8')).includes('ช่างอาร์ม'));
   record('phone card shows the line only, not a count on every message', await B.evaluate(() => [...document.querySelectorAll('#jobsList .jt-rd-n')].every(e => getComputedStyle(e).display === 'none')));
   // reads never rebuild a card (typing and scrolling stay)
   await A.evaluate(() => { const c = document.querySelector('[data-job-card="j8"]'); c.__keep = 1; const i = document.getElementById('noteInput_j8'); i.focus(); i.value = 'กำลังพิมพ์'; });
-  await C.evaluate(() => openDeskJob('j8'));
+  await lookAt(C, 'j8');
   await lineHas(A, 'j8', 'ช่างอาร์ม');
   record('job: a new reader updates the line without rebuilding the card', await A.evaluate(() => document.querySelector('[data-job-card="j8"]').__keep === 1 && document.activeElement.id === 'noteInput_j8' && document.getElementById('noteInput_j8').value === 'กำลังพิมพ์'), await line(A, 'j8'));
   // the line looks the same after the card is rebuilt by an unrelated change
@@ -160,13 +162,13 @@ function seed(mock) {
   record('job: line survives a rebuilt card', (await line(A, 'j8')).includes('ช่างเอก'), await line(A, 'j8'));
   await note(A, 'j8', 'ข้อความสอง');
   await lineHas(A, 'j8', 'ช่างเอก');
-  record('job: per-message count on the computer', await until(A, () => { const n = [...document.querySelectorAll('[data-job-card="j8"] .jt-rd-n')]; return n.length === 2 && n.every(e => e.textContent === 'อ่านแล้ว 2' && getComputedStyle(e).display !== 'none'); }));
+  record('job: the second message is read too; the computer shows the line only, like a phone', await until(A, () => [...document.querySelectorAll('[data-job-card="j8"] .jt-rd-n')].length === 2 && [...document.querySelectorAll('[data-job-card="j8"] .jt-rd-n')].every(e => e.textContent === 'อ่านแล้ว 2' && getComputedStyle(e).display === 'none')));
 
   // ---------- kept in the database ----------
   await until(A, () => pendingReads.size === 0);
   await A.reload();
   await until(A, () => document.querySelectorAll('#jobsList > [data-job-card]').length === 8);
-  await A.evaluate(() => openDeskJob('j8'));
+  await lookAt(A, 'j8');
   record('after a reload the readers are still there', await lineHas(A, 'j8', 'ช่างเอก') && await lineHas(A, 'j8', 'ช่างอาร์ม'), await line(A, 'j8'));
   const hi = mock.db.chat_reads.get('j8|ช่างเอก').upto;
   await B.evaluate(() => sb.rpc('mark_chat_reads', { p_name: 'ช่างเอก', p_role: 'Electrical', p_reads: { j8: 1 } }));
@@ -174,10 +176,12 @@ function seed(mock) {
   record('an old device cannot take a read back', mock.db.chat_reads.get('j8|ช่างเอก').upto === hi && (await line(A, 'j8')).includes('ช่างเอก'));
 
   // offline reader: reported once the network is back
-  await C.evaluate(() => openDeskJob('j1'));
+  await lookAt(C, null);
   await C.context().setOffline(true);
   await wait(300);
-  await C.evaluate(() => { const j = jobs.find(x => x.id === 'j2'); j.notes = [{ sender: 'ปอน', role: 'กลุ่ม Counter', avatar: '', text: 'ออฟไลน์', time: '10:00' }]; j.updatedAt = Date.now(); scheduleRenderJobs(true); openDeskJob('j2'); });
+  await C.evaluate(() => { const j = jobs.find(x => x.id === 'j2'); j.notes = [{ sender: 'ปอน', role: 'กลุ่ม Counter', avatar: '', text: 'ออฟไลน์', time: '10:00' }]; j.updatedAt = Date.now(); scheduleRenderJobs(true); });
+  await wait(300);
+  await lookAt(C, 'j2');
   await until(C, () => myReadUpto('j2') === 1);
   await wait(1800);
   const during = mock.db.chat_reads.has('j2|ช่างอาร์ม');
@@ -197,7 +201,7 @@ function seed(mock) {
 
   // same person on two devices counts once
   const B2 = await open('B2', 'ช่างเอก', 'Electrical');
-  await B2.evaluate(() => { toggleLineChat(false); openDeskJob('j8'); });
+  await lookAt(B2, 'j8');
   await wait(2000);
   record('one person on two devices is one reader', await until(A, () => [...document.querySelectorAll('[data-job-card="j8"] .jt-rd-n')].every(e => e.textContent === 'อ่านแล้ว 2')) && await B2.evaluate(() => myReadUpto('j8') === 2));
   record('names are escaped', await A.evaluate(() => { applyChatReads('<img src=x onerror=window.__x=1>', 'x', { j8: 2 }, Date.now()); return new Promise(r => setTimeout(() => r(!window.__x && !document.querySelector('[data-rdline] img[src="x"]')), 400)); }));

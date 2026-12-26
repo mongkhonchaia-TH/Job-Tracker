@@ -72,7 +72,7 @@ const top = async (p) => { await p.evaluate(() => scrollTo(0, 0)); await sleep(5
       const row = (n) => E.locator('#closeUsedList [data-used-row]').nth(n);
       await shot(E, 'close-photo', { win: '#closeJobModal > div', quick: '#closeJobModal button:has-text("ติดตั้งและทดสอบไฟปกติ")', row: row(0), brk: row(1), chips: '#closeUsedChips', none: 'label:has(#closeUsedNone)', cam: '#closeJobModal label:has-text("ถ่ายรูปหน้างาน")', pick: '#closeJobModal label:has-text("เลือกรูปจากเครื่อง")', pics: '#closeJobModal div:has(> label:has-text("ถ่ายรูปหน้างาน"))', prev: '#closeImagePreview', ok: '#closeJobModal button:has-text("ยืนยันปิดงานทันที")' });
     },
-    async desk() { const K = await W.device(b, W.makeWorld(P), 'K', { desk: true, width: 1366, height: 768, scale: 2 }); await W.login(K, 'nun'); await sleep(1500); await K.evaluate(() => { const p = document.getElementById('pushBanner'); if (p) p.style.display = 'none'; }); await shot(K, 'desk', { new: 'button:visible:has-text("ส่งใบงานใหม่")', search: '#searchInput' }); }
+    async desk() { const K = await W.device(b, W.makeWorld(P), 'K', { desk: true, width: 1440, height: 900, scale: 2 }); await W.login(K, 'nun'); await sleep(1500); await K.evaluate(() => { const p = document.getElementById('pushBanner'); if (p) p.style.display = 'none'; }); await shot(K, 'desk', { send: '#submitJobBtn', chat: '#mobileTabBar [data-tabfx="chat"]', search: '#searchInput' }); }
   };
   const go = only ? [only] : Object.keys(sets); for (const k of go) await sets[k]();
   const f = path.join(OUT, 'rects.json'), old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {}; fs.writeFileSync(f, JSON.stringify({ ...old, ...rects })); console.log('errors:', W.errors.join(' | ') || 'none'); await b.close();

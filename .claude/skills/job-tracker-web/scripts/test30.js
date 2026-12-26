@@ -1,5 +1,5 @@
-// Computer page in the same night look as phones (1280 px and up): dark panels and popups, every text readable against the
-// pixels really behind it, late frame, long booth names, background light that rests by itself, phone <-> computer width,
+// Computer page in the same look as phones (1280 px and up): dark cards and popups, every text readable against the
+// pixels really behind it, late job, long booth names, background light that rests by itself, phone <-> computer width,
 // loading and empty pages. The layout and what the buttons do are checked in test20.js. In-memory Supabase only.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -47,12 +47,15 @@ async function lookOnce(page, root) {
     const out = [];
     const add = (el, r, s, cs) => {
       if (r.width < 3 || r.height < 5 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return;
+      const menu = document.getElementById('mobileTabBar'), low = !el.closest('#mobileTabBar, #lineChatWidget, .fixed') && getComputedStyle(menu).display !== 'none' ? menu.firstElementChild.getBoundingClientRect().top - 24 : innerHeight;
+      if (r.bottom > low) return; // the page fades out behind the bottom menu
+      if (el.closest('.ph-chat.is-empty .jt-note-head')) return; // heading for screen readers only
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!hit || !(hit === el || el.contains(hit) || hit.contains(el))) return;
       let o = 1;
       for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity;
       const c = (cs.color.match(/[\d.]+/g) || []).map(Number);
-      out.push({ s: s.replace(/\s+/g, ' ').slice(0, 26), c, a: (c[3] ?? 1) * o, fs: parseFloat(cs.fontSize), fw: +cs.fontWeight, r: [r.left, r.top, r.width, r.height] });
+      out.push({ s: s.replace(/\s+/g, ' ').slice(0, 26), c, a: (c[3] ?? 1) * o, fs: parseFloat(cs.fontSize), fw: +cs.fontWeight, r: parseFloat(cs.fontSize) < 40 ? [r.left, r.top, r.width, r.height] : [r.left, r.top + r.height * .2, r.width, r.height * .6] }); // big letters: their line box reaches over the label above
     };
     for (const box of document.querySelectorAll(root)) {
       const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
@@ -61,6 +64,7 @@ async function lookOnce(page, root) {
         if (!/[\p{L}\p{N}]/u.test(s) || el.closest('svg, option, .sr-only, [aria-hidden="true"], :disabled')) continue;
         const cs = getComputedStyle(el);
         if (cs.visibility === 'hidden' || cs.clipPath !== 'none') continue;
+        if (/text/.test(cs.webkitBackgroundClip || cs.backgroundClip)) continue; // letters painted with a gradient: checked by eye
         const g = document.createRange(); g.selectNodeContents(t);
         add(el, g.getBoundingClientRect(), s, cs);
       }
@@ -106,7 +110,7 @@ const say = (r) => J({ ...r, bad: r.bad.slice(0, 8) });
   const browser = await chromium.launch();
   const errors = [];
   helper = await (await browser.newContext()).newPage();
-  async function open(tag, name, role, opts = {}, m = mock, ready = '#deskIndexList .di-row[data-di="late"]') {
+  async function open(tag, name, role, opts = {}, m = mock, ready = '#jobsList.is-wall > [data-job-card="late"]') {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', ...opts });
     await m.attach(ctx, tag);
     await ctx.addInitScript(() => {
@@ -127,7 +131,7 @@ const say = (r) => J({ ...r, bad: r.bad.slice(0, 8) });
   }
   const quiet = (page) => page.evaluate(() => { for (let i = 0; i < 30; i++) { const b = document.querySelector('#persistentAlertModal:not(.hidden) button'); if (!b) break; b.click(); } document.getElementById('toastContainer').innerHTML = ''; });
   const draws = (page, ms) => page.evaluate((ms) => { const n = window.__draws; return new Promise(r => setTimeout(() => r(window.__draws - n), ms)); }, ms);
-  const show = async (page, id) => { await page.evaluate((id) => openDeskJob(id), id); await wait(650); };
+  const show = async (page, id) => { await page.evaluate((id) => document.querySelector(`#jobsList > [data-job-card="${id}"]`).scrollIntoView({ block: 'center', behavior: 'instant' }), id); await wait(500); };
 
   const [A, C] = await Promise.all([open('A', 'ช่างหนุ่ม', 'Electrical'), open('C', 'มายด์', 'กลุ่ม Counter')]);
   const lightAtStart = await until(A, () => window.__draws > 0, null, 5000);
@@ -136,62 +140,60 @@ const say = (r) => J({ ...r, bad: r.bad.slice(0, 8) });
   await Promise.all([quiet(A), quiet(C)]);
 
   // ---------- 1) the page ----------
-  const base = await A.evaluate(() => { const c = document.querySelector('#appScreen > .ph-light'), s = c && getComputedStyle(c); return { body: getComputedStyle(document.body).backgroundColor, light: s && s.display, gl: document.documentElement.classList.contains('ph-gl'), w: c && Math.round(c.getBoundingClientRect().width), W: innerWidth, side: document.documentElement.scrollWidth - innerWidth }; });
+  const base = await A.evaluate(() => { const c = document.querySelector('#appScreen > .ph-light'), s = c && getComputedStyle(c); return { body: getComputedStyle(document.body).backgroundColor, light: s && s.display, gl: document.documentElement.classList.contains('ph-gl'), w: c && Math.round(c.getBoundingClientRect().width), W: Math.round(document.body.getBoundingClientRect().width), side: document.documentElement.scrollWidth - innerWidth }; });
   record('night background with the light over the whole screen, nothing scrolls sideways', base.body === 'rgb(5, 7, 12)' && (!base.gl || (base.light === 'block' && base.w === base.W)) && base.side <= 0, J(base));
   const names = { late: 'late', wait: 'waiting', doing: 'in progress', appt: 'appointment without a booth', done: 'closed', off: 'cancelled' };
   for (const id of Object.keys(names)) {
     await show(A, id);
-    const r = await look(A, '#deskNav, #appScreen');
+    const r = await look(A, '#appScreen, #mobileTabBar');
     record(`Electrical, ${names[id]} job open: dark, every text readable`, good(r, 30), say(r));
   }
   await show(C, 'late');
-  const rc = await look(C, '#deskNav, #appScreen');
+  const rc = await look(C, '#appScreen, #mobileTabBar');
   record('Counter, late job open: dark, every text readable', good(rc, 30), say(rc));
-  await C.evaluate(() => selectCategory('งานเร่งด่วน'));
+  await C.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); selectCategory('งานเร่งด่วน'); });
   await wait(500);
   const rf = await look(C, '#appScreen');
   record('a chosen filter is readable', good(rf, 20), say(rf));
   await C.evaluate(() => selectCategory('งานทั้งหมด'));
 
-  const late = await A.evaluate(async () => {
-    openDeskJob('late'); await new Promise(r => setTimeout(r, 500));
+  await A.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await wait(500);
+  const top = await look(A, '#appHero, #phAsk, #mobileTabBar');
+  record('header, search, filters and the bottom menu: readable', good(top, 14), say(top));
+  const late = await A.evaluate(() => {
     const orange = (c) => { const m = (c.match(/[\d.]+/g) || []).map(Number); return m[0] > 200 && m[1] < 140 && m[2] < 110; };
-    const card = document.querySelector('#jobsList > .is-open > .glass-ticket-card'), s = getComputedStyle(card);
-    const shadows = getComputedStyle(card.parentElement, '::before').boxShadow.split(/,(?![^(]*\))/).map(x => x.trim());
-    return { frame: orange(s.borderTopColor), inside: shadows.length > 0 && shadows.every(x => /inset/.test(x)), row: getComputedStyle(document.querySelector('.di-row[data-di="late"]')).backgroundImage.includes('repeating-linear-gradient') };
+    const card = document.querySelector('#jobsList > [data-job-card="late"] > .ph-card'), tag = card.querySelector('.jt-st-late');
+    return { hot: card.classList.contains('is-hot'), lamp: orange(getComputedStyle(card.querySelector('.ph-lamp')).backgroundColor), tag: !!tag && tag.offsetWidth > 0 && tag.textContent };
   });
-  record('late job: orange frame that the card does not cut off, striped mark on its row', late.frame && late.inside && late.row, J(late));
+  record('late job: orange light on its card and the "late" mark', late.hot && late.lamp && /ล่าช้า/.test(late.tag), J(late));
 
   // every kind of button answers the mouse, and stays readable while it does
-  await A.evaluate(() => openDeskJob('doing'));
-  await C.evaluate(() => openDeskJob('wait'));
-  await wait(600);
   const answers = async (page, sel) => {
     const el = page.locator(sel).filter({ visible: true }).first(), css = () => el.evaluate(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.backgroundImage, s.borderColor].join(); });
     if (!await el.count()) return `${sel}: missing`;
+    await el.scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy({ top: 140, behavior: 'instant' }));
     await page.mouse.move(3, 3); await wait(300);
     const a = await css(); await el.hover(); await wait(350);
     if (a === await css()) return `${sel}: no answer`;
     const r = await look(page, sel);
     return r.bad.length ? `${sel}: ${r.bad}` : '';
   };
-  const [ha, hc] = await Promise.all([[A, ['[onclick^="openCloseJob"]', '.dm-read .is-late.is-on', '.dinf-tiles button', '.di-row:not(.is-sel)']], [C, ['#jobsList > .is-open .jt-act.bg-tint-600', '#jobsList > .is-open .jt-act.text-rose-600', '#appHero .jt-hbtn.is-danger', '#appHero .jt-hbtn.is-primary', '.fk-ty .glass-category-tile']]].map(async ([page, list]) => { const out = []; for (const s of list) out.push(await answers(page, s)); await page.mouse.move(3, 3); return out.filter(Boolean); }));
+  const [ha, hc] = await Promise.all([[A, ['.glass-category-tile:not(.is-active)', '#phTools button', '#onlineUsersList > button', '.ph-b.is-blue', '.ph-b.is-green', '.ph-b.is-line', '.ph-bar .jt-icon-btn']], [C, ['#appHero .jt-hbtn.is-danger', '#categoryPillsContainer button:not(.is-sel)', '.ph-b.is-white', '.ph-b.is-red', '.ph-b.is-line']]].map(async ([page, list]) => { const out = []; for (const s of list) out.push(await answers(page, s)); await page.mouse.move(3, 3); return out.filter(Boolean); }));
   record('the mouse on every kind of button: it answers and stays readable', !ha.length && !hc.length, J([...ha, ...hc]));
-  await A.evaluate(() => openDeskJob('late'));
-  await C.evaluate(() => openDeskJob('late'));
-  await wait(400);
+  await Promise.all([A, C].map(p => p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))));
+  await wait(300);
 
   // ---------- 2) form, chat, popups ----------
   await C.setViewportSize({ width: 1440, height: 1200 });
   await A.setViewportSize({ width: 1440, height: 1200 });
-  await C.evaluate(() => { openDeskComposer(); setJobMode('photo'); [...document.querySelectorAll('#categoryPillsContainer button')].find(b => b.textContent.includes('งานนัดหมาย')).click(); });
+  await C.evaluate(() => { setJobMode('photo'); [...document.querySelectorAll('#categoryPillsContainer button')].find(b => b.textContent.includes('งานนัดหมาย')).click(); });
   await wait(700);
   const rn = await look(C, '#createJobSection');
   record('new-job form: dark, every text readable', good(rn, 8), say(rn));
   const hovered = async (page, sel) => { await page.locator(sel).first().hover(); await wait(300); return page.locator(sel).first().evaluate(e => { const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number); return Math.round((m[0] + m[1] + m[2]) / 3 * (m[3] ?? 1)); }); };
   await C.evaluate(() => setJobMode('text'));
   const hp = await hovered(C, '#pasteLineBtn');
-  await C.evaluate(() => closeDeskComposer());
   async function popup(page, id, open, texts = 3) {
     await page.evaluate(open);
     const shown = await until(page, (id) => !document.getElementById(id).classList.contains('hidden'), id, 3000);
@@ -237,36 +239,18 @@ const say = (r) => J({ ...r, bad: r.bad.slice(0, 8) });
 
   // ---------- 2b) states that are easy to forget on a dark page ----------
   const light1 = (page, sel, prop) => page.evaluate(([sel, prop]) => { const m = getComputedStyle(document.querySelector(sel))[prop].match(/[\d.]+/g).map(Number); return Math.round((m[0] + m[1] + m[2]) / 3 * (m[3] ?? 1)); }, [sel, prop]);
-  // the details of a long job scroll under the booth number, not over it
-  await A.setViewportSize({ width: 1366, height: 600 });
-  await A.evaluate(() => openDeskJob('late'));
-  await wait(900);
-  await quiet(A);
-  const headPic = async () => { const r = await A.evaluate(() => { const b = document.querySelector('#jobsList > .is-open > .glass-ticket-card > .items-start.gap-3').getBoundingClientRect(); return { x: b.x + 2, y: b.y + 2, width: b.width - 4, height: b.height - 6 }; }); return (await A.screenshot({ clip: r, scale: 'css', animations: 'disabled' })).toString('base64'); };
-  const top0 = await headPic();
-  const scrolled = await A.evaluate(() => { const c = document.querySelector('#jobsList > .is-open > .glass-ticket-card'); c.scrollTop = 70; return c.scrollTop; });
-  await wait(250);
-  const top1 = await headPic();
-  const moved = await helper.evaluate(async (two) => {
-    const [a, b] = await Promise.all(two.map(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; }));
-    let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 60) n++;
-    return Math.round(n / (a.length / 4) * 10000) / 100;
-  }, [top0, top1]);
-  record('a long job scrolled down: nothing shows through the booth number and title', scrolled >= 40 && moved < 0.3, J({ scrolled, percentChanged: moved }));
-  await A.setViewportSize({ width: 1440, height: 1200 });
-
   // no signal, a booth the page is not sure about
   await A.evaluate(() => updateLiveBadge('offline'));
   await wait(300);
   const ro = await look(A, '#liveBadge');
   await A.evaluate(() => updateLiveBadge('live'));
-  await A.evaluate(() => { window.__find = draws.find; window.__list = draws.list; draws.list = new Map([['M01', [{ k: 'install', p: [['x']] }]]]); draws.find = () => ({ names: ['M01'], sure: false, from: 'text' }); draws.seen.clear(); const j = jobs.find(x => x.id === 'wait'); document.querySelector('#jobsList > .is-open > .glass-ticket-card > p.whitespace-pre-line').insertAdjacentHTML('afterend', jobDrawHtml(j)); draws.find = window.__find; draws.list = window.__list; draws.seen.clear(); });
+  await A.evaluate(() => { window.__find = draws.find; window.__list = draws.list; draws.list = new Map([['M01', [{ k: 'install', p: [['x']] }]]]); draws.find = () => ({ names: ['M01'], sure: false, from: 'text' }); draws.seen.clear(); const j = jobs.find(x => x.id === 'wait'); document.querySelector('#jobsList > [data-job-card="wait"] .ph-what').insertAdjacentHTML('afterend', jobDrawHtml(j)); draws.find = window.__find; draws.list = window.__list; draws.seen.clear(); });
+  await show(A, 'wait');
+  const rg = await look(A, '#jobsList > [data-job-card="wait"] .jt-draw');
+  await A.locator('#jobsList > [data-job-card="wait"] .jt-draw').hover();
   await wait(300);
-  const rg = await look(A, '#jobsList > .is-open .jt-draw');
-  await A.locator('#jobsList > .is-open .jt-draw').hover();
-  await wait(300);
-  const rgh = await look(A, '#jobsList > .is-open .jt-draw');
-  await A.evaluate(() => document.querySelector('#jobsList > .is-open .jt-draw').remove());
+  const rgh = await look(A, '#jobsList > [data-job-card="wait"] .jt-draw');
+  await A.evaluate(() => document.querySelector('#jobsList > [data-job-card="wait"] .jt-draw').remove());
   record('"offline" badge, and the drawing button when the booth is a guess (also under the mouse): readable', good(ro, 1) && good(rg, 3) && good(rgh, 3), J([ro.bad, rg.bad, rgh.bad, ro.texts, rg.texts]));
 
   // under the mouse: a row of the summary table, the button that clears the search, a sticker
@@ -291,28 +275,28 @@ const say = (r) => J({ ...r, bad: r.bad.slice(0, 8) });
   await A.evaluate(() => { toggleStickerTray(false); toggleLineChat(false); });
   record('under the mouse: summary row readable, clear-search ✕ light, sticker tile dark', good(rsu, 8) && clear > 150 && tile < 90, J({ row: rsu.bad.slice(0, 4), clear, tile }));
 
-  // a new job slides into the list without a white flash; names of 5 letters stay on one line
+  // a new job comes into the list without a white flash; names of 5 letters stay on one line
   await wait(400);
   const fresh = await A.evaluate(async () => {
     const add = (id, booth) => jobs.push({ ...jobs.find(j => j.id === 'wait'), id, booth, createdAt: Date.now(), updatedAt: Date.now() });
     add('new1', 'STAGE'); add('new2', 'LOBBY'); renderJobs();
     await new Promise(r => setTimeout(r, 120));
-    const rows = ['new1', 'new2'].map(id => document.querySelector(`.di-row[data-di="${id}"]`));
-    const flash = rows.flatMap(r => r ? r.getAnimations().flatMap(a => a.effect.getKeyframes()) : []).map(k => k.backgroundColor).filter(Boolean).map(c => { const m = c.match(/[\d.]+/g).map(Number); return Math.round((m[0] + m[1] + m[2]) / 3 * (m[3] ?? 1)); });
-    const lines = rows.map(r => { const t = r && r.querySelector('.di-av').firstChild, g = document.createRange(); if (!t) return 9; g.selectNodeContents(t); return new Set([...g.getClientRects()].map(b => Math.round(b.top))).size; });
+    const cards = ['new1', 'new2'].map(id => document.querySelector(`#jobsList > [data-job-card="${id}"]`));
+    const frames = cards.flatMap(c => c ? c.getAnimations({ subtree: true }).flatMap(a => a.effect.getKeyframes()) : []);
+    const flash = frames.map(k => k.backgroundColor).filter(Boolean).map(c => { const m = c.match(/[\d.]+/g).map(Number); return Math.round((m[0] + m[1] + m[2]) / 3 * (m[3] ?? 1)); });
+    const lines = cards.map(c => { const t = c && c.querySelector('.jt-booth-num').firstChild, g = document.createRange(); if (!t) return 9; g.selectNodeContents(t); return new Set([...g.getClientRects()].map(b => Math.round(b.top))).size; });
     jobs = jobs.filter(j => !/^new/.test(j.id)); renderJobs();
-    return { flash: [...new Set(flash)], lines };
+    return { frames: frames.length, flash: [...new Set(flash)], lines };
   });
-  record('a new job in the list: no white flash, a 5-letter booth stays on one line', fresh.flash.length > 0 && Math.max(...fresh.flash) < 90 && fresh.lines.every(n => n === 1), J(fresh));
+  record('a new job in the list: it moves in without a white flash, a 5-letter booth stays on one line', fresh.frames > 0 && fresh.flash.every(v => v < 90) && fresh.lines.every(n => n === 1), J(fresh));
 
   // the date of an appointment is not cut off
-  await C.evaluate(() => { openDeskComposer(); [...document.querySelectorAll('#categoryPillsContainer button')].find(b => b.textContent.includes('งานนัดหมาย')).click(); });
+  await C.evaluate(() => { [...document.querySelectorAll('#categoryPillsContainer button')].find(b => b.textContent.includes('งานนัดหมาย')).click(); });
   await wait(700);
   const dates = await C.evaluate(() => [...document.querySelectorAll('#createJobSection input[type=date], #createJobSection input[type=time]')].map(e => {
     const s = getComputedStyle(e), c = document.createElement('canvas').getContext('2d'); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
     return { type: e.type, room: Math.round(e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)), need: Math.round(c.measureText(e.type === 'date' ? '28/12/2026' : '00:00 AM').width + 26) };
   }));
-  await C.evaluate(() => closeDeskComposer());
   record('appointment form: the whole date and time fit', dates.length === 2 && dates.every(d => d.room >= d.need), J(dates));
 
   // ---------- 3) long booth names on a small screen ----------
@@ -321,16 +305,16 @@ const say = (r) => J({ ...r, bad: r.bad.slice(0, 8) });
   for (const booth of ['A1', 'C08.1', 'H25,H26', 'C08.1 TOYOTA', 'REGISTRATION ZONE B']) {
     long.push(await A.evaluate(async (booth) => {
       const j = jobs.find(j => j.id === 'wait'), keep = j.booth;
-      j.booth = booth; renderJobs(); openDeskJob('wait');
+      j.booth = booth; renderJobs();
       await new Promise(r => setTimeout(r, 500));
-      const card = document.querySelector('#jobsList > .is-open > .glass-ticket-card').getBoundingClientRect(), box = document.querySelector('#jobsList > .is-open [data-booth-history]'), num = box.querySelector('.jt-booth-num');
-      const input = document.querySelector('#jobsList > .is-open .jt-note-bar input[type=text]').getBoundingClientRect();
-      const r = { booth, size: Math.round(parseFloat(getComputedStyle(num).fontSize)), wide: Math.round(box.getBoundingClientRect().width), over: num.scrollWidth - num.clientWidth, input: Math.round(card.bottom - input.bottom) };
+      const card = document.querySelector('#jobsList > [data-job-card="wait"] > .ph-card'), num = card.querySelector('.jt-booth-num'), side = card.querySelector('.ph-side').getBoundingClientRect(), edge = card.getBoundingClientRect();
+      const g = document.createRange(); g.selectNodeContents(num); const n = g.getBoundingClientRect();
+      const r = { booth, size: Math.round(parseFloat(getComputedStyle(num).fontSize)), lines: new Set([...g.getClientRects()].map(b => Math.round(b.top))).size, room: Math.round((n.top < side.bottom - 2 && n.bottom > side.top + 2 ? side.left : edge.right) - n.right) };
       j.booth = keep; renderJobs();
       return r;
     }, booth));
   }
-  record('booth number: big when short, smaller when long, never wider than its place, the message box stays on the card', long[0].size >= 40 && long[4].size < long[0].size && long.every(x => x.size >= 20 && x.wide <= 245 && x.over <= 1 && x.input > 4), J(long));
+  record('booth number: big when short, smaller when long, on one line and never over the status', long[0].size >= 40 && long[4].size < long[0].size && long.every(x => x.size >= 20 && x.lines === 1 && x.room >= 0), J(long));
 
   // ---------- 4) the light rests (battery, office computers) ----------
   await A.setViewportSize({ width: 1440, height: 900 });
@@ -350,15 +334,14 @@ const say = (r) => J({ ...r, bad: r.bad.slice(0, 8) });
   await wait(400);
   const o1 = await opacity();
   await P.setViewportSize({ width: 1440, height: 900 });
-  await until(P, () => document.querySelector('#deskIndexList .di-row'));
+  await until(P, () => document.querySelector('#jobsList.is-wall'));
   await wait(700);
   await quiet(P);
   await wait(500);
-  const o2 = await opacity(), rp = await look(P, '#deskNav, #appScreen');
-  const desk = await light(C);
-  record('a tablet turned sideways while scrolled down: the light is as strong as on any computer, page readable', o1 < 1 && o2 === desk && desk < 1 && good(rp, 30), J({ o1, o2, desk, ...rp }));
+  const o2 = await opacity(), rp = await look(P, '#appScreen, #mobileTabBar');
+  record('a tablet turned sideways while scrolled down: the light stays dimmed behind the jobs, page readable', o1 < 1 && o2 < 1 && good(rp, 30), J({ o1, o2, ...rp }));
   await P.setViewportSize({ width: 1024, height: 700 });
-  await until(P, () => document.querySelector('#jobsList .ph-card'));
+  await until(P, () => !document.querySelector('#jobsList.is-wall'));
   await P.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await wait(500);
   const o3 = await opacity();
@@ -374,7 +357,7 @@ const say = (r) => J({ ...r, bad: r.bad.slice(0, 8) });
   const empty = createMock({ indexPath });
   const E = await open('E', 'ช่างว่าง', 'Electrical', {}, empty, null);
   await wait(2500);
-  const re = await look(E, '#deskNav, #appScreen');
+  const re = await look(E, '#appScreen, #mobileTabBar');
   record('no jobs yet: dark, every text readable', good(re, 12), say(re));
   await E.evaluate(() => { const box = document.createElement('div'); box.id = 'skelTest'; box.innerHTML = jobSkeletonHtml(); document.getElementById('jobsList').prepend(box); });
   await wait(300);

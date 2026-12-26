@@ -281,7 +281,7 @@ const until = (page, fn, arg = null, timeout = 15000) => page.waitForFunction(fn
   const fl2 = await box(B), free = await B.evaluate(() => getComputedStyle(document.getElementById('lightboxModal')).touchAction);
   record('viewer: two fingers beside a thin photo enlarge it too', fl2.open && fl2.w > fl.w * 2 && free === 'none', J([fl, fl2, free]));
   await B.evaluate(() => closeModal('lightboxModal'));
-  await A.evaluate(() => { if (isDeskLayout()) openDeskJob(jobs.find(j => j.booth === "K7").id); }); await openIt(A);
+  await openIt(A);
   const p0 = await box(A);
   await A.mouse.move((p0.l + p0.r) / 2, (p0.t + p0.b) / 2);
   for (let i = 0; i < 6; i++) await A.mouse.wheel(0, -240);

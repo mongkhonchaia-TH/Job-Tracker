@@ -122,8 +122,7 @@ const statuses = (page, key) => page.evaluate(k => [...document.querySelectorAll
   await A.evaluate(() => { document.getElementById('searchInput').value = ''; scheduleRenderJobs(true); });
   await until(A, () => document.querySelectorAll('#jobsList [data-job-card]').length === 6);
 
-  // booth badge on a job card opens the popup for that booth (a computer shows the picked job only: pick j3 first)
-  await A.evaluate(() => { if (isDeskLayout()) openDeskJob('j3'); });
+  // booth badge on a job card opens the popup for that booth
   await A.click('#jobsList [data-job-card="j3"] [data-booth-history]');
   const badge = await until(A, () => !document.getElementById('boothHistoryModal').classList.contains('hidden') &&
     [...document.querySelectorAll('#boothHistoryList [data-booth-key]')].map(e => e.getAttribute('data-booth-key')).join(',') === 'HA5');
@@ -189,7 +188,6 @@ const statuses = (page, key) => page.evaluate(k => [...document.querySelectorAll
   record('job list search: C081 finds C08.1', await cards() === 'p1,p2', await cards());
   await C.evaluate(() => { document.getElementById('searchInput').value = ''; scheduleRenderJobs(true); });
   await until(C, () => document.querySelectorAll('#jobsList [data-job-card]').length === 10);
-  await C.evaluate(() => { if (isDeskLayout()) openDeskJob('p1'); });
   await C.click('#jobsList [data-job-card="p1"] [data-booth-history]');
   await C.waitForTimeout(250); h = await heads();
   record('tapping the booth on a job: that booth, name with its point', h === 'C08.1:2' && await C.inputValue('#boothHistorySearch') === 'C08.1', h + ' / ' + await C.inputValue('#boothHistorySearch'));

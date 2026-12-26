@@ -92,9 +92,7 @@ Everything else (`slate`, `white`, …) is stock Tailwind.
 | Late (over 30 min) | orange `--late`, `orange-*` |
 | Cancelled / error / destructive | red `rose-*` / `red-*` |
 
-Category colours per job come from `getCategoryColorStyle(job)` / `getBaseCategoryPalette(category)` in the script
-(left rail, badge, card tint). Extend those functions rather than hard-coding colours in a card.
-On phones every card has a filled label with the job type (`.ph-cat`: general = orange outline, urgent = red, extra =
+Every card has a filled label with the job type (`.ph-cat`: general = orange outline, urgent = red, extra =
 cyan, change = blue, appointment = yellow). The filter dots and the picked type in Counter's form use the same colours.
 Staff sort jobs by these colours, so a new look must keep all five.
 
@@ -147,23 +145,15 @@ Rules for new UI:
 - **Motion**: use `jtMotion()` (Motion) or `jtAnim(el, keyframes, opts)` (Web Animations). Both do nothing when
   `prefers-reduced-motion` is set (`JT_REDUCE`). CSS animations need a matching `@media (prefers-reduced-motion: reduce)`
   rule. Decorative animation must not run while lists are first being built (see `queueHeroGlobeStart`).
-- **Site-wide motion** (`jtWatchPopups`, `jtWatchPress`, `jtDeskPill`, `jtSlideIn`):
+- **Site-wide motion** (`jtWatchPopups`, `jtWatchPress`, `jtSlideIn`):
   - Popups (`div.fixed.inset-0[id$="Modal"]`) animate in and out by watching their `hidden` class, so code keeps
     opening and closing them with `classList` or `closeModal()`.
   - While a popup closes, it keeps `hidden` and gets `.jt-closing` for about 0.25 s. It stays visible, clicks pass
     through it, and scripts already treat it as closed.
-  - Buttons and `.di-row` shrink slightly while pressed.
-  - On computers, the left menu's white highlight (`.dn-pill`) slides to the selected button, and the middle column
-    slides in when you switch jobs or open the team chat.
+  - Buttons shrink slightly while pressed.
   - Popup contents flow in piece by piece (`jtStagger`). The send buttons (`button[aria-label="ส่ง"]`) fling
     their arrow up.
-  - Computer list (`renderDeskIndex`):
-    - Changing the filter makes the rows flow in.
-    - A job that arrives after the first 2.5 s slides down with a blue highlight.
-    - A status change pops the row's tag (`jtPop`).
-  - Computer right column (`jtDeskInfoNumbers`): the overview numbers run to their new values and the bar stretches.
   - Unread chat badges pop when the count goes up.
-  - After login, the computer menu and columns stagger in.
   - Hovering lifts buttons slightly and grows the round avatars a little. Online dots send out a soft ripple.
   - All of it is skipped under reduced motion. It never reads the layout of job cards.
 - **Motion everywhere (round 3)**, for phones, iPhones and computers:
@@ -263,8 +253,8 @@ Rules for new UI:
 
 - **Phone first.** Tailwind's `sm:` (640 px) is the main breakpoint. `lg:` and `xl:` are rare.
 - Hand-written media queries in `<head>`: `max-width: 639px` (bottom sheets, chat above the tab bar),
-  `min-width: 640px`, `min-width: 1280px` (team chat becomes a right-hand column), `1280–1599px`, `pointer: coarse`,
-  `print`, `prefers-reduced-motion`.
+  `min-width: 640px`, `min-width: 1280px` (wide screen: jobs in 2-3 columns, see section 8), `pointer: coarse`,
+  `hover: hover`, `print`, `prefers-reduced-motion`.
 - Always respect safe areas: `env(safe-area-inset-bottom)` / `-top` on fixed bars, sheets and toasts.
 - The viewport sets `maximum-scale=1, user-scalable=no`. Don't remove it: it stops iPhone Safari from zooming into
   small text fields.
@@ -272,16 +262,16 @@ Rules for new UI:
   1280 px. `mobile-check.js` (iPhone SE/13, Pixel 7, Galaxy S9+ landscape) must pass, and `desktop-diff.js` must
   list only intended changes.
 
-## 8. Phone look (phones and tablets, up to 1279 px)
+## 8. The work page (one look for every screen)
 
-The work page on phones continues the opening scene ("ฉากเปิดไม่จบ", design 6, chosen by the owner). The computer page
-wears the same night look on its own 3-column layout (see "Computer page" below). The login page keeps its own look and
-must not change with it.
+The work page continues the opening scene ("ฉากเปิดไม่จบ", design 6, chosen by the owner). Phones, tablets and computers
+show the **same page**: same parts, same cards, same words. The owner asked for this ("ทำให้เหมือนกับหน้าเว็บมือถือเลย"), so
+don't build a separate computer version of a part again. A computer (1280 px and up) only arranges it in more columns;
+see "Wide screen" below. The login page keeps its own look and must not change with it.
 
-- **Where**: CSS in `<style id="phoneLook">`. Rules inside `@media (max-width: 1279px)` are for phones and tablets only.
-  Rules outside it are **shared by every screen width**: colours, background, light, loading boxes, new-job form, team
-  chat and all popups. After changing a shared rule, look at both a phone and a computer. JS in the "มือถือ" section
-  (names start with `ph`), plus branches on `isDeskLayout()` in the shared renderers.
+- **Where**: CSS in `<style id="phoneLook">` for every width, then `<style id="wideLook">` for the arrangement on 1280 px
+  and up and for the mouse. After changing a rule in `phoneLook`, look at both a phone and a computer. JS in the "มือถือ"
+  section (names start with `ph`) and `jobWall`.
 - **Tokens**: `--ph-night` page, `--ph-panel` cards and popups, `--ph-text` / `--ph-soft` / `--ph-muted` text,
   `--ph-glass` and `--ph-edge` glass, `--ph-wait` / `--ph-doing` / `--ph-late` / `--ph-done` / `--ph-off` status colours,
   `--ph-grad` the blue-violet headline gradient. Main button blue is `#1D5FE0`, closing/LINE green `#0F8453 → #0A7449`.
@@ -294,7 +284,7 @@ must not change with it.
     the visible page while a phone shows its address bar.
   - `renderHeroToday`: greeting, headline ("เหลืออีก N ใบ"), and the progress line with one dot per open job. Until the
     first load is done it says "กำลังโหลดใบงาน", never "no jobs".
-  - `buildPhoneCardHtml`: the job card (status light `[data-rail]`, big booth number, chat, buttons by role). A late job
+  - `buildJobCardHtml`: the job card (status light `[data-rail]`, big booth number, chat, buttons by role). A late job
     has a red frame and a filled red label, also while someone is working on it. The booth number is fitted to the room
     left beside the status (`cqw` × `phBoothEm`, the width of its letters), 20 px at the smallest; longer ones wrap
     (`.is-long`). The time under the status wraps at 124 px.
@@ -315,21 +305,32 @@ must not change with it.
   - Counter's buttons stay in the order แก้ไข, ตามงาน, ยกเลิก: "ตามงาน" rings phones, so nobody may hit it out of habit.
   - Everything stands still with `prefers-reduced-motion` and on a hidden page (`phCalm()`).
 
-### Computer page (1280 px and up)
+### Wide screen (1280 px and up)
 
-- **Where**: the layout (menu, 3 columns, dial, list rows, job sheet) and the `--dk-*` colours are in the "จอคอม 3 คอลัมน์"
-  block; colours, light and shapes of each part are in `<style id="deskNight">`, which comes last.
-- **Light**: the same `phLight` canvas at half strength. It moves for 6 s when the page opens and then rests; it does not
-  react to jobs or scrolling. `phLight.dim(1)` removes the inline opacity a phone width leaves behind.
-- **Job sheet**: `--lamp` is the status colour glowing in the top-left corner (`--sheet`, plain panel colour without
-  `color-mix`). The sheet's header is sticky and must stay opaque, or a long job's text shows through the booth number.
-  A late job glows inside its frame (`inset` shadows on `.job-slot::before`), because `.job-slot` clips anything outside.
-- **Booth number**: 46 px, smaller for long names. `--n` (number of letters, set in `buildJobCardHtml`) drives the size.
-  Under 860 px of height the sheet is tighter, so the chat box stays as reachable as before.
-- **Mouse**: a computer has hover, so every new button needs a dark `:hover` that comes after its normal rule. Tailwind's
-  `hover:bg-tint-50/100` and `hover:text-slate-900` are made for a light page.
-- **Easy to forget**: states you rarely see (offline badge, a drawing whose booth is a guess, an empty list, a new row
-  sliding in). `test30.js` measures every text against the pixels really behind it, also in these states.
+- **Arrangement** (`#wideLook`): one-row header, centred greeting, search and filters (all visible, no sideways scroll),
+  jobs in 2-3 columns, leaderboard last, the bottom menu as a capsule. Counter's form is a sticky column at the left
+  (`.has-form`, set by `enterApp`); it scrolls inside itself when the window is low. Team chat is a full-height panel at the
+  right: `body.chat-open` moves the page over, and it starts closed until this computer opened it once.
+- **`jobWall`** places the cards (`position: absolute`, `left`/`top`), because CSS grid or columns would move a card to
+  another column whenever one above it grows.
+  - A card keeps its column. A new job goes on top of the shortest column, but never above the card someone is typing in or
+    has the mouse on, or (scrolled down, nothing in use) the card at the top of the screen. With nobody at the computer
+    (`deviceUsedAt`) it simply takes the shortest column, or everything would pile up in the others. Columns are chosen again only when
+    the filter, the search or the number of columns changes.
+  - Heights come from a `ResizeObserver`. With more than 12 new cards, the ones further down use an estimate first
+    (`.is-far`) and are measured 5 at a time, or a slow computer freezes for over a second with 300 jobs.
+  - `hold()` before a change of width keeps the card being read on the same spot. Every jump inside the page must call
+    `settle()` first: it stops the gliding and lets go of that card, or the page is pulled back.
+  - Don't put a CSS `transform` or `transition` on `#jobsList > .job-slot`: cards glide with additive animations.
+- **Light**: the same `phLight`, 18% dimmer, because it lies behind small text there.
+- **Scrollbar**: the page keeps room for it (`html.jt-in`, set by `enterApp`, removed by `handleLogout`), so opening a popup or a
+  short filter does not shift the page. Not on the login page, which must stay centred.
+- **Mouse**: every button needs a visible `:hover` (last block of `#wideLook`). Swiping a card is for touch only, so dragging
+  with the mouse selects text.
+- **Read marks**: an open computer shows several jobs at once and may stand unattended. On 1280 px and up a message counts as
+  read only if the mouse or keyboard was used in the last 2 minutes (`deviceUsedAt`).
+- **Tests**: `test20.js` (same parts and words as the phone, columns, form, chat, keyboard, mouse) and `test30.js` (every text
+  against the pixels really behind it, also in rare states: offline badge, a drawing whose booth is a guess, empty list).
 
 ## 9. Figma → code checklist
 

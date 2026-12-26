@@ -109,6 +109,8 @@
 - Rendering is incremental: job cards are keyed (`buildJobCardHtml` + a content signature), chat messages are keyed
   (`buildChatMessageHtml`); stats use `setHtmlIfChanged`. Re-rendering everything on each event made busy days lag —
   keep updates targeted.
+- On 1280 px and up the cards are placed in 2-3 columns by `jobWall` (after the list is updated, never by reading the layout
+  of every card). See "Wide screen" in `design-system.md` before touching card positions, heights or the width of the page.
 - Device backup: IndexedDB per item via `createLocalBackup` (`jobsBackup`, `chatBackup`), debounced; restored on start
   so the app opens with data even offline.
 - Always escape user text with `escapeHtml`, and pass values into inline handlers with `jsArg`.

@@ -368,16 +368,17 @@ const allSeen = (s) => ['head', 'cap', 'search', 'chips', 'list', 'tab', 'h1'].e
   }
 
   // ---------- 9) phone <-> computer width ----------
-  const place = (page) => page.evaluate(() => { const ids = (s) => { const e = document.querySelector(s), p = e && e.closest('#phAsk, #jobsHead, #phTools, #heroBtnRow'); return p ? p.id : null; }; return { desk: isDeskLayout(), search: ids('#searchInput'), hall: ids('#btnHall3d'), full: ids('#btnFullscreen'), row: [...document.querySelectorAll('#heroBtnRow > button')].map(b => b.textContent.trim().replace(/\d+$/, '').trim()).join('|'), phoneCard: !!document.querySelector('#jobsList .ph-card'), light: getComputedStyle(document.querySelector('.ph-light')).display, bg: getComputedStyle(document.body).backgroundColor, hello: !!document.querySelector('.ph-hello')?.getClientRects().length }; });
+  const place = (page) => page.evaluate(() => { const ids = (s) => { const e = document.querySelector(s), p = e && e.closest('#phAsk, #jobsHead, #phTools, #heroBtnRow'); return p ? p.id : null; }; return { wide: !!document.querySelector('#jobsList.is-wall'), search: ids('#searchInput'), hall: ids('#btnHall3d'), full: ids('#btnFullscreen'), row: [...document.querySelectorAll('#heroBtnRow > button')].map(b => b.textContent.trim().replace(/\d+$/, '').trim()).join('|'), phoneCard: !!document.querySelector('#jobsList .ph-card'), light: getComputedStyle(document.querySelector('.ph-light')).display, bg: getComputedStyle(document.body).backgroundColor, hello: !!document.querySelector('.ph-hello')?.getClientRects().length }; });
   const lightOnPhone = (await place(C)).light;
   await C.setViewportSize({ width: 1440, height: 900 });
-  await until(C, () => !document.querySelector('#jobsList .ph-card'));
-  const w1 = await place(C);
-  record('on a wide screen the computer page is back: search in the list head, buttons in their old order, same night background', w1.desk && w1.search === 'jobsHead' && w1.hall === 'heroBtnRow' && w1.full === 'heroBtnRow' && w1.row === 'ส่งใบงานใหม่|ฮอลล์ 3D|สรุปใบงาน|แชททีม|เสียง / กรอบ|เต็มจอ|รีเซ็ตนับ' && !w1.phoneCard && w1.light === lightOnPhone && w1.bg === 'rgb(5, 7, 12)' && !w1.hello, J(w1));
+  await until(C, () => document.querySelector('#jobsList.is-wall'));
+  await wait(500);
+  const w1 = await place(C), h1 = await hello(C);
+  record('on a wide screen: the same page with the jobs side by side (greeting, search, buttons, cards in the same places)', w1.wide && w1.search === 'phAsk' && w1.hall === 'phTools' && w1.full === 'phTools' && w1.phoneCard && w1.light === lightOnPhone && w1.bg === 'rgb(5, 7, 12)' && w1.hello && h1.head === 'เหลืออีก 1 ใบ', J([w1, h1]));
   await C.setViewportSize({ width: 360, height: 740 });
-  await until(C, () => document.querySelectorAll('#jobsList .ph-card').length === document.querySelectorAll('#jobsList > [data-job-card]').length);
+  await until(C, () => !document.querySelector('#jobsList.is-wall'));
   const w2 = await place(C), w3 = await seen(C), h3 = await hello(C);
-  record('and back on a phone width the phone page returns complete', !w2.desk && w2.search === 'phAsk' && w2.hall === 'phTools' && w2.full === 'phTools' && w2.phoneCard && w2.hello && allSeen(w3) && h3.head === 'เหลืออีก 1 ใบ', J([w2, w3, h3]));
+  record('and back on a phone width the phone page returns complete', !w2.wide && w2.search === 'phAsk' && w2.hall === 'phTools' && w2.full === 'phTools' && w2.phoneCard && w2.hello && allSeen(w3) && h3.head === 'เหลืออีก 1 ใบ', J([w2, w3, h3]));
 
   await C.setViewportSize({ width: 1024, height: 1366 });
   await wait(400);
@@ -385,12 +386,12 @@ const allSeen = (s) => ['head', 'cap', 'search', 'chips', 'list', 'tab', 'h1'].e
   await wait(400);
   const t1 = await fade(C);
   await C.setViewportSize({ width: 1366, height: 1024 });
-  await until(C, () => !document.querySelector('#jobsList .ph-card'));
+  await until(C, () => document.querySelector('#jobsList.is-wall'));
   await C.setViewportSize({ width: 1024, height: 1366 });
-  await until(C, () => document.querySelectorAll('#jobsList .ph-card').length > 0);
+  await until(C, () => !document.querySelector('#jobsList.is-wall'));
   await wait(700);
   const t2 = await fade(C);
-  record('turning a tablet to the computer page and back while scrolled: the greeting is not lost', t1.y > 60 && fadeOk(t1) && fadeOk(t2), J([t1, t2]));
+  record('turning a tablet sideways and back while scrolled: the greeting is not lost', t1.y > 60 && fadeOk(t1) && fadeOk(t2), J([t1, t2]));
   await C.setViewportSize({ width: 360, height: 740 });
 
   // ---------- 10) opening scene -> page, reload, logout ----------

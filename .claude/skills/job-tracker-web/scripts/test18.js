@@ -164,7 +164,10 @@ async function waitFor(page, fn, arg, ms = 5000) {
   await P.waitForTimeout(300);
   s = await look(P);
   record('visitor: stamp and button say "เข้าระบบแล้ว" (not "on shift")', s.leaving.includes('is-stamp') && s.label === 'เข้าระบบแล้ว ✓' && await P.evaluate(() => document.getElementById('badgeStamp').textContent === 'เข้าระบบแล้ว'), JSON.stringify({ l: s.leaving, label: s.label }));
-  const stampBox = await P.evaluate(() => {
+  const stampBox = await P.evaluate(async () => {
+    // the stamp lands from 1.5x its size: measure it once it has landed (a slow machine is still on the way here)
+    const s = document.getElementById('badgeStamp'), until = performance.now() + 900;
+    while (performance.now() < until && s.getAnimations().some(a => a.playState === 'running')) await new Promise(r => requestAnimationFrame(r));
     const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
     const t = r('badgeBackText'), m = r('badgeStamp'), c = (() => { const b = document.querySelector('.jt-bback').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })();
     return { t, m, c, overlap: !(t[3] <= m[1] || m[3] <= t[1] || t[2] <= m[0] || m[2] <= t[0]), inside: m[1] >= c[1] && m[3] <= c[3] };

@@ -22,8 +22,8 @@
 #   test18.js login page with the crew badge: welcome back / switch user / back, group buttons, photo menu, badge swing,
 #             sign-in flip-scan-stamp, logout mid-exit, phones/iPhone SE/computer/keyboard, reduced motion, LINE-only mode
 #   test19.js "new version" banner: shows when a newer page is published, later / reload, fits a phone, no extra requests
-#   test20.js computer work page ("ใบงานบนผังฮอลล์"): header counters, all filters, list rows, team-chat row, search "/",
-#             meter + job panel, empty chat, closed-job stamp (moves only on a live close), phones unchanged
+#   test20.js computer page = the phone page on a wide screen: same parts and words, jobs in 2-3 steady columns, sticky form,
+#             team chat at the right, search "/", keyboard, mouse drag never accepts a job, 120 jobs, phones unchanged
 #   test21.js who has read: team chat + job chat, only when the newest message is really on screen, names sheet, reload,
 #             offline, two devices of one person, database without the table
 #   test-hall-where.js  3D hall: finding a job's booth in the plan from what staff typed (no browser)

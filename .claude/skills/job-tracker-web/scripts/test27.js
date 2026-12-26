@@ -104,8 +104,6 @@ const PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w
     const w = await P.evaluate(() => { const m = 60000, now = 1e12, t = (s, mins) => formatJobElapsedBadge(s, now - mins * m, now).replace(/\u00a0/g, ' ');
       return { soon: t(true, -199), hour: t(true, -120), late: t(true, 45), lateH: t(true, 1288), age: t(false, 59), ageH: t(false, 60), ageHM: t(false, 135), day: t(false, 26 * 60 + 5) }; });
     record('time until the appointment says นาที, not น. (น. means o\'clock)', w.soon === 'อีก 3 ชม. 19 นาที ถึงเวลานัด' && w.hour === 'อีก 2 ชม. ถึงเวลานัด', JSON.stringify([w.soon, w.hour]));
-    const short = await P.evaluate(() => [5, 90, 1288, 3000].map(shortAge).join(' | '));
-    record('computer list: short age without "น."', short === '5 นาที | 1 ชม. | 21 ชม. | 2 วัน', short);
     record('late appointments and old jobs count in hours after 60 minutes', w.late === 'เลยเวลานัด 45 นาที' && w.lateH === 'เลยเวลานัด 21 ชม. 28 นาที' && w.age === '59 นาทีที่แล้ว' && w.ageH === '1 ชม. ที่แล้ว' && w.ageHM === '2 ชม. 15 นาทีที่แล้ว' && w.day === '1 วัน 2 ชม. ที่แล้ว', JSON.stringify(w));
   }
 

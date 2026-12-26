@@ -191,6 +191,7 @@ const until = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, {
   for (let i = 0; i < 12 && await B.locator('#persistentAlertModal:not(.hidden)').count(); i++) { // new-job alerts would cover the popup
     await B.locator('#persistentAlertModal button', { hasText: 'รับทราบ' }).evaluate(b => b.click()); await B.waitForTimeout(400);
   }
+  await until(B, () => !document.getElementById('toastContainer').children.length); // so would the notices of the jobs just closed (4 s each)
   for (const [w, h] of [[320, 640], [390, 844], [1000, 616], [1366, 768]]) {
     await B.setViewportSize({ width: w, height: h });
     const got2 = [];
