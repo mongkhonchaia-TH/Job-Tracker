@@ -1,6 +1,6 @@
 // Unit tests for line-parse.js: reading a job request copied or shared from LINE (no browser needed).
 const path = require('path');
-const { parseLineJob } = require(path.resolve(__dirname, '../../../../line-parse.js'));
+const { parseLineJob, findDate } = require(path.resolve(__dirname, '../../../../line-parse.js'));
 
 const NOW = new Date(2026, 11, 9, 10, 0, 0); // 9 Dec 2026 (พ.ศ. 2569) 10:00 local
 let pass = 0, fail = 0;
@@ -49,6 +49,31 @@ check('date d/m/yy (Buddhist)', 'นัด 12/12/69 เวลา 13:00', { sched
 check('date d/m', 'นัด 15/12 บ่ายสอง', { scheduledDate: '2026-12-15', scheduledTime: '14:00' });
 check('date วันที่ N', 'นัดวันที่ 20 สิบโมง', { scheduledDate: '2026-12-20', scheduledTime: '10:00' });
 check('date Thai month', 'นัด 11 ธ.ค. 69 เวลา 9:00', { scheduledDate: '2026-12-11', scheduledTime: '09:00' });
+// what follows a month is a year only when it can be one (it once read 10:00 as the year 2010)
+check('Thai month, then the time', 'HA11 นัด 11 ธ.ค. 10:00 น.', { scheduledDate: '2026-12-11', scheduledTime: '10:00' });
+check('full Thai month, then the time', 'HA11 นัดวันที่ 11 ธันวาคม 13.30 น.', { scheduledDate: '2026-12-11', scheduledTime: '13:30' });
+check('Thai month, then an hour in words', 'HA11 นัด 11 ธ.ค. 10 โมง', { scheduledDate: '2026-12-11', scheduledTime: '10:00' });
+check('Thai month, then an amount', 'HA11 นัด 11 ธ.ค. 30 จุด', { scheduledDate: '2026-12-11' });
+check('Thai month, full year, time', 'HA11 นัด 11 ธ.ค. 2569 10:00', { scheduledDate: '2026-12-11', scheduledTime: '10:00' });
+for (const m of ['ธ.ค', 'ธค', 'ธค.']) check(`short month without its dots: ${m}`, `HA11 นัด 11 ${m} 10:00`, { scheduledDate: '2026-12-11', scheduledTime: '10:00' });
+check('January written in December', 'HA11 นัด 5 ม.ค. 10:00', { scheduledDate: '2027-01-05' });
+// one sentence at a time, on 20 Jan 2027: what already happened, sizes and booths are not appointment dates
+const JAN20 = new Date(2027, 0, 20, 9);
+for (const [s, want] of [
+  ['ไฟดับตั้งแต่ 10 ม.ค.', ''], ['ไฟเสียตั้งแต่วันที่ 5 ม.ค.', ''], ['ไฟเสียตั้งแต่วันที่ 28 ธ.ค.', ''], ['แจ้งเมื่อวันที่ 3/1', ''], ['แจ้งเมื่อ 3/1/70', ''], ['เสียตั้งแต่วันที่ 10', ''],
+  ['แจ้งเมื่อวันที่ 3 นัดใหม่วันที่ 25', '2027-01-25'], ['เสียตั้งแต่ 10/1 นัดเข้า 25/1', '2027-01-25'], ['เสียตั้งแต่ 10 ม.ค. นัดเข้า 2 ก.พ.', '2027-02-02'], ['เสียตั้งแต่วันที่ 10 เข้าดูวันนี้', '2027-01-20'],
+  ['ใช้ไฟตั้งแต่ 25 ม.ค.', '2027-01-25'], ['ใช้ไฟตั้งแต่วันที่ 25', '2027-01-25'], ['เสียวันที่ 15 เดือนที่แล้ว', ''],
+  ['นัดเดือนหน้าวันที่ 25', '2027-02-25'], ['นัดวันที่ 25 เดือนหน้า', '2027-02-25'], ['นัดวันที่ 25 เดือนนี้', '2027-01-25'], ['นัด 5 ก.พ.นี้', '2027-02-05'], ['นัด 5 กพ 26 จุด', '2027-02-05'],
+  ['ท่อ 1/2 นิ้ว', ''], ['ท่อ EMT 3/4 2 เส้น', ''], ['สายไฟ 2/1.5', ''], ['HB 2/4 ไฟดับ', ''], ['HB2/4 ไฟดับ', ''], ['HA11 2/4 เข้าเช้า', '2027-04-02'], ['ติดจอ LED 25/1', '2027-01-25'],
+  ['HA11 นัดเดินท่อ 25/1 เวลา 10:00', '2027-01-25'], ['นัดเดินท่อวันที่ 25/1', '2027-01-25'], ['นัดเก็บท่อ EMT 25/1 10:00', '2027-01-25'], ['นัดเดินท่อวันที่ 3/4', '2027-04-03'], ['เดินท่อ 3/4 นัด 25/1', '2027-01-25'],
+  ['นัด TV 25/1 10:00', '2027-01-25'], ['นัด AC 25/1', '2027-01-25'], ['นัด DB 25/1', '2027-01-25'], ['นัดเบรกเกอร์ 30 A 25/1 10:00', '2027-01-25'], ['ไฟ 220 V 1/2 นัด 10:00', '2027-02-01'],
+  ['นัด "25/1" 10:00', '2027-01-25'], ['นัด 25/1.10:00', '2027-01-25'], ['นัด 25/1.9:00', '2027-01-25'], ['HB 12/14 ไฟดับ นัด 25/1', '2027-01-25'], ['สาย 2/2.5 นัด 25/1', '2027-01-25'],
+  ['ใช้ไฟตั้งแต่วันที่ 5 เดือนหน้า', '2027-02-05'], ['เสียเดือนที่แล้ววันที่ 25', ''], ['ท่ออ่อน 3/4', ''], ['เปลี่ยนข้องอ 3/4 นัด 25/1', '2027-01-25'], ['นัดเดินท่อเช้า 3/4', '2027-04-03'],
+  ['เข้าตรวจ 5 ก.พ. 26 บูธ', '2027-02-05'], ['เปลี่ยนไฟ 5 ก.พ. 26 หลอด', '2027-02-05'], ['นัด 5 ธ.ค. 27 บูธ A11', '2027-12-05'], ['นัด 20 ก.ค. 26 บูธ A11', '2026-07-20'],
+  ['HA11 นัดเปลี่ยน CB 1/2 เวลา 10:00', '2027-02-01'], ['นัดติดตั้งตู้ DB 1/2', '2027-02-01'], ['ระบบ AV 1/2', '2027-02-01'], ['ทีมงาน PM 1/2 10.00 น.', '2027-02-01'], ['นัดเดินท่อ 1/2 เวลา 10:00', '2027-02-01'], ['นัดเดินท่อ 1/2 นิ้ว เวลา 10:00', ''],
+  ['นัดสิ้นเดือนก่อนวันที่ 31', '2027-01-31']
+]) { const got = findDate(s, JAN20), ok = got === want; ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  date in "${s}"${ok ? '' : `  — got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`); }
+check('a double booth is not a date', 'HB2/4 นัด 10:00', { scheduledDate: '2026-12-09', scheduledTime: '10:00' });
 check('ambiguous hour leaves time empty', 'นัดตอนสามโมง',
   { isAppointment: true, category: 'งานนัดหมาย', scheduledTime: '', timeUnclear: true, scheduledDate: '2026-12-09' });
 check('นัด with no time', 'HA5 นัดลูกค้าหน้างาน', { isAppointment: true, scheduledTime: '', timeUnclear: true });

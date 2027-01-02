@@ -7,7 +7,7 @@
   <meta name="description" content="รับ-ส่ง-ปิดใบงานและแชททีมแบบเรียลไทม์" />
   <meta name="theme-color" content="#05070C" />
   <!-- รุ่นของหน้าเว็บ: สร้างด้วย .claude/skills/job-tracker-web/scripts/stamp-version.sh (ต้องตรงกับ version.txt) -->
-  <meta name="jt-build" content="fa163c3b8767" />
+  <meta name="jt-build" content="5c2844997ecf" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -1408,6 +1408,10 @@
     #chatMessagesBox .jt-bot-card button { min-height: 40px; }
     #chatMessagesBox .jt-bot-card button[class*="FF5A3C"] { background: #C8371C; }
     #lineChatBody .jt-rd { border-color: rgba(255, 255, 255, .1); color: var(--ph-muted); }
+    #lineChatBody .jt-rd-n { color: #A9C9FF; }
+    /* ลิงก์ยาว ๆ ไม่มีเว้นวรรค: ตัดบรรทัดในกล่อง ไม่ล้นขอบจอ */
+    .jt-cb { min-width: 0; overflow-wrap: anywhere; }
+    .jt-cb img { width: 180px; max-width: 100%; }
     #lineChatBody .jt-icon-btn { color: var(--ph-soft); }
     #lineChatBody .jt-icon-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
     #chatInput { min-height: 44px; border: 1px solid var(--ph-edge); border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--ph-text); font-size: 16px; }
@@ -1432,6 +1436,9 @@
     [id$="Modal"] .text-amber-700, [id$="Modal"] .text-amber-800, [id$="Modal"] .text-orange-700 { color: #FFD892; }
     [id$="Modal"] .text-sky-700, [id$="Modal"] .text-sky-800, [id$="Modal"] .text-blue-700, [id$="Modal"] .text-blue-800, [id$="Modal"] .text-tint-600, [id$="Modal"] .text-tint-700 { color: #A9C9FF; }
     [id$="Modal"] .text-purple-700 { color: #D3C2FF; }
+    [id$="Modal"] > .glass-panel { overflow-wrap: break-word; }
+    #summaryContent td { overflow-wrap: anywhere; }
+    #summaryContent .jt-sum-late { border-color: rgba(255, 91, 46, .4); background: rgba(255, 91, 46, .14); color: #FFA585; }
     [id$="Modal"] .text-xs, [id$="Modal"] .text-\[11px\], [id$="Modal"] .text-\[10px\] { font-size: 13.5px; line-height: 1.5; }
     [id$="Modal"] .bg-sky-100, [id$="Modal"] .bg-blue-100 { background-color: rgba(110, 163, 255, .16); }
     [id$="Modal"] .bg-rose-100, [id$="Modal"] .bg-rose-50 { background-color: rgba(255, 91, 70, .15); }
@@ -1596,7 +1603,6 @@
       #lineChatWidget { top: 16px; right: 16px; bottom: 16px; width: 380px; }
       #lineChatWidget.chat-collapsed { display: none; }
       #lineChatBody { flex: 1; height: auto; min-height: 0; }
-      #lineChatWidget .jt-rd-n { color: #A9C9FF; }
       body.chat-open #toastContainer { right: 412px; }
       body.chat-open #appScreen { padding-right: 400px; }
     }
@@ -4233,6 +4239,8 @@
   // เดิมดึงหัวรายการทั้งหมดทุก 12 วินาทีทุกเครื่อง (~100 KB/นาที/เครื่อง) ซึ่งเกินโควต้าดาวน์โหลดฟรี 5 GB/เดือนได้ง่าย
   // ยังดึงเต็มทุก 3 นาทีเผื่อกรณีที่สรุปจับไม่ได้ (เช่น นาฬิกาเครื่องผู้แก้ช้ากว่าเครื่องอื่น)
 
+  let jobsPollSeen = ''; // "จำนวน|แก้ล่าสุด" ของเซิร์ฟเวอร์ ตอนที่ดึงรายการครบครั้งล่าสุด
+
   async function pollJobsIfChanged() {
     if (!sb) return;
     if (Date.now() - lastJobsFullCheckAt < FULL_RECHECK_MS) {
@@ -4244,7 +4252,15 @@
       if (error || !Array.isArray(data) || typeof count !== 'number') return fetchJobs(false, false);
       const serverMaxU = Number(data[0]?.u || 0);
       const localMaxU = jobs.reduce((m, j) => Math.max(m, Number(j.updatedAt || 0)), 0);
-      if (jobs.length === Math.min(count, JOBS_FETCH_LIMIT) && localMaxU === serverMaxU) return;
+      const over = count > JOBS_FETCH_LIMIT;
+      const allHere = over ? jobs.length >= JOBS_FETCH_LIMIT : jobs.length === count;
+      if (allHere && localMaxU === serverMaxU) return;
+      // เกินเพดาน: ใบที่เพิ่งแก้อาจเป็นใบเก่าที่ไม่ได้โหลดมา ดึงครั้งเดียวต่อการแก้หนึ่งครั้ง ไม่ดึงซ้ำทุก 12 วินาที
+      const seen = `${count}|${serverMaxU}`;
+      if (over && allHere && seen === jobsPollSeen) return;
+      jobsPollSeen = '';
+      if (await fetchJobs(false, false)) jobsPollSeen = seen;
+      return;
     }
     return fetchJobs(false, false);
   }
@@ -4255,7 +4271,7 @@
       const { data, count, error } = await sb
         .from('chat_messages')
         .select('id', { count: 'exact' })
-        .order('created_at', { ascending: false })
+        .order('data->>timestamp', { ascending: false, nullsFirst: false })
         .limit(1);
       if (error || !Array.isArray(data) || typeof count !== 'number') return fetchChatMessages(false, false);
       const latestId = data[0]?.id;
@@ -4268,12 +4284,20 @@
   async function fetchJobs(allowEmptyFromDelete = false, forceRender = false) {
     if (!sb || Date.now() < resetLockUntil || isResettingInProgress) return;
     // รอบตรวจ: ดึงแค่หัวรายการ (ไม่มีรูป) แล้วโหลดเต็มเฉพาะใบที่ใหม่หรือเปลี่ยนไป
-    const { data: heads, error } = await sb
+    // คืน true เมื่อได้ครบทุกใบ
+    const headQuery = () => sb
       .from('jobs')
-      .select('id, created_at, u:data->>updatedAt, st:data->>status, ea:data->>editedAt, fu:data->>followUpCount, ab:data->>acceptedBy, ca:data->>createdAt')
-      .order('created_at', { ascending: false })
-      .limit(JOBS_FETCH_LIMIT);
+      .select('id, u:data->>updatedAt, st:data->>status, ea:data->>editedAt, fu:data->>followUpCount, ab:data->>acceptedBy, ca:data->>createdAt');
+    const newestFirst = (q) => q.order('data->>createdAt', { ascending: false, nullsFirst: false }).limit(JOBS_FETCH_LIMIT); // ไม่ใช้คอลัมน์ created_at: ในตารางจริงเป็น 0 ทุกแถว
+    const { data: heads, error } = await newestFirst(headQuery());
     if (error || !Array.isArray(heads)) { markJobsFirstLoadDone(); return; }
+    let complete = true;
+    if (heads.length === JOBS_FETCH_LIMIT) { // ใบเยอะเกินเพดาน: ใบที่ยังไม่ปิดต้องอยู่ครบ แม้เป็นใบเก่า
+      const { data: open, error: openError } = await newestFirst(headQuery().in('data->>status', ['รอรับใบงาน', 'กำลังทำ']));
+      if (openError || !Array.isArray(open)) { complete = false; if (jobsFirstLoadDone) return; }
+      const have = new Set(heads.map(h => h.id));
+      (open || []).forEach(h => { if (!have.has(h.id)) heads.push(h); });
+    }
     lastJobsFullCheckAt = Date.now();
     if (Date.now() < resetLockUntil || isResettingInProgress) return;
 
@@ -4283,13 +4307,16 @@
       .filter(h => {
         const local = localById.get(h.id);
         if (!local || incompleteJobIds.has(h.id)) return true;
-        if (pendingWriteOps.has(h.id)) return false;
-        return jobRevFromHead(h) !== jobRevFromLocal(local);
+        const changed = jobRevFromHead(h) !== jobRevFromLocal(local);
+        if (!pendingWriteOps.has(h.id)) return changed;
+        if (changed) complete = false; // เครื่องนี้กำลังบันทึกใบนี้อยู่: ยังไม่เอาของเซิร์ฟเวอร์มาทับ รอบหน้าดูใหม่
+        return false;
       })
       .map(h => h.id);
 
-    const { rows: fullRows } = await fetchFullRowsByIds('jobs', needIds);
+    const { rows: fullRows, error: rowsError } = await fetchFullRowsByIds('jobs', needIds);
     if (Date.now() < resetLockUntil || isResettingInProgress) return;
+    if (rowsError) complete = false;
 
     // ข้อมูลที่ดึงมาอาจเก่ากว่าที่เครื่องนี้เพิ่งได้รับแบบสดระหว่างรอ: เก็บของใหม่กว่าไว้ ไม่ย้อนกลับ/ไม่ลบ
     const now = Date.now();
@@ -4302,6 +4329,7 @@
         const local = latestById.get(h.id);
         if (fullRows.has(h.id)) {
           const row = { id: h.id, ...fullRows.get(h.id) };
+          if (local && pendingWriteOps.has(h.id)) { complete = false; return local; } // กดอะไรกับใบนี้ระหว่างรอโหลด: สิ่งที่กดต้องอยู่
           if (local && Number(local.updatedAt || 0) > Number(row.updatedAt || 0) && isRecentLiveArrival(recentJobArrivals, h.id, now)) return local;
           incompleteJobIds.delete(h.id);
           return row;
@@ -4311,9 +4339,10 @@
     ].filter(j => !isRecordBeforeReset(j));
 
     const nextFp = computeJobsFingerprint(mapped);
-    if (!forceRender && nextFp === lastJobsFingerprint && mapped.length === jobs.length) {
+    // โหลดใบไหนมาใหม่ต้องใช้เสมอ: ลายนิ้วมือไม่ได้รวมทุกช่อง (เช่น หมายเหตุปิดงาน ลิงก์รูป) ถ้าทิ้งไปจะโหลดใบเดิมซ้ำทุกรอบ
+    if (!forceRender && fullRows.size === 0 && nextFp === lastJobsFingerprint && mapped.length === jobs.length) {
       markJobsFirstLoadDone();
-      return;
+      return complete;
     }
 
     jobs = mapped;
@@ -4323,6 +4352,7 @@
     renderCategoryCards();
     scheduleRenderJobs(true);
     markJobsFirstLoadDone();
+    return complete;
   }
 
   // เก็บรูปโปรไฟล์ไว้ในเครื่อง: รอบตรวจรายชื่อจะดึงแค่ชื่อ/สถานะ ดึงรูปเฉพาะคนที่ยังไม่มีรูปในเครื่อง
@@ -4384,8 +4414,8 @@
     // ข้อความแชทไม่ถูกแก้ไขหลังส่ง: ดึงแค่ id ก่อน แล้วโหลดเต็มเฉพาะข้อความที่เครื่องนี้ยังไม่มี
     const { data: heads, error } = await sb
       .from('chat_messages')
-      .select('id, created_at, ts:data->timestamp')
-      .order('created_at', { ascending: false })
+      .select('id, ts:data->timestamp')
+      .order('data->>timestamp', { ascending: false, nullsFirst: false }) // created_at ในตารางจริงเป็น 0 ทุกแถว
       .limit(CHAT_FETCH_LIMIT);
     if (error || !Array.isArray(heads)) return;
     lastChatFullCheckAt = Date.now();
@@ -6181,42 +6211,10 @@
     }
   }
 
-  function isValidYmd(y, m, d) {
-    const dt = new Date(y, m - 1, d);
-    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
-  }
-
+  // วันที่ในข้อความที่พิมพ์: ใช้ตัวอ่านเดียวกับข้อความจาก LINE (line-parse.js) คำว่า "วันนี้" ไม่นับเป็นการนัด
   function parseThaiDate(text) {
-    const now = new Date();
-    if (/พรุ่งนี้/.test(text)) {
-      const tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      return `${tmr.getFullYear()}-${String(tmr.getMonth() + 1).padStart(2, '0')}-${String(tmr.getDate()).padStart(2, '0')}`;
-    }
-    if (/มะรืน/.test(text)) {
-      const dayAfter = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
-      return `${dayAfter.getFullYear()}-${String(dayAfter.getMonth() + 1).padStart(2, '0')}-${String(dayAfter.getDate()).padStart(2, '0')}`;
-    }
-    const slashMatch = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
-    if (slashMatch) {
-      const dd = slashMatch[1].padStart(2, '0');
-      const mm = slashMatch[2].padStart(2, '0');
-      let yyyy = now.getFullYear();
-      if (slashMatch[3]) {
-        let yNum = parseInt(slashMatch[3], 10);
-        if (yNum < 100) yNum += 2500;
-        if (yNum > 2400) yNum -= 543;
-        yyyy = yNum;
-      }
-      // ข้ามตัวเลขที่ไม่ใช่วันที่จริง (เช่น 2/30 หรือ 15/20) เพื่อไม่ให้ช่องวันที่ว่างเปล่า
-      if (isValidYmd(yyyy, parseInt(mm, 10), parseInt(dd, 10))) return `${yyyy}-${mm}-${dd}`;
-    }
-    const dayWordMatch = text.match(/วันที่\s*(\d{1,2})\b/);
-    if (dayWordMatch) {
-      const dd = dayWordMatch[1].padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      if (isValidYmd(now.getFullYear(), now.getMonth() + 1, parseInt(dd, 10))) return `${now.getFullYear()}-${mm}-${dd}`;
-    }
-    return null;
+    const L = window.LineParse;
+    return (L && L.findDate && L.findDate(String(text || '').replace(/วันนี้/g, ' '), new Date())) || null;
   }
 
   function parseThaiTime(text) {
@@ -7949,7 +7947,8 @@
       if (j.status === 'งานเสร็จแล้ว' || j.status === 'ยกเลิกใบงาน') closed.push({ j, i, t: jobClosedTime(j) });
       else open.push(j);
     });
-    if (closed.length === 0) return list;
+    open.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    if (closed.length === 0) return open;
     closed.sort((a, b) => b.t - a.t || a.i - b.i);
     return open.concat(closed.map(c => c.j));
   }
@@ -10208,7 +10207,7 @@
             <span class="text-[10px] text-slate-500 font-medium mb-0.5">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
               <span class="jt-rd-meta"><button type="button" class="jt-rd-n" data-rdpos="${Number(m.timestamp) || 0}" onclick="openReaders('team', ${Number(m.timestamp) || 0})"></button><span class="text-[10px] text-slate-400">${t}</span></span>
-              ${stickerTag || `<div class="px-3 py-2 rounded-[18px] rounded-br-[6px] text-[15px] leading-snug bg-tint-600 text-white">
+              ${stickerTag || `<div class="px-3 py-2 rounded-[18px] rounded-br-[6px] text-[15px] leading-snug bg-tint-600 text-white jt-cb">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
               </div>`}
@@ -10222,7 +10221,7 @@
             <span class="text-[10px] text-slate-500 font-medium mb-0.5 ml-9">${escapeHtml(m.sender)} • ${escapeHtml(m.role)}</span>
             <div class="flex items-end gap-1.5 max-w-[85%]">
               <img src="${safeImgSrc(m.avatar)}" class="w-7 h-7 rounded-full object-cover border border-white shadow-sm" />
-              ${stickerTag || `<div class="px-3 py-2 rounded-[18px] rounded-bl-[6px] text-[15px] leading-snug bg-[#EEF1F6] text-[#0E1526]">
+              ${stickerTag || `<div class="px-3 py-2 rounded-[18px] rounded-bl-[6px] text-[15px] leading-snug bg-[#EEF1F6] text-[#0E1526] jt-cb">
                 ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
                 ${imgTag}
               </div>`}
@@ -10911,7 +10910,7 @@
             <div>ปิดงาน: <b>${escapeHtml(j.completedBy || '-')}</b> (${tEnd})</div>
           </td>
           <td class="p-2 whitespace-nowrap">
-            <span class="px-2 py-0.5 rounded-lg font-bold ${j.status === 'งานเสร็จแล้ว' ? 'bg-emerald-500/15 text-emerald-700' : j.status === 'ยกเลิกใบงาน' ? 'bg-rose-500/15 text-rose-600' : 'bg-orange-500/15 text-orange-700'}">${escapeHtml(j.status)}</span>
+            <span class="px-2 py-0.5 rounded-lg font-bold ${j.status === 'งานเสร็จแล้ว' ? 'bg-emerald-500/15 text-emerald-700' : j.status === 'ยกเลิกใบงาน' ? 'bg-rose-500/15 text-rose-600' : j.status === 'กำลังทำ' ? 'bg-blue-500/15 text-blue-700' : 'bg-orange-500/15 text-orange-700'}">${escapeHtml(j.status)}</span>
             <div class="text-[10px] theme-muted mt-0.5">เวลา: ${durationMins}</div>
           </td>
         </tr>
@@ -10922,7 +10921,7 @@
       <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center">
         <div class="p-2.5 rounded-2xl glass-sub"><div class="text-[11px] theme-muted">ใบงานทั้งหมด</div><div class="font-extrabold text-xl tabular-nums">${total}</div></div>
         <div class="p-2.5 rounded-2xl bg-orange-500/10 border border-orange-500/20"><div class="text-[11px] text-orange-700">ค้างดำเนินการ</div><div class="font-extrabold text-xl tabular-nums text-orange-700">${pending}</div></div>
-        <div class="p-2.5 rounded-2xl bg-purple-500/10 border border-purple-500/20"><div class="text-[11px] text-purple-700">ล่าช้า >30 นาที</div><div class="font-extrabold text-xl tabular-nums text-purple-700">${overdue}</div></div>
+        <div class="p-2.5 rounded-2xl border jt-sum-late"><div class="text-[11px]">ล่าช้า >30 นาที</div><div class="font-extrabold text-xl tabular-nums">${overdue}</div></div>
         <div class="p-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20"><div class="text-[11px] text-emerald-700">เสร็จแล้ว</div><div class="font-extrabold text-xl tabular-nums text-emerald-700">${done}</div></div>
         <div class="p-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/20"><div class="text-[11px] text-rose-600">ใบงานที่ถูกยกเลิก</div><div class="font-extrabold text-xl tabular-nums text-rose-600">${cancelled}</div></div>
         <div class="p-2.5 rounded-2xl bg-blue-500/10 border border-blue-500/20"><div class="text-[11px] text-blue-700">อัตราสำเร็จ</div><div class="font-extrabold text-xl tabular-nums text-blue-700">${rate}%</div></div>

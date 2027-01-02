@@ -57,7 +57,10 @@ function createMock({ indexPath, keepLine = false }) {
     const html = fs.readFileSync(indexPath, 'utf8');
     return keepLine ? html : html.replace(/const LINE_LIFF_ID = '[^']*';/, "const LINE_LIFF_ID = '';");
   };
-  const db = { jobs: new Map(), chat_messages: new Map(), online_users: new Map(), system_alerts: new Map(), chat_reads: new Map(), event_plans: new Map() };
+  // Like the real jobs and chat_messages tables: created_at is a bigint that defaults to 0 and nothing ever sets it, so
+  // every row has 0 there, whatever a test passes in. Sorting by it gives the oldest stored row first.
+  class ZeroTimeRows extends Map { set(id, row) { return super.set(id, row && { ...row, created_at: 0 }); } }
+  const db = { jobs: new ZeroTimeRows(), chat_messages: new ZeroTimeRows(), online_users: new Map(), system_alerts: new Map(), chat_reads: new Map(), event_plans: new Map() };
   const planDrafts = new Map(); // floor-plan drafts (real DB: private.event_plan_history)
   db.chat_reads.set('_since|', { thread: '_since', name: '', role: '', upto: Date.now() - 86400000, updated_at: 9007199254740991 });
   let tsCounter = Date.now();

@@ -89,8 +89,8 @@ create table if not exists public.system_alerts (
 
 -- กรณีตารางมีอยู่แล้ว (เช่น สร้างเองจาก Table Editor) ปรับให้ครบโดยไม่เปลี่ยนชนิดคอลัมน์เดิม
 --   created_at รองรับทั้งแบบวันเวลา (timestamptz) และแบบตัวเลข (bigint เวลาเป็นมิลลิวินาทีหรือวินาที)
---   หน้าเว็บใช้ created_at แค่เรียงลำดับ ล่าสุดก่อน แถวที่ created_at ว่างจะเรียงผิดที่
---   จึงเติมให้จากเวลาในข้อมูลเอง (createdAt ของใบงาน, timestamp ของแชท)
+--   หน้าเว็บไม่ใช้ created_at แล้ว (เรียงจากเวลาในข้อมูลเอง: createdAt ของใบงาน, timestamp ของแชท)
+--   เติมแถวที่ created_at ว่างไว้ให้ตารางครบเท่านั้น
 do $$
 declare
   t           text;
@@ -174,7 +174,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 2) index ให้โหลดรายการล่าสุดเร็ว (ใช้ได้กับ created_at ทุกชนิด)
+-- 2) index ของ created_at (หน้าเว็บรุ่นเก่าใช้ รุ่นปัจจุบันเรียงจากเวลาในข้อมูล ตารางเล็กจึงเร็วพอโดยไม่ต้องมี index)
 -- ---------------------------------------------------------------------
 create index if not exists jobs_created_at_idx          on public.jobs (created_at desc);
 create index if not exists chat_messages_created_at_idx on public.chat_messages (created_at desc);

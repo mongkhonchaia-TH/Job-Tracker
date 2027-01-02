@@ -28,8 +28,12 @@
     const dt = new Date(y, m - 1, d);
     return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
   }
-  function toYear(yStr, now) {
-    if (!yStr) return now.getFullYear();
+  // ไม่บอกปี: นัดหมายเป็นเรื่องข้างหน้า ย้อนหลังได้ไม่เกิน 60 วัน ("2/1" ที่ส่งมา 30 ธ.ค. คือปีหน้า, "31/12" ที่ส่งมา 2 ม.ค. คือปีที่แล้ว)
+  function toYear(yStr, now, mo, d) {
+    if (!yStr) {
+      const y = now.getFullYear(), days = (new Date(y, mo - 1, d) - now) / 86400000;
+      return days < -60 ? y + 1 : days > 305 ? y - 1 : y;
+    }
     let y = parseInt(yStr, 10);
     if (y < 100) y += y >= 40 ? 2500 : 2000; // 69 -> 2569 (พ.ศ.), 26 -> 2026
     if (y > 2400) y -= 543;
@@ -142,28 +146,57 @@
     ['ก.ค.', 'กรกฎา'], ['ส.ค.', 'สิงหา'], ['ก.ย.', 'กันยา'], ['ต.ค.', 'ตุลา'], ['พ.ย.', 'พฤศจิกา'], ['ธ.ค.', 'ธันวา']
   ];
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const MONTH_RE = MONTHS.map(([a, b]) => `${esc(a)}|${b}(?:คม|ยน|พันธ์)?`).join('|');
+  const noDot = (x) => x.replace(/\./g, '');
+  // จุดในชื่อย่อจะพิมพ์หรือไม่พิมพ์ก็ได้: ม.ค. / ม.ค / มค
+  const MONTH_RE = MONTHS.map(([a, b]) => `${esc(a).replace(/\\\./g, '\\.?')}(?![ก-๎])|${b}(?:คม|ยน|พันธ์)?`).join('|');
 
+  const DATE_SLASH = /(?<![A-Za-z\d\/.])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?![A-Za-z\d\/]|\.\d(?![\d:]))/g; // ไม่ใช่ HB2/4 และสาย 2/1.5
+  const DATE_MONTH = new RegExp(`(?<!\\d)(\\d{1,2})\\s*(${MONTH_RE})(?:\\s*(\\d{4}|\\d{2})(?!\\d|[:.]\\d|\\s*(?:จุด|ตัว|ดวง|ชุด|เส้น|อัน|คน|หลอด|เมตร|ปลั๊ก|แผง|เครื่อง|บูธ(?!\\s*[A-Za-z])|โมง|นาฬิกา|ทุ่ม|น\\.)))?`, 'g');
+  const DATE_DAY = /วันที่\s*(\d{1,2})(?![\d\/])/g;
+  const MONTH_NEXT = new RegExp(`^\\s*(?:${MONTH_RE})`);
+
+  // เลข a/b ที่ไม่ใช่วันที่: ขนาดท่อ (1/2 นิ้ว, ท่อ EMT 3/4) และบูธคู่ที่เว้นวรรค (HB 2/4) — "ท่อ 25/1", "TV 25/1", "CB 1/2 เวลา 10:00" เป็นวันที่
+  const NOT_ZONE = new Set(['CB', 'DB', 'MB', 'AV', 'QC', 'PM']);
+  function notDate(m, raw, tail) {
+    const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+    if (m[3] || /วันที่\s*$/.test(raw) || /^\s*(?:เวลา|\d{1,2}[:.]\d{2})/.test(tail)) return false;
+    if (a % 2 && a < b && (b === 2 || b === 4 || b === 8) && (/^\s*(?:นิ้ว|หุน|["”″])/.test(tail) || /(?:ท่อ(?:อ่อน|แข็ง|เหล็ก|ร้อยสาย|เฟล็กซ์)?|ข้องอ|ข้อต่อ)\s*(?:[A-Za-z]{2,4}\s*)?$/.test(raw))) return true;
+    const zone = /(\d\s*)?\b([A-Za-z]{1,2}) $/.exec(raw), z = zone && zone[2].toUpperCase();
+    return !!zone && !zone[1] && (b === a + 1 || b === a + 2) && !NOT_BOOTH_PREFIXES.has(z) && !NOT_ZONE.has(z);
+  }
+
+  // วันนัดในข้อความ ('' = ไม่มี) ข้ามวันที่ของเรื่องที่เกิดไปแล้ว ("แจ้งเมื่อ 3/1", "ไฟดับตั้งแต่ 10 ม.ค.") แล้วดูวันถัดไปในข้อความ
   function findDate(s, now) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const shift = (days) => ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days));
+    const before = (m) => s.slice(0, m.index).replace(/วันที่\s*$/, '');
+    const after = (m) => s.slice(m.index + m[0].length);
+    const happened = (m, past) => /เมื่อ\s*$/.test(before(m)) || (past && /ตั้งแต่\s*$/.test(before(m)));
     if (/มะรืน/.test(s)) return shift(2);
     if (/พรุ่งนี้/.test(s)) return shift(1);
-    let m = s.match(/(?<![\d\/.])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?![\d\/])/);
-    if (m) {
-      const y = toYear(m[3], now), mo = parseInt(m[2], 10), d = parseInt(m[1], 10);
-      if (validDate(y, mo, d)) return `${y}-${pad(mo)}-${pad(d)}`;
+    for (const m of s.matchAll(DATE_SLASH)) {
+      if (notDate(m, s.slice(0, m.index), after(m))) continue;
+      const mo = parseInt(m[2], 10), d = parseInt(m[1], 10), y = toYear(m[3], now, mo, d);
+      const date = `${y}-${pad(mo)}-${pad(d)}`;
+      if (validDate(y, mo, d) && !happened(m, date < shift(0))) return date;
     }
-    m = s.match(new RegExp(`(?<!\\d)(\\d{1,2})\\s*(${MONTH_RE})\\s*(\\d{2,4})?(?!\\d)`));
-    if (m) {
-      const mo = MONTHS.findIndex(([a, b]) => m[2] === a || m[2].startsWith(b)) + 1;
-      const y = toYear(m[3], now), d = parseInt(m[1], 10);
-      if (mo > 0 && validDate(y, mo, d)) return `${y}-${pad(mo)}-${pad(d)}`;
-    }
-    m = s.match(/วันที่\s*(\d{1,2})(?![\d\/])/);
-    if (m) {
+    for (const m of s.matchAll(DATE_MONTH)) {
+      const mo = MONTHS.findIndex(([a, b]) => noDot(m[2]) === noDot(a) || m[2].startsWith(b)) + 1;
       const d = parseInt(m[1], 10);
-      if (validDate(now.getFullYear(), now.getMonth() + 1, d)) return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(d)}`;
+      let y = toYear(m[3], now, mo, d);
+      // เลขหลังชื่อเดือนที่ห่างจากปีนี้เกิน 1 ปี ไม่ใช่ปี
+      if (Math.abs(y - now.getFullYear()) > 1) y = toYear('', now, mo, d);
+      const date = `${y}-${pad(mo)}-${pad(d)}`;
+      if (mo > 0 && validDate(y, mo, d) && !happened(m, date < shift(0))) return date;
+    }
+    for (const m of s.matchAll(DATE_DAY)) {
+      const d = parseInt(m[1], 10), gone = now.getDate() - d, tail = after(m);
+      const nextSaid = /^\s*เดือนหน้า/.test(tail) || /เดือนหน้า\s*$/.test(before(m));
+      if (MONTH_NEXT.test(tail) || /^\s*เดือน(?:ที่แล้ว|ก่อน)/.test(tail) || /(?<!สิ้น)เดือน(?:ที่แล้ว|ก่อน)\s*$/.test(before(m)) || happened(m, gone > 0 && !nextSaid)) continue;
+      // บอกแค่วันที่ และผ่านไปเกิน 7 วันแล้ว = เดือนหน้า ("วันที่ 2" ที่ส่งมาวันที่ 30)
+      const next = nextSaid || (gone > 7 && !/^\s*เดือนนี้/.test(tail));
+      const of = new Date(now.getFullYear(), now.getMonth() + (next ? 1 : 0), 1);
+      if (validDate(of.getFullYear(), of.getMonth() + 1, d)) return `${of.getFullYear()}-${pad(of.getMonth() + 1)}-${pad(d)}`;
     }
     if (/วันนี้/.test(s)) return shift(0);
     return '';

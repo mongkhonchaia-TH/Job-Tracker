@@ -17,7 +17,12 @@
 - `event_plans` (read-only for everyone): row `plan` holds the 3D hall's booths (see "3D hall"), row `files` the list of
   booth drawings (see "Booth drawings").
 - Tables `jobs`, `chat_messages`, `online_users`, `system_alerts`: `id text`, `data jsonb` (the record), `created_at`.
-  The user's real project has `created_at` as **bigint (epoch ms)** — SQL must not assume timestamptz.
+  The user's real project has `created_at` as **bigint**, and in `jobs` and `chat_messages` it is **0 in every row**
+  (default 0, nothing sets it). Never sort or filter these two by `created_at`: use `data->>createdAt` (jobs) and
+  `data->>timestamp` (chat). Sorting by it once put the newest jobs at the bottom after loading, and would have left the
+  newest ones out past 500 jobs or 180 messages. The tests' mock stores 0 there too (`ZeroTimeRows` in `mock.js`).
+- Past `JOBS_FETCH_LIMIT` (500) jobs, `fetchJobs` also asks for every job that is still open, so an old open job never
+  disappears. `jobsPollSeen` keeps a change to an old job that isn't loaded from costing a full list every 12 s.
 - The page uses the public publishable key (`sb_publishable_…`), so RLS is the only protection: anon may select/insert/
   update jobs, select/insert chat and alerts, full access to online_users; no deletes on jobs/chat.
 - anon statements time out after ~3 s; Supabase requires a `WHERE` on deletes (`where true`); objects are reached via
@@ -120,6 +125,15 @@
   dash between digits must stay, C2.2 is not C22), `boothId` groups spellings (C2.2 = C02.2, B2 = B02), `boothMatches`
   searches. A tap on a booth sets the search box with `setBoothSearch`, which means "this booth only" until someone
   types in it. A phone may still have the old cached `line-parse.js`, so `index.html` has a short fallback.
+- Dates in text: `findDate` in `line-parse.js` reads both LINE messages and the typed box (`parseThaiDate` in `index.html`
+  only leaves out `วันนี้`). Any date found in the typed box turns the job into an appointment, which hides an urgent job
+  until that time, so a wrong date matters. `test-line-parse.js` holds about 50 example sentences; add one for every fix.
+  - No year: at most 60 days back, otherwise ahead (`2/1` on 30 Dec is next year). Only a day, more than 7 days ago: next
+    month. Two-digit years from 40 up are Buddhist.
+  - A number after a month name is a year only if it is within one year of today (`2 ม.ค. 10:00` once became the year 2010).
+  - `HB2/4` is a booth and `ท่อ 1/2` a size, not dates, but `ท่อ 25/1` and `TV 25/1` are dates. A filter that is too wide
+    silently sets the appointment to today.
+  - Dates of what already happened (`แจ้งเมื่อ 3/1`, `ไฟดับตั้งแต่ 10 ม.ค.`) are skipped and the next one is read.
 - Used items (`USED_ITEM_CHIPS`): breakers have `ask: true`, so a tap opens `#closeUsedAsk` and the type (Power, Lighting
   or NCC = our own main) becomes part of the name (`Ⓑ 60/T Power`). Cards, booth history, LINE and CSV show it without
   extra code. Older jobs have no type. When the question closes, the chips slide up under the finger, so `holdUsedBox`
